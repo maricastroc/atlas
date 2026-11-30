@@ -51,7 +51,7 @@ A luz do dia tem uma rampa própria, usada no eixo: noite, crepúsculo, aurora, 
 
 ## Letra
 
-Três famílias, hospedadas no projeto, todas com licença OFL.
+Três famílias, hospedadas no projeto, todas com licença OFL. O texto da licença e o aviso de copyright de cada uma ficam ao lado dos arquivos de fonte.
 
 | Papel | Família | Como |
 |---|---|---|
