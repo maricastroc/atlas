@@ -184,3 +184,26 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Resultado em 30 dias reais:** 50 momentos, 40 no feed, 1,3 por dia. Fica abaixo do alvo de 3 a 8 por dia. Os limiares não foram afrouxados para bater a meta: a lista em [revisao/momentos-30-dias.md](revisao/momentos-30-dias.md) é para você dizer se falta coisa ou se a meta é que estava alta.
 - **O que faria mudar:** a sua revisão da lista.
 
+## 2026-11-30 · Fase 1, etapa 3: contexto e texto
+
+### D27. Texto montado só a partir de fatos, cada um com a sua base
+
+- **Decisão:** cada momento vira uma lista de fatos, e cada fato tem base (D16), rótulo, o texto que aparece e de onde veio. Os modelos de frase só usam o texto dos fatos. Um teste extrai todos os números de títulos, aberturas e parágrafos e confere que cada um existe nos fatos.
+- **Por quê:** o plano pediu texto sem IA generativa e sem número inventado. Com a regra no teste, uma frase nova não passa se trouxer um número que não veio do dado.
+- **Verbos por base:** "registrou" para o observado; "fica", "liberou cerca de" e "o último tão forte foi em" para o calculado; "cerca de", "costuma ser sentido" e "numa estimativa simples" para a reconstrução aproximada.
+- **Onde o modelo afirma menos do que poderia:** o PB2002 marca subducção com `/` ou `\`, mas o sentido depende da geometria. O texto diz só que uma placa mergulha sob a outra, sem dizer qual.
+
+### D28. Dados de contexto e nomes em português do Brasil
+
+- **Decisão:** cidades do GeoNames (15 mil habitantes ou mais, com fuso e estado no Brasil), países e mares do Natural Earth v5.1.2, placas do PB2002 e o catálogo histórico do USGS, todos salvos como fixture por `scripts/context-data.ts`. Os nomes de país saem do `Intl.DisplayNames` em pt-BR. Uma lista curta e conferida dá o nome brasileiro de cerca de 50 cidades grandes.
+- **O que foi descartado:** os nomes em português do Natural Earth. Seguem a grafia de Portugal (Moscovo, Teerão, Banguecoque) e casavam cidades erradas (Niamey virou Maradi).
+- **A cidade de referência é do mesmo país:** sem isso, o tremor do Yukon aparecia como "a 337 km de Juneau, Estados Unidos".
+- **Licenças:** GeoNames CC BY 4.0 e PB2002 ODC-BY 1.0 pedem crédito, que está no rodapé das páginas. Natural Earth e USGS são domínio público.
+- **Tamanho:** cerca de 6 MB de fixtures novas, a maior parte o catálogo histórico (296.933 tremores, 2,8 MB comprimido).
+
+### D29. A página do momento lê o motor e usa a Prancha
+
+- **Decisão:** `/momentos` e `/momentos/[id]` são páginas do Next que leem o motor em `ENGINE_URL`. O texto é montado no motor, onde estão os dados de contexto, e não no site. As fichas ficam em Markdown em `content/fichas` e viram `/fichas`.
+- **Por quê a Prancha:** o sistema de identidade (D17) diz que a Prancha é a página. Texto longo, notas e fontes pedem papel e tinta.
+- **Fica para a etapa 4:** o globo nas páginas, e a tela principal lendo os momentos do motor.
+

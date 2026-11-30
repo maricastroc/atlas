@@ -1,6 +1,6 @@
 # O motor
 
-O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza, guarda no Postgres e detecta momentos. São as etapas 1 e 2 da [fase 1](fase-1.md).
+O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza, guarda no Postgres e detecta momentos. São as etapas 1, 2 e 3 da [fase 1](fase-1.md).
 
 ## Como rodar
 
@@ -23,6 +23,7 @@ Cria as tabelas se faltarem, começa a coletar e abre o estado em `http://127.0.
 | `pnpm engine replay` | Refaz o catálogo só a partir das capturas gravadas, sem banco, e mostra a assinatura. Aceita `--from=AAAA-MM-DD` e `--to=AAAA-MM-DD` |
 | `pnpm engine verify` | Compara a assinatura do replay com a do banco. Sai com erro se forem diferentes |
 | `pnpm engine rebuild` | Apaga as tabelas de eventos e as reconstrói a partir das capturas gravadas |
+| `pnpm engine serve` | Só serve a leitura (estado, observações e momentos com texto), sem coletar |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, guarda os momentos e mostra os dos últimos 3 dias |
 | `pnpm engine report` | Escreve a lista de 30 dias para revisão. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo |
@@ -81,6 +82,25 @@ De onde vêm os números de contexto:
 | Frequência de tremores por lugar | `fixtures/usgs/seismicity-m45-1973-2026.json` | 294.522 tremores de 4,5 ou mais do catálogo do USGS, de 1973 a 28/11/2026, contados em células de 1°. Refeito por `node scripts/seismicity.ts` |
 | Cidades e população | `fixtures/geonames/cities15000.json` | 34.251 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0). Refeito por `node scripts/cities.ts` |
 
+## O texto de cada momento
+
+O motor monta o texto quando alguém pede um momento, em `GET /moments/:id`, e guarda o resultado na memória até o momento mudar. A lista com títulos fica em `GET /moments`.
+
+O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados os fatos, cada um com a sua base. Depois os modelos de frase usam só esses fatos. Um teste confere que todo número do texto existe nos fatos.
+
+| O que o texto diz | Base | De onde vem |
+|---|---|---|
+| Magnitude, profundidade, réplicas, relatos de quem sentiu, indicador de tsunami | Observado | USGS e EMSC |
+| Onde fica, em relação à cidade de 15 mil habitantes ou mais mais próxima no mesmo país, e o mar | Calculado | GeoNames, países e mares do Natural Earth |
+| Hora local, luz do Sol, pôr ou nascer do Sol | Calculado | Fuso da cidade mais próxima e posição do Sol |
+| O último tremor tão forte num raio de 300 km, ou que não houve nenhum | Calculado | Catálogo do USGS: magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026 |
+| Fronteira de placas mais próxima e o tipo dela | Calculado | Modelo PB2002 (Bird, 2003) |
+| Gente que mora no raio em que o tremor costuma ser sentido | Reconstrução aproximada | Raio estimado pela magnitude e cidades do GeoNames |
+
+Os dados ficam em `fixtures/geonames`, `fixtures/naturalearth`, `fixtures/pb2002` e `fixtures/usgs/history.json.gz`, e são refeitos por `node scripts/context-data.ts`.
+
+As páginas do site em `/momentos` e `/fichas` leem o motor em `ENGINE_URL` (padrão `http://127.0.0.1:4310`). Sem o motor no ar, a página avisa e mostra o comando.
+
 ## A base de cada coisa
 
 As observações são **observadas** (D16): veio de uma fonte, com o instante em que a fonte atualizou, o instante em que buscamos e o estado da revisão. O EMSC não informa estado de revisão no serviço em tempo real, então tudo dele entra como preliminar.
@@ -92,7 +112,8 @@ Num momento, a magnitude, o lugar e as contagens são observados. A frequência 
 - **Evento apagado pela fonte.** Os feeds de resumo do USGS só deixam de listar o evento. O motor hoje não percebe a remoção; o evento fica no banco com a data em que foi visto pela última vez.
 - **Raridade grosseira.** A frequência vem de células de 1° num raio de 200 km e, abaixo de magnitude 4,5, é extrapolada. Serve para ordem de grandeza, não para afirmar "o primeiro desde tal ano". Essa frase precisa da busca no catálogo, que é da etapa 3.
 - **População só de cidades.** Vilas com menos de 15 mil habitantes não contam. Santorini aparece com exposição zero.
-- **Lugar em inglês.** O texto vem da fonte. Nomes em português são da etapa 3.
+- **Nomes de cidade como no GeoNames.** Os países saem em português do Brasil. Só cerca de 50 cidades grandes têm o nome brasileiro, numa lista conferida à mão. As outras ficam com o nome local, como Irákleion.
+- **Cidade de referência distante.** Fora das cidades de 15 mil habitantes ou mais, a referência pode ficar a centenas de quilômetros: o tremor do Yukon fica a 348 km de Whitehorse, e o USGS cita Watson Lake, a 53 km.
 - **Sem agendador.** O ritmo é um temporizador dentro do processo. O `pg-boss`, previsto no plano, entra quando houver tarefa de verdade, como preencher o arquivo histórico.
 - **Sem autenticação na leitura.** O endereço de estado só escuta em `127.0.0.1`.
 - **Fontes.** USGS: domínio público. EMSC: CC BY 4.0, exige crédito. Conferido em 30/11/2026.
