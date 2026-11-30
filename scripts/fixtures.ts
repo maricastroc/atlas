@@ -59,6 +59,13 @@ const jobs: Job[] = [
     refreshable: false,
     describe: (body) => `${body.toString("utf8").trim().split("\n").length - 1} stations`,
   },
+  {
+    name: "emsc",
+    path: "fixtures/emsc/day-2026-11-29.json",
+    url: "https://www.seismicportal.eu/fdsnws/event/1/query?start=2026-11-28T17:14:00&end=2026-11-29T17:15:00&format=json&limit=5000",
+    refreshable: false,
+    describe: (body) => `${JSON.parse(body.toString("utf8")).features.length} events`,
+  },
 ];
 
 const only = [...args].find((a) => a.startsWith("--only="))?.slice(7);

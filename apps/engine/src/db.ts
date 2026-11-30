@@ -1,0 +1,169 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import pg from "pg";
+import { observationKey, type Catalog, type CatalogEntry, type ObservationChange, type QuakeObservation } from "@atlas/domain";
+import type { CaptureRecord } from "./recorder.ts";
+
+export type Db = pg.Pool;
+type Queryable = pg.Pool | pg.PoolClient;
+
+export function connect(databaseUrl: string): Db {
+  return new pg.Pool({ connectionString: databaseUrl, max: 4 });
+}
+
+export async function migrate(db: Db, directory: string): Promise<string[]> {
+  await db.query("create table if not exists schema_migration (name text primary key, applied_at timestamptz not null default now())");
+  const done = new Set((await db.query<{ name: string }>("select name from schema_migration")).rows.map((row) => row.name));
+  const files = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();
+  const applied: string[] = [];
+  for (const name of files) {
+    if (done.has(name)) continue;
+    const client = await db.connect();
+    try {
+      await client.query("begin");
+      await client.query(await readFile(join(directory, name), "utf8"));
+      await client.query("insert into schema_migration (name) values ($1)", [name]);
+      await client.query("commit");
+      applied.push(name);
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  return applied;
+}
+
+export async function transaction<T>(db: Db, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await db.connect();
+  try {
+    await client.query("begin");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function insertCapture(client: Queryable, record: CaptureRecord): Promise<string> {
+  const result = await client.query<{ id: string }>(
+    `insert into capture (source, endpoint, fetched_at, status, bytes, sha256, path)
+     values ($1, $2, to_timestamp($3::double precision / 1000), $4, $5, $6, $7) returning id`,
+    [record.source, record.endpoint, record.fetchedAt, record.status, record.bytes, record.sha256, record.file],
+  );
+  return result.rows[0]!.id;
+}
+
+export async function finishCapture(client: Queryable, id: string, observations: number, changes: number): Promise<void> {
+  await client.query("update capture set observations = $2, changes = $3 where id = $1", [id, observations, changes]);
+}
+
+export async function loadEntries(client: Queryable, observations: readonly QuakeObservation[]): Promise<Map<string, CatalogEntry>> {
+  const keys = observations.map((observation) => ({ source: observation.source, source_id: observation.sourceId }));
+  const result = await client.query<{ entry: CatalogEntry }>(
+    `select o.entry from observation o
+     join jsonb_to_recordset($1::jsonb) as k(source text, source_id text) on k.source = o.source and k.source_id = o.source_id`,
+    [JSON.stringify(keys)],
+  );
+  return new Map(result.rows.map((row) => [observationKey(row.entry.observation), row.entry]));
+}
+
+export async function saveEntries(client: Queryable, entries: readonly CatalogEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  await client.query(
+    `insert into observation (source, source_id, revision, event_time, position, depth_km, magnitude, earthquake, review, first_seen_at, last_seen_at, entry)
+     select e.entry->'observation'->>'source',
+            e.entry->'observation'->>'sourceId',
+            (e.entry->>'revision')::integer,
+            to_timestamp((e.entry->'observation'->>'time')::double precision / 1000),
+            st_setsrid(st_makepoint((e.entry->'observation'->'position'->>0)::double precision, (e.entry->'observation'->'position'->>1)::double precision), 4326)::geography,
+            (e.entry->'observation'->>'depthKm')::double precision,
+            (e.entry->'observation'->>'magnitude')::double precision,
+            (e.entry->'observation'->>'earthquake')::boolean,
+            e.entry->'observation'->>'review',
+            to_timestamp((e.entry->>'firstSeenAt')::double precision / 1000),
+            to_timestamp((e.entry->>'lastSeenAt')::double precision / 1000),
+            e.entry
+     from jsonb_array_elements($1::jsonb) as e(entry)
+     on conflict (source, source_id) do update set
+       revision = excluded.revision,
+       event_time = excluded.event_time,
+       position = excluded.position,
+       depth_km = excluded.depth_km,
+       magnitude = excluded.magnitude,
+       earthquake = excluded.earthquake,
+       review = excluded.review,
+       last_seen_at = excluded.last_seen_at,
+       entry = excluded.entry`,
+    [JSON.stringify(entries)],
+  );
+}
+
+export async function saveChanges(client: Queryable, captureId: string, changes: readonly ObservationChange[]): Promise<void> {
+  if (changes.length === 0) return;
+  await client.query(
+    `insert into observation_revision (source, source_id, revision, kind, seen_at, capture_id, fields, observation)
+     select c.change->'observation'->>'source',
+            c.change->'observation'->>'sourceId',
+            (c.change->>'revision')::integer,
+            c.change->>'kind',
+            to_timestamp((c.change->>'seenAt')::double precision / 1000),
+            $2::bigint,
+            array(select jsonb_array_elements_text(c.change->'fields')),
+            c.change->'observation'
+     from jsonb_array_elements($1::jsonb) as c(change)`,
+    [JSON.stringify(changes), captureId],
+  );
+}
+
+export async function loadCatalog(db: Queryable): Promise<Catalog> {
+  const result = await db.query<{ entry: CatalogEntry }>("select entry from observation");
+  return new Map(result.rows.map((row) => [observationKey(row.entry.observation), row.entry]));
+}
+
+export async function reset(db: Queryable): Promise<void> {
+  await db.query("truncate observation_revision, observation, capture restart identity");
+}
+
+export interface Status {
+  observations: number;
+  revisions: number;
+  captures: number;
+  endpoints: { source: string; endpoint: string; lastFetchedAt: string; lastStatus: number; captures: number }[];
+  bySource: { source: string; observations: number; latestEvent: string | null }[];
+}
+
+export async function readStatus(db: Queryable): Promise<Status> {
+  const [observations, revisions, captures, endpoints, bySource] = await Promise.all([
+    db.query<{ n: string }>("select count(*) as n from observation"),
+    db.query<{ n: string }>("select count(*) as n from observation_revision where kind = 'revised'"),
+    db.query<{ n: string }>("select count(*) as n from capture"),
+    db.query<{ source: string; endpoint: string; last: Date; status: number; n: string }>(
+      `select source, endpoint, max(fetched_at) as last, (array_agg(status order by fetched_at desc))[1] as status, count(*) as n
+       from capture group by source, endpoint order by source, endpoint`,
+    ),
+    db.query<{ source: string; n: string; latest: Date | null }>("select source, count(*) as n, max(event_time) as latest from observation group by source order by source"),
+  ]);
+  return {
+    observations: Number(observations.rows[0]!.n),
+    revisions: Number(revisions.rows[0]!.n),
+    captures: Number(captures.rows[0]!.n),
+    endpoints: endpoints.rows.map((row) => ({ source: row.source, endpoint: row.endpoint, lastFetchedAt: row.last.toISOString(), lastStatus: row.status, captures: Number(row.n) })),
+    bySource: bySource.rows.map((row) => ({ source: row.source, observations: Number(row.n), latestEvent: row.latest?.toISOString() ?? null })),
+  };
+}
+
+export async function recentObservations(db: Queryable, hours: number, minMagnitude: number, limit: number): Promise<CatalogEntry[]> {
+  const result = await db.query<{ entry: CatalogEntry }>(
+    `select entry from observation
+     where event_time >= now() - make_interval(hours => $1) and magnitude >= $2 and earthquake
+     order by event_time desc limit $3`,
+    [hours, minMagnitude, limit],
+  );
+  return result.rows.map((row) => row.entry);
+}

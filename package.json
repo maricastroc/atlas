@@ -14,6 +14,9 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "fixtures": "node scripts/fixtures.ts",
     "bench": "node scripts/bench/run.ts",
-    "bench:serve": "pnpm build && ATLAS_BENCH_RECORD=1 pnpm --filter @atlas/web start -H 0.0.0.0"
+    "bench:serve": "pnpm build && ATLAS_BENCH_RECORD=1 pnpm --filter @atlas/web start -H 0.0.0.0",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "engine": "pnpm --filter @atlas/engine exec node src/main.ts"
   }
 }
