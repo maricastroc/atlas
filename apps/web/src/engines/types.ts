@@ -1,6 +1,6 @@
 import type { CameraPose, FrameState, Orbit, Quake, StationTrack, SyntheticTracks } from "@atlas/core";
 
-export type EngineName = "maplibre" | "cesium";
+export type EngineName = "maplibre";
 
 export interface EngineData {
   quakes: Quake[];
@@ -8,7 +8,6 @@ export interface EngineData {
   tracks: SyntheticTracks | null;
   trailSeconds: number;
   nightLights: ImageBitmap;
-  nightLightsUrl: string;
 }
 
 export interface EngineFrame {

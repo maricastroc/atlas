@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   } catch {
     return new Response("Invalid JSON", { status: 400 });
   }
-  if (body.schema !== 1 || body.kind !== "bench" || !["maplibre", "cesium"].includes(body.engine ?? "")) {
+  if (body.schema !== 1 || body.kind !== "bench" || body.engine !== "maplibre") {
     return new Response("Invalid result", { status: 400 });
   }
   const day = new Date().toISOString().slice(0, 10);

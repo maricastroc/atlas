@@ -2,6 +2,8 @@
 
 29 de novembro de 2026. **Encerrada.** A escolha do MapLibre com deck.gl foi aceita no mesmo dia (D0 em [decisoes.md](decisoes.md)).
 
+> O Cesium foi removido do repositório depois desta fase. O código da comparação está no commit `035bef6`. Para repetir as medições do Cesium, volte a esse commit.
+
 ## Veredito
 
 **MapLibre GL JS 6 com deck.gl 9.4 fica.** Com dados, câmera e técnicas equivalentes, os dois motores seguram 60 quadros por segundo no computador em todos os cenários, até com 50 mil trilhas. O MapLibre:
@@ -279,7 +281,7 @@ Os motivos, pelos cinco eixos pedidos:
 1. No computador, rode `pnpm bench:serve` e deixe o terminal aberto.
 2. Com o celular no mesmo Wi-Fi, abra o link abaixo (troque o endereço se o IP do computador mudar):
 
-   `http://192.168.0.134:3000/?bench=scene&suite=maplibre:load-10k`
+   `http://192.168.0.134:3000/?bench=scene&suite=load-10k`
 
 3. Deixe a tela ligada, sem tocar, por uns 3 minutos. A página roda os dois cenários em sequência e grava cada resultado em `docs/medicoes/brutas/`.
 4. Depois rode `node scripts/bench/summarize.ts` para atualizar o resumo.

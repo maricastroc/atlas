@@ -24,7 +24,7 @@ Não reabrir sem um dado novo.
 
 ## Comandos
 
-- `pnpm dev`: app em desenvolvimento (MapLibre em `/`, Cesium em `/cesium`).
+- `pnpm dev`: app em desenvolvimento.
 - `pnpm test` e `pnpm typecheck`: testes do núcleo e checagem de tipos.
 - `pnpm fixtures`: baixa uma vez os dados de teste (CelesTrak, USGS, Black Marble).
 - `pnpm bench:serve` e os scripts em `scripts/bench`: medições, como descrito em `docs/medicoes/README.md`.

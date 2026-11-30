@@ -4,12 +4,6 @@ import { dirname, join } from "node:path";
 
 const web = join(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
-const engine = dirname(require.resolve("@cesium/engine/package.json"));
-const cesiumTarget = join(web, "public", "cesium");
-for (const dir of ["Assets", "ThirdParty", "Workers", "Widgets"]) {
-  cpSync(join(engine, "Build", dir), join(cesiumTarget, dir), { recursive: true });
-}
-
 const maplibre = dirname(require.resolve("maplibre-gl/package.json"));
 mkdirSync(join(web, "public", "maplibre"), { recursive: true });
 cpSync(join(maplibre, "dist", "maplibre-gl-worker.mjs"), join(web, "public", "maplibre", "maplibre-gl-worker.mjs"));

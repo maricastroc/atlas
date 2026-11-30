@@ -5,7 +5,7 @@ import { launch, waitFor } from "./chrome.ts";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [key, ...rest] = a.replace(/^--/, "").split("="); return [key, rest.join("=")]; }));
 const base = args.base ?? "http://localhost:3000";
-const engines = (args.engines ?? "maplibre,cesium").split(",");
+const engines = (args.engines ?? "maplibre").split(",");
 const scenarios = (args.scenarios ?? "scene,load-10k,load-50k").split(",");
 const reps = Number(args.reps ?? 3);
 const width = Number(args.width ?? 1280);
@@ -27,7 +27,7 @@ for (let rep = 1; rep <= reps; rep++) {
       const started = Date.now();
       const loadBefore = loadavg()[0]!;
       try {
-        const path = engine === "maplibre" ? "/" : "/cesium";
+        const path = "/";
         const url = `${base}${path}?bench=${scenario}&record=0${args.query ? `&${args.query}` : ""}`;
         await browser.page.send("Page.navigate", { url });
         let done = false;

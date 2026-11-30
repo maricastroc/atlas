@@ -13,7 +13,6 @@
   },
   "dependencies": {
     "@atlas/core": "workspace:*",
-    "@cesium/engine": "catalog:",
     "@deck.gl/core": "catalog:",
     "@deck.gl/extensions": "catalog:",
     "@deck.gl/geo-layers": "catalog:",

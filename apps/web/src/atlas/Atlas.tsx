@@ -27,7 +27,6 @@ import { TimeAxis } from "./ui/TimeAxis";
 
 declare global {
   interface Window {
-    CESIUM_BASE_URL?: string;
     __atlasBenchResult?: unknown;
     __atlasBenchStatus?: string;
     __atlasShotReady?: boolean;
@@ -90,13 +89,12 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
       const clock = fixed ? createClock({ start: anchor }) : createClock({ bounds: (now) => ({ min: now - DAY, max: now + 3 * HOUR }) });
       const initialCamera = shot?.camera ?? scenario?.camera[0] ?? contemplativePose(clock.now());
       const interactive = scenario === null;
-      if (engineName === "cesium") window.CESIUM_BASE_URL = "/cesium/";
-      const { createEngine } = engineName === "maplibre" ? await import("../engines/maplibre/engine") : await import("../engines/cesium/engine");
+      const { createEngine } = await import("../engines/maplibre/engine");
       if (cancelled) return;
       const engineStartMs = performance.now();
       engine = await createEngine(
         container,
-        { quakes: quakeData.feed.quakes, station: stationData.orbit, tracks, trailSeconds: scenario?.trailSeconds ?? 1200, nightLights: lights.bitmap, nightLightsUrl: lights.url },
+        { quakes: quakeData.feed.quakes, station: stationData.orbit, tracks, trailSeconds: scenario?.trailSeconds ?? 1200, nightLights: lights.bitmap },
         { interactive, initialCamera },
       );
       if (cancelled) {
@@ -160,9 +158,10 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
           const suite = params.get("suite")?.split(",").filter(Boolean) ?? [];
           if (suite.length) {
             const [next, ...rest] = suite;
-            const [nextEngine, nextScenario] = next!.split(":");
-            const target = new URL(nextEngine === "cesium" ? "/cesium" : "/", location.href);
+            const [nextScenario, nextDebug] = next!.split(":");
+            const target = new URL("/", location.href);
             target.searchParams.set("bench", nextScenario ?? "scene");
+            if (nextDebug) target.searchParams.set("debug", nextDebug.replace(/\+/g, ","));
             if (rest.length) target.searchParams.set("suite", rest.join(","));
             setTimeout(() => location.assign(target.toString()), 3000);
           }
@@ -234,8 +233,6 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
     };
   }, [engineName]);
 
-  const other = engineName === "maplibre" ? { href: "/cesium", label: "Ver em Cesium" } : { href: "/", label: "Ver em MapLibre" };
-
   return (
     <main className={`atlas atlas-${engineName}`}>
       <div ref={containerRef} className="globe" />
@@ -248,7 +245,7 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
           <div className="bottom">
             <Legend items={session.legend} time={ui.time} realNow={ui.realNow} />
             <TimeAxis clock={session.clock} anchor={session.anchor} quakes={session.quakes} time={ui.time} live={ui.live} playing={ui.playing} interactive={session.interactive} />
-            <Credits engine={engineName === "maplibre" ? "MapLibre e deck.gl" : "Cesium"} other={other} />
+            <Credits />
           </div>
         </>
       )}

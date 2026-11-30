@@ -10,7 +10,7 @@ try {
   const page = browser.page;
   await page.send("Profiler.enable");
   await page.send("Profiler.setSamplingInterval", { interval: 200 });
-  await page.send("Page.navigate", { url: `http://localhost:3000${engine === "maplibre" ? "/" : "/cesium"}?bench=${scenario}&record=0${args.query ? `&${args.query}` : ""}` });
+  await page.send("Page.navigate", { url: `http://localhost:3000/?bench=${scenario}&record=0${args.query ? `&${args.query}` : ""}` });
   await sleep(20_000);
   await page.send("Profiler.start");
   await sleep(6_000);

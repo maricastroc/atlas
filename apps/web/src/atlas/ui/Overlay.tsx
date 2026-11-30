@@ -70,16 +70,13 @@ export function StationLabel({ refCallback, lit, altitudeKm }: { refCallback: (n
   );
 }
 
-export function Credits({ engine, other }: { engine: string; other: { href: string; label: string } }) {
+export function Credits() {
   return (
     <footer className="credits">
       <span>
         Mapa <a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> · Dados{" "}
         <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · Relevo Natural Earth · Luzes NASA Black Marble 2016 via GIBS · Terremotos USGS · Órbita
         CelesTrak
-      </span>
-      <span className="engine-switch">
-        Motor: {engine} · <a href={other.href}>{other.label}</a>
       </span>
     </footer>
   );

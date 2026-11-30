@@ -4,7 +4,7 @@ import { launch, waitFor } from "./chrome.ts";
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [key, ...rest] = a.replace(/^--/, "").split("="); return [key, rest.join("=")]; }));
 const base = args.base ?? "http://localhost:3000";
-const engines = (args.engines ?? "maplibre,cesium").split(",");
+const engines = (args.engines ?? "maplibre").split(",");
 const day = new Date().toISOString().slice(0, 10);
 const out = join(import.meta.dirname, "..", "..", "docs", "medicoes", "brutas", day);
 mkdirSync(out, { recursive: true });
@@ -34,7 +34,7 @@ for (const engine of engines) {
     });
     await page.send("Network.enable");
     await page.send("Network.setCacheDisabled", { cacheDisabled: true });
-    await page.send("Page.navigate", { url: `${base}${engine === "maplibre" ? "/" : "/cesium"}?shot=globo` });
+    await page.send("Page.navigate", { url: `${base}/?shot=globo` });
     await waitFor(() => page.evaluate<boolean>("window.__atlasShotReady === true"), 120_000);
     const scripts = await page.evaluate<{ name: string; transfer: number; decoded: number }[]>(
       "performance.getEntriesByType('resource').filter(e => e.initiatorType === 'script' || e.name.endsWith('.js') || e.name.endsWith('.mjs')).map(e => ({ name: e.name.replace(location.origin, ''), transfer: e.transferSize, decoded: e.decodedBodySize }))",

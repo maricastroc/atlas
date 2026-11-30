@@ -1,5 +1,7 @@
 # Protocolo de medição
 
+> O Cesium foi removido do repositório depois desta fase. O código da comparação está no commit `035bef6`. Para repetir as medições do Cesium, volte a esse commit.
+
 Este documento diz como cada número do relatório da fase 0 foi produzido e como repetir.
 
 ## O que é igual entre os dois motores
