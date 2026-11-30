@@ -42,3 +42,6 @@ Não reabrir sem um dado novo.
 - Textos de interface com frases simples e sem travessão.
 - Termos, limites e versões de fontes e bibliotecas mudam: conferir na documentação oficial no dia de usar, em vez de confiar na proposta.
 - Fontes com limite de download (como o CelesTrak) são baixadas uma vez e salvas como fixture.
+- Investigações com tempo fechado: uma hipótese, uma medição curta que a derrube ou confirme, e uma decisão. Nada de ciclos longos de benchmark e otimização.
+- Todo dado declara a base: observado, calculado ou reconstrução aproximada (D16 em docs/decisoes.md).
+- Interface por cima do globo só anima `transform` e `opacity` (D15). Mudança de interface passa pela sonda de 10 s no Safari.

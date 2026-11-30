@@ -15,9 +15,13 @@ const walk = (dir: string) => {
 walk(raw);
 
 type Run = any;
+const variantOf = (file: string) => {
+  const parts = file.replace(`${raw}/`, "").split("/");
+  return parts.length > 2 ? parts[1]! : "";
+};
 const runs: Run[] = files
-  .map((file) => ({ ...JSON.parse(readFileSync(file, "utf8")), file: file.replace(`${root}/`, "") }))
-  .filter((run) => run.runner || run.browser !== "chrome");
+  .map((file) => ({ ...JSON.parse(readFileSync(file, "utf8")), file: file.replace(`${root}/`, ""), variant: variantOf(file) }))
+  .filter((run) => (run.runner || run.browser !== "chrome") && run.scenario.id !== "probe");
 
 const median = (values: number[]) => {
   const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
@@ -39,7 +43,7 @@ function slope(points: { x: number; y: number }[]): number {
 
 const groups = new Map<string, Run[]>();
 for (const run of runs) {
-  const key = [run.scenario.id, run.browser + (run.runner?.label ? `-${run.runner.label}` : ""), run.engine].join("|");
+  const key = [run.scenario.id, run.browser + (run.runner?.label ? `-${run.runner.label}` : "") + (run.variant ? ` (${run.variant})` : ""), run.engine].join("|");
   groups.set(key, [...(groups.get(key) ?? []), run]);
 }
 

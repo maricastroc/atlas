@@ -8,8 +8,8 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 - **Decisão:** aceita em 29/11/2026, com base no relatório em [fase-0.md](fase-0.md).
 - **Por quê:** empate a 60 Hz, mais folga no Chrome, menos memória de GPU, menos JavaScript, e o único caminho que chegou ao visual da proposta.
-- **Risco aceito:** no Safari do Mac os dois motores ficaram entre 23 e 33 qps, sem depender da resolução. Precisa ser entendido e resolvido no começo da fase 1, porque o iPhone usa o mesmo WebKit.
-- **Muda se:** o MapLibre não chegar a 30 qps num iPhone intermediário depois das otimizações da fase 1.
+- **Safari:** a primeira medição deu de 23 a 33 qps. A causa era a interface, não o motor (D15). Depois da correção, 58 qps no Safari do Mac.
+- **Muda se:** o MapLibre não chegar a 30 qps num iPhone intermediário.
 
 ### D1. Monorepo com pnpm e catálogo de versões
 
@@ -84,3 +84,25 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 - **Decisão:** as posições que mudam a cada quadro vão para o deck.gl como `Float32Array` de três componentes (lon, lat, altura).
 - **Por quê:** com dois componentes, o deck.gl percorre todos os pontos em JavaScript para completar o terceiro. Com três, ele só envia o buffer para a GPU.
+
+## 2026-11-30 · Entre a fase 0 e a fase 1
+
+### D15. Interface por cima do canvas: só o que o navegador compõe na GPU
+
+- **Decisão:** tudo o que anima por cima do globo usa só `transform` e `opacity`, em elementos HTML. Nada de animação dentro de SVG, de `box-shadow` animado ou de refazer componentes a cada quadro. As partes fixas ficam memorizadas. O que muda a cada quadro é posicionado por `transform`.
+- **Por quê:** no Safari, uma animação CSS dentro do SVG do eixo do tempo fazia o WebKit repintar o SVG inteiro a cada quadro. A cena caía de 60 para 24 qps. A medição que isolou isso está em `docs/medicoes/brutas/2026-11-30/safari-sondas`.
+- **Como conferir:** toda mudança de interface passa por uma sonda de 10 s no Safari (`/?bench=probe`). Abaixo de 55 qps, não entra.
+
+### D16. Três bases para toda informação: observado, calculado e reconstrução aproximada
+
+- **Decisão:** todo dado e todo elemento visual declara de onde vem o que afirma. São três bases, e só três:
+  - **Observado:** medido por instrumentos e publicado por uma fonte. Exemplos: hipocentro e magnitude de um terremoto, relatos de quem sentiu, um sismograma. Leva a fonte, o instante, o estado da revisão (preliminar ou revisado) e a incerteza, quando a fonte informa.
+  - **Calculado:** derivado por um método determinístico e bem estabelecido, com precisão conhecida. Exemplos: posição do Sol, hora local, distância, razão de energia entre magnitudes, órbita a partir de elementos. Leva o método, as entradas e a precisão.
+  - **Reconstrução aproximada:** imagem de algo que ninguém mediu ponto a ponto, gerada por um modelo simplificado. Exemplos: a frente de onda sísmica sobre o globo, a chegada da onda a cada estação, a área onde o tremor foi sentido. Leva o modelo e os limites dele.
+- **Duas marcas separadas das bases:**
+  - o tempo do dado: ao vivo, de arquivo ou previsão para o futuro;
+  - sintético, que só existe em teste e nunca aparece no produto.
+- **Na interface:** cada base tem um traço próprio, o mesmo em todo o produto: cheio para observado, fino e contínuo para calculado, tracejado com o sinal ≈ para reconstrução. Um número observado nunca aparece com a mesma aparência de um aproximado.
+- **No texto:** os verbos acompanham a base. "Foi registrado" para o observado, "equivale a" ou "fica a" para o calculado, "deve ter chegado por volta de" para a reconstrução.
+- **Por quê:** a credibilidade do Atlas depende de o público nunca confundir uma animação com uma medição.
+- **Substitui:** os tipos real, histórico, calculado e sintético usados na legenda da fase 0.

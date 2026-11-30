@@ -36,6 +36,19 @@ export const SCENARIOS: Record<string, BenchScenario> = {
   scene: { ...base, id: "scene", label: "Cena base", tracks: 0 },
   "load-10k": { ...base, id: "load-10k", label: "10 mil trilhas", tracks: 10000 },
   "load-50k": { ...base, id: "load-50k", label: "50 mil trilhas", tracks: 50000 },
+  probe: {
+    ...base,
+    id: "probe",
+    label: "Sonda de 10 s",
+    warmupSeconds: 3,
+    durationSeconds: 10,
+    tracks: 0,
+    camera: [
+      { t: 0, lon: 15, lat: 30, rangeKm: 14000, heading: 0, tilt: 0 },
+      { t: 10, lon: -15, lat: 30, rangeKm: 14000, heading: 0, tilt: 0 },
+    ],
+    sampleEverySeconds: 5,
+  },
   soak: {
     ...base,
     id: "soak",

@@ -142,12 +142,21 @@ button {
 }
 
 .state-live i {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 0 rgba(242, 178, 76, 0.6);
-  animation: live 2.6s var(--ease) infinite;
+}
+
+.state-live i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: ring 2.6s var(--ease) infinite;
+  will-change: transform, opacity;
 }
 
 .state-offset {
@@ -159,12 +168,14 @@ button {
   border-color: var(--line-strong);
 }
 
-@keyframes live {
+@keyframes ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(242, 178, 76, 0.55);
+    opacity: 0.9;
+    transform: scale(1);
   }
   100% {
-    box-shadow: 0 0 0 10px rgba(242, 178, 76, 0);
+    opacity: 0;
+    transform: scale(3.6);
   }
 }
 
@@ -333,17 +344,22 @@ button {
   cursor: default;
 }
 
-.axis-svg {
-  width: 100%;
-  overflow: visible;
+.axis-track {
+  position: relative;
   touch-action: none;
   cursor: ew-resize;
   outline: none;
 }
 
-.axis-svg:focus-visible .axis-handle {
-  stroke: var(--ink);
-  stroke-width: 2;
+.axis-svg {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.axis-track:focus-visible .axis-head i {
+  border-color: var(--ink);
+  border-width: 2px;
 }
 
 .axis-line {
@@ -380,39 +396,56 @@ button {
   stroke-width: 1.2;
 }
 
-.now-dot {
-  fill: var(--accent);
-}
-
-.now-pulse {
-  fill: none;
-  stroke: var(--accent);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: pulse 3.2s var(--ease) infinite;
-}
-
-@keyframes pulse {
-  0% {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(4);
-  }
-}
-
+.axis-now,
 .axis-head {
-  stroke: var(--ink);
-  stroke-width: 1;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.axis-now i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.axis-now i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: ring 3.2s var(--ease) infinite;
+  will-change: transform, opacity;
+}
+
+.axis-head::before {
+  content: "";
+  position: absolute;
+  left: -0.5px;
+  top: 4px;
+  width: 1px;
+  height: 38px;
+  background: var(--ink);
   opacity: 0.85;
 }
 
-.axis-handle {
-  fill: var(--space);
-  stroke: var(--ink);
-  stroke-width: 1.5;
+.axis-head i {
+  position: absolute;
+  left: -5px;
+  margin-top: -5px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--space);
+  border: 1.5px solid var(--ink);
 }
 
 .credits {
@@ -486,8 +519,25 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .state-live i,
-  .now-pulse {
+  .state-live i::after,
+  .axis-now i::after {
     animation: none;
   }
+}
+
+[data-ui~="noanim"] *,
+[data-ui~="noanim"] *::before {
+  animation: none !important;
+}
+
+[data-ui~="noblur"] * {
+  backdrop-filter: none !important;
+}
+
+[data-ui~="novignette"] .vignette {
+  display: none;
+}
+
+[data-ui~="noaxis"] .axis {
+  display: none;
 }

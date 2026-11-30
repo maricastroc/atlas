@@ -94,26 +94,21 @@ Os números de JavaScript incluem React e Next, cerca de 120 KB comprimidos.
 
 ### Safari no computador
 
-Os dois motores abrem e desenham no Safari 26.6.2, sem erros e sem perda de contexto WebGL. O desempenho é bem pior que no Chrome, e isso foi confirmado com cuidado:
+Os dois motores abrem e desenham no Safari 26.6.2, sem erros e sem perda de contexto WebGL. Na primeira medição o Safari ficou entre 23 e 33 qps, contra 60 no Chrome. A causa foi encontrada e corrigida no dia seguinte, e não era o WebGL.
 
-| Teste no Safari, janela à frente e visível | QPS |
+| Teste no Safari, janela à frente | QPS |
 |---|---|
-| Página mínima: só limpa um canvas WebGL de 2880 × 1450 a cada quadro | 59,9 |
-| MapLibre, cena base, razão de pixels 2 | 23,6 |
-| MapLibre, cena base, razão 1,5 | 28,3 |
-| MapLibre, cena base, razão 1 | 28,3 |
-| MapLibre, 10 mil trilhas | 25,5 |
-| Cesium, cena base e 10 mil trilhas (rodada anterior) | 28,7 e 22,9 |
+| Página mínima: só limpa um canvas WebGL em resolução cheia | 59,9 |
+| Cena base, antes da correção | 23,6 |
+| A mesma cena sem deck.gl, sem mapa vetorial ou sem rótulos | 25 a 27, sem diferença |
+| A mesma cena com a interface escondida | 59,6 |
+| A mesma cena escondendo só o eixo do tempo | 59,4 |
+| Cena base, depois da correção | 58,3 |
+| 10 mil trilhas, depois da correção | 58,4 |
 
-O Safari aguenta 60 qps sozinho, e baixar a resolução quase não muda nada. Então o custo não está nos pixels, está no trabalho por quadro: as chamadas WebGL. No WebKit atual, o WebGL roda num processo de GPU separado, e cada chamada atravessa essa fronteira. O MapLibre e o deck.gl fazem milhares de chamadas pequenas por quadro (tiles, camadas, uniformes), e o Cesium também. É a explicação mais provável, mas ainda não está provada com o perfilador do Safari.
+O globo sempre rodou a 60 no Safari. O que custava 20 ms por quadro era o eixo do tempo: uma animação CSS dentro de um SVG faz o WebKit repintar o SVG inteiro a cada quadro. A correção tirou as animações do SVG e passou para elementos HTML animados só por `transform` e `opacity`, que o navegador compõe na GPU. As partes fixas do eixo deixaram de ser refeitas a cada atualização.
 
-Por que importa: o iPhone usa o mesmo WebKit. É o principal risco técnico que a fase 0 deixa, e a fase 1 começa por ele (ver [fase-1.md](fase-1.md)). As saídas prováveis, em ordem de custo:
-- redesenhar só quando algo muda, e não a cada quadro; no estado Agora quase nada muda de um quadro para o outro;
-- menos camadas no estilo;
-- menos tiles por vista;
-- juntar camadas do deck.gl.
-
-Também conferi que não era aquecimento: o estado térmico do macOS ficou nominal durante as rodadas, e o modo de pouca energia estava desligado.
+A regra ficou registrada como D15 em [decisoes.md](decisoes.md) e vale para toda a interface daqui para frente. Minha hipótese anterior, de que o custo estava nas chamadas WebGL, estava errada: a contagem mostrou 1.142 chamadas por quadro e nenhuma leitura de estado, e desligar camadas não mudava nada.
 
 ### Sessão longa
 
@@ -270,7 +265,7 @@ Os motivos, pelos cinco eixos pedidos:
 
 1. **Celular intermediário.** Não tenho como medir no seu aparelho. Com `pnpm bench:serve` rodando e o celular no mesmo Wi-Fi, um único link roda a cena base e a carga de 10 mil trilhas em sequência e grava tudo em `docs/medicoes/brutas/` (o endereço está no fim deste documento). Os critérios do celular só podem ser fechados com esse número.
 2. **Android.** Também depende de um aparelho real.
-3. **Desempenho no WebKit** (Safari e iPhone). Confirmado como risco real. Vai para o começo da fase 1.
+3. **Desempenho no WebKit.** Resolvido no Safari do Mac (58 qps). Falta confirmar num iPhone real, pelo link abaixo.
 4. **Simulador do iOS.** Não abriu pela integração porque o sistema aponta para as ferramentas de linha de comando em vez do Xcode. Para liberar, rode `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`. O teste num iPhone real, pelo link abaixo, vale mais.
 5. **Atmosfera própria** no MapLibre, para ter halo sem véu. Fica para a fase 3, como a proposta previa.
 6. **Issue no `satellite.js`** pedindo uma entrada sem WebAssembly, para poder tirar o patch.

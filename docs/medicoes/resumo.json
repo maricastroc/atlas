@@ -161,7 +161,7 @@
  },
  {
   "scenario": "load-10k",
-  "browser": "safari",
+  "browser": "safari (safari-antes-da-correcao)",
   "engine": "cesium",
   "runs": 1,
   "fpsMean": 22.9,
@@ -193,7 +193,7 @@
  },
  {
   "scenario": "load-10k",
-  "browser": "safari",
+  "browser": "safari (safari-antes-da-correcao)",
   "engine": "maplibre",
   "runs": 2,
   "fpsMean": 22.95,
@@ -210,6 +210,38 @@
   "loadAverage": null,
   "fpsMin": 20.36,
   "fpsMax": 25.54,
+  "errors": 0,
+  "contextLost": 0,
+  "viewport": [
+   1440,
+   725
+  ],
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "gpu": "Apple GPU",
+  "sunCheckDeg": null
+ },
+ {
+  "scenario": "load-10k",
+  "browser": "safari (safari-depois-da-correcao)",
+  "engine": "maplibre",
+  "runs": 1,
+  "fpsMean": 58.37,
+  "fpsMedian": 58.82,
+  "p95": 19,
+  "p99": 35,
+  "over33Pct": 1.0568409025992573,
+  "firstFrameMs": 261,
+  "sceneReadyMs": 1010,
+  "heapPeakMB": null,
+  "rendererPeakMB": null,
+  "gpuPeakMB": null,
+  "longTasks": 0,
+  "loadAverage": null,
+  "fpsMin": 58.37,
+  "fpsMax": 58.37,
   "errors": 0,
   "contextLost": 0,
   "viewport": [
@@ -513,7 +545,7 @@
  },
  {
   "scenario": "scene",
-  "browser": "safari",
+  "browser": "safari (safari-antes-da-correcao)",
   "engine": "cesium",
   "runs": 1,
   "fpsMean": 28.67,
@@ -545,7 +577,7 @@
  },
  {
   "scenario": "scene",
-  "browser": "safari",
+  "browser": "safari (safari-antes-da-correcao)",
   "engine": "maplibre",
   "runs": 2,
   "fpsMean": 23.185000000000002,
@@ -562,6 +594,38 @@
   "loadAverage": null,
   "fpsMin": 22.76,
   "fpsMax": 23.61,
+  "errors": 0,
+  "contextLost": 0,
+  "viewport": [
+   1440,
+   725
+  ],
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "gpu": "Apple GPU",
+  "sunCheckDeg": null
+ },
+ {
+  "scenario": "scene",
+  "browser": "safari (safari-depois-da-correcao)",
+  "engine": "maplibre",
+  "runs": 1,
+  "fpsMean": 58.34,
+  "fpsMedian": 58.82,
+  "p95": 19,
+  "p99": 34,
+  "over33Pct": 1.0288653901114604,
+  "firstFrameMs": 204.00000000000003,
+  "sceneReadyMs": 1067,
+  "heapPeakMB": null,
+  "rendererPeakMB": null,
+  "gpuPeakMB": null,
+  "longTasks": 0,
+  "loadAverage": null,
+  "fpsMin": 58.34,
+  "fpsMax": 58.34,
   "errors": 0,
   "contextLost": 0,
   "viewport": [

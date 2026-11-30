@@ -1,0 +1,85 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "safari",
+ "scenario": {
+  "warmupSeconds": 3,
+  "durationSeconds": 10,
+  "simStart": "2026-11-29T17:15:00Z",
+  "simRate": 60,
+  "trailSeconds": 1200,
+  "sampleEverySeconds": 5,
+  "id": "probe",
+  "label": "Sonda de 10 s",
+  "tracks": 0,
+  "cameraKeyframes": 2
+ },
+ "environment": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+  "platform": "MacIntel",
+  "viewport": [
+   1440,
+   725
+  ],
+  "devicePixelRatio": 2,
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "enginePixelRatio": 2,
+  "gpuRenderer": "Apple GPU",
+  "gpuVendor": "Apple Inc.",
+  "webgl": "WebGL 2.0",
+  "maxTextureSize": 16384,
+  "hardwareConcurrency": 8,
+  "deviceMemory": null
+ },
+ "startup": {
+  "dataReadyMs": 152,
+  "engineStartMs": 184,
+  "firstFrameMs": 226,
+  "sceneReadyMs": 1559
+ },
+ "frames": {
+  "frames": 260,
+  "durationSeconds": 9.966,
+  "fpsMean": 26.09,
+  "fpsMedian": 26.32,
+  "frameMs": {
+   "p50": 38,
+   "p90": 40,
+   "p95": 41,
+   "p99": 43,
+   "max": 45
+  },
+  "over": {
+   "50": 0,
+   "100": 0,
+   "16.7": 260,
+   "33.3": 260
+  }
+ },
+ "samples": [
+  {
+   "t": 5,
+   "fpsMean": 25.94,
+   "frameP95Ms": 41,
+   "heapMB": null
+  }
+ ],
+ "memory": {
+  "heapStartMB": null,
+  "heapEndMB": null,
+  "heapPeakMB": null
+ },
+ "longTasks": {
+  "count": 0,
+  "totalMs": 0
+ },
+ "errors": [],
+ "contextLost": 0,
+ "diagnostics": {},
+ "startedAt": "2026-11-30T00:26:39.231Z",
+ "url": "http://localhost:3000/?bench=probe&ui=noblur&suite=probe%3A%3Anovignette%2Cprobe%3A%3Anoaxis"
+}

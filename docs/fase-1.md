@@ -28,11 +28,12 @@ Terremoto é a categoria com o melhor dado aberto (USGS e EMSC, catálogo desde 
    - o tamanho em escala humana.
 5. **O tempo como forma de explorar.** O eixo abre de horas para décadas. Cada momento mostra a história sísmica do lugar ("os maiores num raio de 300 km desde 1900"), e qualquer data pode ser aberta ("o que aconteceu neste dia").
 6. **Reconstituição que ensina.** No replay, as ondas P e S se espalham pelo planeta na velocidade real e as estações sismográficas acendem quando a onda chega. As réplicas surgem e o céu do instante aparece, com o dia e a noite. Quando houver, entra o sismograma de verdade de uma estação, medido.
-7. **Transparência em tudo.** Cada momento diz:
-   - por que foi detectado;
-   - de quais fontes veio;
-   - o que foi revisado;
-   - o que é medido e o que é calculado.
+7. **Honestidade visível.** Tudo o que aparece declara a própria base, e são só três (D16 em [decisoes.md](decisoes.md)):
+   - **observado:** medido por instrumentos e publicado por uma fonte;
+   - **calculado:** derivado por um método determinístico, com precisão conhecida;
+   - **reconstrução aproximada:** imagem gerada por um modelo simplificado de algo que ninguém mediu ponto a ponto, como a frente de onda.
+
+   Cada base tem um traço próprio na tela e verbos próprios no texto. Cada momento também diz por que foi detectado, de quais fontes veio e o que foi revisado.
 
 ## Escopo
 
@@ -154,7 +155,7 @@ Cada etapa termina em algo que você vê.
 
 | Etapa | O que sai | Como você confere |
 |---|---|---|
-| 0. Fechamento técnico | Commit da fase 0, remoção do Cesium e o problema do WebKit atacado: redesenhar só quando algo muda, menos chamadas por quadro | Safari no Mac acima de 45 qps na cena base, e o seu iPhone pelo link |
+| 0. Fechamento técnico | Feito em 30/11: commits da fase 0, remoção do Cesium e a correção do Safari (era a interface, não o WebGL; de 24 para 58 qps) | Falta só o seu iPhone, pelo link |
 | 1. Modelo e motor | `packages/domain`, `apps/engine`, Postgres local, coletores do USGS e do EMSC gravando a entrada em disco | O motor coleta e grava; um dia gravado reproduz o mesmo resultado |
 | 2. Detecção | Notável, sequência, enxame, fusão e ciclo de vida, rodando sobre o catálogo | Uma lista de momentos dos últimos 30 dias para você revisar, e os casos de referência passando |
 | 3. Contexto e texto | Lugar, hora e luz local, população, história, placas, escala, relatos e as seis fichas | A página de cada momento em texto, sem globo ainda |
@@ -166,7 +167,7 @@ Cada etapa termina em algo que você vê.
 
 | Risco | Mitigação |
 |---|---|
-| Desempenho no WebKit (Safari e iPhone): 23 a 33 qps no Mac na fase 0 | Primeira coisa da fase. Se o iPhone não chegar a 30 qps depois das otimizações, a decisão do motor volta para a mesa com esse número |
+| Desempenho no iPhone | No Safari do Mac ficou em 58 qps depois da correção (D15). Falta medir num iPhone real. Toda mudança de interface passa pela sonda de 10 s no Safari |
 | Detecção ruidosa ou chata | Calibrar no arquivo histórico e revisar com você antes de ligar ao vivo. Teto diário por tipo |
 | Licenças de placas e de tabelas de ondas | Conferir antes de usar. Sem licença clara, a placa sai do texto e a onda usa um modelo de velocidade simples, marcado como aproximação |
 | Textos rasos | As seis fichas revisadas por você, e cada número rastreável |

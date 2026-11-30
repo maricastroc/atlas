@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "safari",
+ "scenario": {
+  "warmupSeconds": 5,
+  "durationSeconds": 60,
+  "simStart": "2026-11-29T17:15:00Z",
+  "simRate": 60,
+  "trailSeconds": 1200,
+  "sampleEverySeconds": 5,
+  "id": "load-10k",
+  "label": "10 mil trilhas",
+  "tracks": 10000,
+  "cameraKeyframes": 6
+ },
+ "environment": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+  "platform": "MacIntel",
+  "viewport": [
+   1440,
+   725
+  ],
+  "devicePixelRatio": 2,
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "enginePixelRatio": 2,
+  "gpuRenderer": "Apple GPU",
+  "gpuVendor": "Apple Inc.",
+  "webgl": "WebGL 2.0",
+  "maxTextureSize": 16384,
+  "hardwareConcurrency": 8,
+  "deviceMemory": null
+ },
+ "startup": {
+  "dataReadyMs": 151,
+  "engineStartMs": 220,
+  "firstFrameMs": 261,
+  "sceneReadyMs": 1010
+ },
+ "frames": {
+  "frames": 3501,
+  "durationSeconds": 59.983,
+  "fpsMean": 58.37,
+  "fpsMedian": 58.82,
+  "frameMs": {
+   "p50": 17,
+   "p90": 18,
+   "p95": 19,
+   "p99": 35,
+   "max": 120
+  },
+  "over": {
+   "50": 9,
+   "100": 2,
+   "16.7": 2369,
+   "33.3": 37
+  }
+ },
+ "samples": [
+  {
+   "t": 5,
+   "fpsMean": 58,
+   "frameP95Ms": 19,
+   "heapMB": null
+  },
+  {
+   "t": 10,
+   "fpsMean": 53.82,
+   "frameP95Ms": 37,
+   "heapMB": null
+  },
+  {
+   "t": 15,
+   "fpsMean": 60.01,
+   "frameP95Ms": 18,
+   "heapMB": null
+  },
+  {
+   "t": 20,
+   "fpsMean": 55.59,
+   "frameP95Ms": 24,
+   "heapMB": null
+  },
+  {
+   "t": 25,
+   "fpsMean": 58.61,
+   "frameP95Ms": 19,
+   "heapMB": null
+  },
+  {
+   "t": 30,
+   "fpsMean": 59.6,
+   "frameP95Ms": 18,
+   "heapMB": null
+  },
+  {
+   "t": 35,
+   "fpsMean": 59.81,
+   "frameP95Ms": 18,
+   "heapMB": null
+  },
+  {
+   "t": 40,
+   "fpsMean": 58.19,
+   "frameP95Ms": 19,
+   "heapMB": null
+  },
+  {
+   "t": 45,
+   "fpsMean": 58.41,
+   "frameP95Ms": 18,
+   "heapMB": null
+  },
+  {
+   "t": 50,
+   "fpsMean": 59.79,
+   "frameP95Ms": 18,
+   "heapMB": null
+  },
+  {
+   "t": 55,
+   "fpsMean": 60.01,
+   "frameP95Ms": 18,
+   "heapMB": null
+  }
+ ],
+ "memory": {
+  "heapStartMB": null,
+  "heapEndMB": null,
+  "heapPeakMB": null
+ },
+ "longTasks": {
+  "count": 0,
+  "totalMs": 0
+ },
+ "errors": [],
+ "contextLost": 0,
+ "diagnostics": {},
+ "startedAt": "2026-11-30T00:29:54.795Z",
+ "url": "http://localhost:3000/?bench=load-10k"
+}
