@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
-import { observationKey, type Catalog, type CatalogEntry, type ObservationChange, type QuakeObservation } from "@atlas/domain";
+import { observationKey, type Catalog, type CatalogEntry, type Moment, type ObservationChange, type QuakeObservation } from "@atlas/domain";
 import type { CaptureRecord } from "./recorder.ts";
 
 export type Db = pg.Pool;
@@ -127,10 +127,59 @@ export async function loadCatalog(db: Queryable): Promise<Catalog> {
 }
 
 export async function reset(db: Queryable): Promise<void> {
-  await db.query("truncate observation_revision, observation, capture restart identity");
+  await db.query("truncate moment_revision, moment, observation_revision, observation, capture restart identity");
+}
+
+export async function loadObservations(db: Queryable, since: number): Promise<QuakeObservation[]> {
+  const result = await db.query<{ observation: QuakeObservation }>(
+    "select entry->'observation' as observation from observation where event_time >= to_timestamp($1::double precision / 1000)",
+    [since],
+  );
+  return result.rows.map((row) => row.observation);
+}
+
+export async function loadMoments(db: Queryable, since: number): Promise<{ moment: Moment; inFeed: boolean }[]> {
+  const result = await db.query<{ data: Moment; in_feed: boolean }>(
+    "select data, in_feed from moment where updated_at >= to_timestamp($1::double precision / 1000) order by anchor_time",
+    [since],
+  );
+  return result.rows.map((row) => ({ moment: row.data, inFeed: row.in_feed }));
+}
+
+export async function saveMoments(client: Queryable, moments: readonly Moment[], feed: ReadonlySet<string>, detectedAt: number): Promise<number> {
+  if (moments.length === 0) return 0;
+  const rows = moments.map((moment) => ({ moment, in_feed: feed.has(moment.id) }));
+  const written = await client.query(
+    `with incoming as (
+       select r.row->'moment' as data, (r.row->>'in_feed')::boolean as in_feed from jsonb_array_elements($1::jsonb) as r(row)
+     ), upserted as (
+       insert into moment (id, kind, stage, score, in_feed, anchor_time, position, magnitude, opened_at, updated_at, revision, detected_at, data)
+       select data->>'id', data->>'kind', data->>'stage', (data->>'score')::double precision, in_feed,
+              to_timestamp((data->'anchor'->>'time')::double precision / 1000),
+              st_setsrid(st_makepoint((data->'anchor'->'position'->>0)::double precision, (data->'anchor'->'position'->>1)::double precision), 4326)::geography,
+              (data->'anchor'->>'magnitude')::double precision,
+              to_timestamp((data->>'openedAt')::double precision / 1000),
+              to_timestamp((data->>'updatedAt')::double precision / 1000),
+              (data->>'revision')::integer,
+              to_timestamp($2::double precision / 1000),
+              data
+       from incoming
+       on conflict (id) do update set
+         kind = excluded.kind, stage = excluded.stage, score = excluded.score, in_feed = excluded.in_feed, anchor_time = excluded.anchor_time,
+         position = excluded.position, magnitude = excluded.magnitude, opened_at = excluded.opened_at, updated_at = excluded.updated_at,
+         revision = excluded.revision, data = excluded.data
+       returning id, revision, stage, data
+     )
+     insert into moment_revision (id, revision, recorded_at, stage, data)
+     select id, revision, to_timestamp($2::double precision / 1000), stage, data from upserted
+     on conflict (id, revision) do nothing`,
+    [JSON.stringify(rows), detectedAt],
+  );
+  return written.rowCount ?? 0;
 }
 
 export interface Status {
+  moments: number;
   observations: number;
   revisions: number;
   captures: number;
@@ -139,7 +188,8 @@ export interface Status {
 }
 
 export async function readStatus(db: Queryable): Promise<Status> {
-  const [observations, revisions, captures, endpoints, bySource] = await Promise.all([
+  const [moments, observations, revisions, captures, endpoints, bySource] = await Promise.all([
+    db.query<{ n: string }>("select count(*) as n from moment"),
     db.query<{ n: string }>("select count(*) as n from observation"),
     db.query<{ n: string }>("select count(*) as n from observation_revision where kind = 'revised'"),
     db.query<{ n: string }>("select count(*) as n from capture"),
@@ -150,6 +200,7 @@ export async function readStatus(db: Queryable): Promise<Status> {
     db.query<{ source: string; n: string; latest: Date | null }>("select source, count(*) as n, max(event_time) as latest from observation group by source order by source"),
   ]);
   return {
+    moments: Number(moments.rows[0]!.n),
     observations: Number(observations.rows[0]!.n),
     revisions: Number(revisions.rows[0]!.n),
     captures: Number(captures.rows[0]!.n),

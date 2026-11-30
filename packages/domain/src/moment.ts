@@ -1,6 +1,11 @@
+import type { LonLat } from "@atlas/core";
+import type { ReviewStatus, SourceId } from "./basis.ts";
+
 export type MomentKind = "notable" | "sequence" | "swarm";
 
 export type MomentStage = "candidate" | "confirmed" | "ongoing" | "closed" | "revised";
+
+export type MomentReason = "strong" | "rare" | "exposed" | "sequence" | "swarm";
 
 export interface ScoreFactors {
   intensity: number;
@@ -10,23 +15,34 @@ export interface ScoreFactors {
 }
 
 export interface Signal {
-  kind: MomentKind;
-  detectedAt: number;
-  anchorKey: string;
-  observationKeys: string[];
-  factors: ScoreFactors;
+  reason: MomentReason;
+  eventId: string;
   evidence: Record<string, number>;
+}
+
+export interface MomentAnchor {
+  eventId: string;
+  time: number;
+  position: LonLat;
+  depthKm: number | null;
+  magnitude: number;
+  place: string | null;
+  sources: SourceId[];
+  review: ReviewStatus;
 }
 
 export interface Moment {
   id: string;
   kind: MomentKind;
   stage: MomentStage;
+  reasons: MomentReason[];
+  score: number;
+  factors: ScoreFactors;
+  anchor: MomentAnchor;
   openedAt: number;
   updatedAt: number;
-  revision: number;
-  anchorKey: string;
+  eventCount: number;
   observationKeys: string[];
-  factors: ScoreFactors;
   evidence: Record<string, number>;
+  revision: number;
 }
