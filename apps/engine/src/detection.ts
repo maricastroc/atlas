@@ -66,11 +66,40 @@ export interface MomentPage {
 
 const pages = new Map<string, { key: string; page: MomentPage }>();
 
-export async function momentPage(db: Db, data: ContextData, moment: Moment, inFeed: boolean, now: number): Promise<MomentPage> {
+export interface MomentSummary {
+  id: string;
+  kind: Moment["kind"];
+  stage: Moment["stage"];
+  score: number;
+  inFeed: boolean;
+  archive: boolean;
+  time: number;
+  position: [number, number];
+  magnitude: number;
+  title: string;
+  place: string;
+  lede: string;
+}
+
+export const summarize = (page: MomentPage, archive: boolean): MomentSummary => ({
+  id: page.moment.id,
+  kind: page.moment.kind,
+  stage: page.moment.stage,
+  score: page.moment.score,
+  inFeed: page.inFeed,
+  archive,
+  time: page.moment.anchor.time,
+  position: page.moment.anchor.position,
+  magnitude: page.moment.anchor.magnitude,
+  title: page.description.title,
+  place: page.description.place,
+  lede: page.description.lede,
+});
+
+export function describedPage(data: ContextData, moment: Moment, events: SeismicEvent[], inFeed: boolean, now: number): MomentPage {
   const key = `${moment.revision}:${moment.stage}:${new Date(now).getUTCFullYear()}`;
   const cached = pages.get(moment.id);
   if (cached?.key === key) return { ...cached.page, inFeed };
-  const events = fuseObservations(await loadObservationsByKeys(db, moment.observationKeys)).sort((a, b) => a.time - b.time);
   const description = describeMoment(moment, events, { cities: data.cities, marine: data.marine, countries: data.countries, plates: data.plates, history: data.history, now });
   const page: MomentPage = {
     moment,
@@ -80,6 +109,14 @@ export async function momentPage(db: Db, data: ContextData, moment: Moment, inFe
   };
   pages.set(moment.id, { key, page });
   return page;
+}
+
+export async function momentPage(db: Db, data: ContextData, moment: Moment, inFeed: boolean, now: number): Promise<MomentPage> {
+  const key = `${moment.revision}:${moment.stage}:${new Date(now).getUTCFullYear()}`;
+  const cached = pages.get(moment.id);
+  if (cached?.key === key) return { ...cached.page, inFeed };
+  const events = fuseObservations(await loadObservationsByKeys(db, moment.observationKeys)).sort((a, b) => a.time - b.time);
+  return describedPage(data, moment, events, inFeed, now);
 }
 
 export interface DetectionRun {

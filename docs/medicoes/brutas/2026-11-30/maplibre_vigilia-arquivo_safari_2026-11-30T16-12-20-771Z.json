@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "safari",
+ "scenario": {
+  "id": "vigilia-arquivo",
+  "label": "Tela principal"
+ },
+ "look": "vigilia",
+ "fpsMean": 43.1,
+ "frameMs": {
+  "mean": 23.22,
+  "p95": 36,
+  "max": 602
+ },
+ "frames": 426,
+ "viewport": [
+  1440,
+  725,
+  2
+ ],
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+ "recordedAt": "2026-11-30T16:12:20.735Z"
+}

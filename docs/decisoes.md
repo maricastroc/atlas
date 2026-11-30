@@ -207,3 +207,22 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Por quê a Prancha:** o sistema de identidade (D17) diz que a Prancha é a página. Texto longo, notas e fontes pedem papel e tinta.
 - **Fica para a etapa 4:** o globo nas páginas, e a tela principal lendo os momentos do motor.
 
+## 2026-11-30 · Fase 1, etapa 4: o globo a serviço do momento
+
+### D30. O Arquivo é a mesma detecção rodada uma vez sobre o catálogo
+
+- **Decisão:** `pnpm engine archive` roda a detecção de sempre sobre os 296.933 tremores do catálogo histórico e grava os 18.421 momentos em `archive_moment`, com os tremores de cada um. O id é a data em UTC, como `a-201103110546`.
+- **Por quê:** o plano pediu o Arquivo "construído pelo mesmo motor". Rodar a cada partida custaria 30 s e 480 MB; gravar uma vez custa uma tabela.
+- **Medido:** 29 s para montar. Encontrar os tremores de cada momento varrendo a lista inteira levava 212 s; um índice por chave resolveu.
+- **Limites:** antes de 1973 só entram tremores de 6,5 ou mais, então quase tudo é notável e as réplicas somem. O catálogo histórico não tem profundidade. Os momentos de 28/11/2026 em diante vêm do motor ao vivo, não do Arquivo.
+
+### D31. A tela principal é a Vigília lendo o motor
+
+- **Decisão:** `/` passa a ser a Vigília com dados reais, construída sobre o protótipo de `/estudo` (direção de câmera, eixo de luz, sonda e Prancha). O site fala com o motor por `/api/motor`, que só repassa leituras conhecidas. A tela da fase 0 continua em `/` quando o endereço tem `shot`, `bench`, `hud`, `carga`, `look` ou `debug`, para não quebrar as medições.
+- **Arquivo no globo:** anéis claros, do tamanho da magnitude. Na cor de sódio, os pontos sumiam entre as luzes das cidades no lado da noite.
+- **Sem uma rodada de design própria:** a pedido de Mariana, a etapa seguiu direto do sistema de identidade (D17 a D19). O Arquivo, o "neste dia" e o "neste lugar" não tiveram proposta visual antes.
+- **Sonda no Safari (D15), versão de produção:**
+  - Arquivo: 57,6 e 59,9 qps em duas medições. Uma primeira medição de 50,4 foi feita com a camada de pontos recebendo dados novos a cada quadro; corrigido.
+  - Agora: 54,4 com a câmera parada e 55,5 girando, com a máquina em carga 8 a 9 e outros globos abertos. Três medições anteriores, com carga de 12 a 26, deram 35 a 53. A hipótese de que o giro da câmera pesava foi descartada.
+  - Fica no limite de 55. Vale repetir com a máquina livre: `pnpm bench:serve` e depois `/?fps=agora` no Safari, numa janela visível.
+

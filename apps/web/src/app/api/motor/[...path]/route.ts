@@ -1,0 +1,16 @@
+const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:4310";
+const ALLOWED = /^(now|archive\/points|archive\/list|moments\/[^/]+)$/;
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
+  const path = (await params).path.map((part) => encodeURIComponent(decodeURIComponent(part))).join("/");
+  if (!ALLOWED.test(path)) return Response.json({ error: "not found" }, { status: 404 });
+  const search = new URL(request.url).search;
+  try {
+    const response = await fetch(`${ENGINE_URL}/${path}${search}`, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
+    return new Response(response.body, { status: response.status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  } catch {
+    return Response.json({ error: "engine offline" }, { status: 503 });
+  }
+}
