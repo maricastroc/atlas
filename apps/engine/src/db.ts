@@ -138,6 +138,26 @@ export async function loadObservations(db: Queryable, since: number): Promise<Qu
   return result.rows.map((row) => row.observation);
 }
 
+export async function loadObservationsByKeys(db: Queryable, keys: readonly string[]): Promise<QuakeObservation[]> {
+  if (keys.length === 0) return [];
+  const pairs = keys.map((key) => {
+    const at = key.indexOf(":");
+    return { source: key.slice(0, at), source_id: key.slice(at + 1) };
+  });
+  const result = await db.query<{ observation: QuakeObservation }>(
+    `select o.entry->'observation' as observation from observation o
+     join jsonb_to_recordset($1::jsonb) as k(source text, source_id text) on k.source = o.source and k.source_id = o.source_id`,
+    [JSON.stringify(pairs)],
+  );
+  return result.rows.map((row) => row.observation);
+}
+
+export async function loadMoment(db: Queryable, id: string): Promise<{ moment: Moment; inFeed: boolean } | null> {
+  const result = await db.query<{ data: Moment; in_feed: boolean }>("select data, in_feed from moment where id = $1", [id]);
+  const row = result.rows[0];
+  return row ? { moment: row.data, inFeed: row.in_feed } : null;
+}
+
 export async function loadMoments(db: Queryable, since: number): Promise<{ moment: Moment; inFeed: boolean }[]> {
   const result = await db.query<{ data: Moment; in_feed: boolean }>(
     "select data, in_feed from moment where updated_at >= to_timestamp($1::double precision / 1000) order by anchor_time",

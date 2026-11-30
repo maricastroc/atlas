@@ -95,8 +95,8 @@ Do passo 2 ao 8, tudo é função pura em `packages/domain`. Isso permite repeti
 | Dado | Fonte | Licença |
 |---|---|---|
 | Cidades, população e nomes em português | GeoNames (`cities1000` e nomes alternativos) | CC BY 4.0, conferido hoje |
-| Países e regiões | Natural Earth | Domínio público |
-| Fronteiras de placas tectônicas | PB2002 (Peter Bird) ou derivado | A conferir. O site não respondeu hoje |
+| Países e mares | Natural Earth v5.1.2 | Domínio público. Os nomes de cidade em português do Natural Earth não foram usados: seguem a grafia de Portugal |
+| Fronteiras de placas tectônicas | PB2002 (Peter Bird), conversão de Hugo Ahlenius e Nordpil | ODC-BY 1.0, conferido em 30/11. Exige crédito |
 | Tempo de percurso das ondas P e S | Tabelas publicadas do IASP91 ou do ak135 | A conferir. O serviço de tempos de percurso do EarthScope foi aposentado (visto em 29/11). Proposta, ainda sem o seu ok: calcular em TypeScript a partir do modelo ak135 publicado, com teste contra valores de referência |
 | Estações sismográficas e sismogramas | Serviços FDSN do EarthScope | Uso aberto com citação, até 24 h de uma estação por pedido. Não pode ser usado como fluxo contínuo |
 
@@ -160,7 +160,7 @@ A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [ident
 | 0. Fechamento técnico | Feito em 30/11: commits da fase 0, remoção do Cesium e a correção do Safari (era a interface, não o WebGL; de 24 para 58 qps) | Falta só o seu iPhone, pelo link |
 | 1. Modelo e motor | Feito em 30/11: `packages/domain`, `apps/engine`, Postgres local, coletores do USGS e do EMSC gravando a entrada em disco. Como rodar em [motor.md](motor.md) | `pnpm engine collect` coleta e grava; `pnpm engine verify` mostra que o banco é exatamente o que as capturas gravadas produzem |
 | 2. Detecção | Feito em 30/11, à espera da sua revisão: notável, sequência, enxame, fusão e ciclo de vida, rodando sobre o catálogo. Regras em [motor.md](motor.md) | A lista em [revisao/momentos-30-dias.md](revisao/momentos-30-dias.md), e os seis casos de referência passando nos testes |
-| 3. Contexto e texto | Lugar, hora e luz local, população, história, placas, escala, relatos e as seis fichas | A página de cada momento em texto, sem globo ainda |
+| 3. Contexto e texto | Feito em 30/11: lugar, hora e luz local, população, história, placas, escala, relatos e as seis fichas, em `content/fichas` | A página de cada momento em texto, sem globo ainda, em `/momentos`. Fichas em `/fichas` |
 | 4. O globo a serviço do momento | Agora com a lista de momentos, o estado Momento (a câmera voa e o eixo se fecha) e o Arquivo (eixo de décadas, filtros, "neste lugar", "neste dia") | Navegar pelos momentos reais no globo |
 | 5. Reconstituição | Pacote de replay, ondas, estações, réplicas, capítulos, link da cena e imagem de compartilhamento | Abrir um momento pelo link no celular e rever a cena |
 | 6. Opcional | Sismograma real, e o motor rodando 24 horas por dia numa VPS por duas semanas para validar a detecção ao vivo | Momentos aparecendo sozinhos, com atraso medido |
