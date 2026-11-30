@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -11,8 +12,17 @@ type Job = {
   path: string;
   url: string;
   refreshable: boolean;
+  gzip?: boolean;
   describe: (body: Buffer) => string;
 };
+
+const usgsQuery = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&orderby=time-asc";
+const emscQuery = "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&orderby=time-asc&limit=20000";
+const featureCount = (body: Buffer) => `${JSON.parse(body.toString("utf8")).features.length} events`;
+const referenceCase = (name: string, usgs: string, emsc: string): Job[] => [
+  { name: `case-${name}-usgs`, path: `fixtures/cases/${name}-usgs.geojson.gz`, url: `${usgsQuery}&${usgs}`, refreshable: false, gzip: true, describe: featureCount },
+  { name: `case-${name}-emsc`, path: `fixtures/cases/${name}-emsc.json.gz`, url: `${emscQuery}&${emsc}`, refreshable: false, gzip: true, describe: featureCount },
+];
 
 const blackMarble = (width: number) =>
   `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=VIIRS_Black_Marble&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${width}&HEIGHT=${width / 2}&FORMAT=image/jpeg&TIME=2016-01-01`;
@@ -66,6 +76,27 @@ const jobs: Job[] = [
     refreshable: false,
     describe: (body) => `${JSON.parse(body.toString("utf8")).features.length} events`,
   },
+  ...referenceCase("turkey-2023", "starttime=2023-02-05&endtime=2023-02-13&minlatitude=35.5&maxlatitude=39.8&minlongitude=35&maxlongitude=41&minmagnitude=4", "start=2023-02-05&end=2023-02-13&minlat=35.5&maxlat=39.8&minlon=35&maxlon=41&minmag=4"),
+  ...referenceCase("reykjanes-2023", "starttime=2023-11-07&endtime=2023-11-14&minlatitude=63.4&maxlatitude=64.3&minlongitude=-23.5&maxlongitude=-21.3&minmagnitude=2.5", "start=2023-11-07&end=2023-11-14&minlat=63.4&maxlat=64.3&minlon=-23.5&maxlon=-21.3&minmag=3"),
+  ...referenceCase("santorini-2025", "starttime=2025-01-27&endtime=2025-02-14&minlatitude=36.0&maxlatitude=37.2&minlongitude=25.0&maxlongitude=26.4&minmagnitude=2.5", "start=2025-01-27&end=2025-02-14&minlat=36.0&maxlat=37.2&minlon=25.0&maxlon=26.4&minmag=3.5"),
+  ...referenceCase("kamchatka-2025", "starttime=2025-07-15&endtime=2025-08-03&minlatitude=47&maxlatitude=57&minlongitude=154&maxlongitude=167&minmagnitude=4.5", "start=2025-07-15&end=2025-08-03&minlat=47&maxlat=57&minlon=154&maxlon=167&minmag=4.5"),
+  ...referenceCase("bahia-2020", "starttime=2020-08-28&endtime=2020-09-03&minlatitude=-16&maxlatitude=-10&minlongitude=-43&maxlongitude=-36&minmagnitude=2", "start=2020-08-28&end=2020-09-03&minlat=-16&maxlat=-10&minlon=-43&maxlon=-36&minmag=2"),
+  {
+    name: "month-usgs",
+    path: "fixtures/month/usgs-2026-11-30.geojson.gz",
+    url: "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&orderby=time-asc&starttime=2026-10-31T12:00:00&endtime=2026-11-30T12:00:00",
+    refreshable: false,
+    gzip: true,
+    describe: featureCount,
+  },
+  {
+    name: "month-emsc",
+    path: "fixtures/month/emsc-2026-11-30.json.gz",
+    url: `${emscQuery}&start=2026-10-31T12:00:00&end=2026-11-30T12:00:00`,
+    refreshable: false,
+    gzip: true,
+    describe: featureCount,
+  },
 ];
 
 const only = [...args].find((a) => a.startsWith("--only="))?.slice(7);
@@ -75,7 +106,8 @@ for (const job of jobs) {
   if (only && !job.name.startsWith(only)) continue;
   const target = join(root, job.path);
   if (existsSync(target) && !(job.refreshable && refresh)) {
-    console.log(`skip ${job.name}: ${job.describe(await readFile(target))}`);
+    const saved = await readFile(target);
+    console.log(`skip ${job.name}: ${job.describe(job.gzip ? gunzipSync(saved) : saved)}`);
     continue;
   }
   const response = await fetch(job.url, {
@@ -87,6 +119,6 @@ for (const job of jobs) {
   }
   const body = Buffer.from(await response.arrayBuffer());
   await mkdir(dirname(target), { recursive: true });
-  await writeFile(target, body);
+  await writeFile(target, job.gzip ? gzipSync(body, { level: 9 }) : body);
   console.log(`saved ${job.name}: ${job.describe(body)}`);
 }

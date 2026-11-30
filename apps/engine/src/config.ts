@@ -8,4 +8,5 @@ export const config = {
   port: Number(process.env.ENGINE_PORT ?? 4310),
   userAgent: process.env.ENGINE_USER_AGENT ?? "quake-collector/0.1",
   migrationsDir: join(import.meta.dirname, "..", "migrations"),
+  fixturesDir: join(root, "fixtures"),
 };

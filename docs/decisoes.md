@@ -162,3 +162,25 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Por quê:** o USGS atualiza os feeds a cada minuto e manda cache de 60 s; o EMSC manda cache de 15 s. Buscar mais rápido não traz nada. O `pg-boss` foi aprovado no plano, mas ainda não há tarefa que precise dele, então não foi instalado.
 - **Dependência nova:** só o `pg` 8.23.1, já prevista no plano.
 
+## 2026-11-30 · Fase 1, etapa 2: detecção
+
+### D24. Detecção como função pura sobre o catálogo, com fusão na leitura
+
+- **Decisão:** a detecção recebe observações e uma hora e devolve eventos e momentos. Não lê rede nem banco. A fusão entre USGS e EMSC (60 s, 100 km, 0,5 de magnitude) acontece ali, a cada rodada, e não altera as observações guardadas.
+- **Por quê:** mantém a propriedade da D20: dá para rodar a detecção sobre qualquer período gravado e obter o mesmo resultado. Mudar uma regra não exige migrar dado.
+- **Custo medido:** 30 dias das duas fontes (20.540 observações) levam cerca de 70 ms.
+
+### D25. Grupos por Gardner e Knopoff, e enxame por janela improvável
+
+- **Decisão:** os grupos saem das janelas de Gardner e Knopoff, com ligação em cadeia. O grupo é sequência quando o maior tremor domina (0,5 ou mais acima da média dos três seguintes). É enxame quando não domina e alguma janela de 1, 3 ou 7 dias tem uma contagem com probabilidade menor que 1 em 10 mil, dado o histórico do lugar.
+- **Por quê a média dos três seguintes:** a lei de Båth compara o principal com a maior réplica, mas a Turquia de 2023 teve dois principais (7,8 e 7,5) e seria lida como enxame. Com a média dos três, os seis casos de referência saem certos.
+- **Por quê janelas curtas:** em lugares muito ativos, um grupo de semanas dilui um surto de horas. O teste no grupo inteiro não via os seis tremores das Molucas em 28 e 29/11.
+- **Casos de referência em teste:** Turquia 2023, Noto 2024, Reykjanes 2023, Santorini 2025, Kamchatka 2025 e Mutuípe (Bahia) 2020.
+
+### D26. Notável por três motivos, nota pela fórmula da proposta
+
+- **Decisão:** um tremor é notável por ser forte (magnitude 6 ou mais), raro ali (retorno de 5 anos ou mais) ou perto de gente (4,5 ou mais com 500 mil pessoas no raio em que se sente). A nota é intensidade × raridade × exposição × confiança, com piso de 0,3 na raridade e na exposição para um fator não zerar a conta. O feed tem teto diário por tipo.
+- **Saiu da fórmula da proposta:** a visualidade. Todo terremoto tem replay.
+- **Resultado em 30 dias reais:** 50 momentos, 40 no feed, 1,3 por dia. Fica abaixo do alvo de 3 a 8 por dia. Os limiares não foram afrouxados para bater a meta: a lista em [revisao/momentos-30-dias.md](revisao/momentos-30-dias.md) é para você dizer se falta coisa ou se a meta é que estava alta.
+- **O que faria mudar:** a sua revisão da lista.
+

@@ -1,6 +1,6 @@
 # O motor
 
-O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza e guarda no Postgres. É a etapa 1 da [fase 1](fase-1.md). Detecção de momentos ainda não existe: entra na etapa 2.
+O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza, guarda no Postgres e detecta momentos. São as etapas 1 e 2 da [fase 1](fase-1.md).
 
 ## Como rodar
 
@@ -23,6 +23,9 @@ Cria as tabelas se faltarem, começa a coletar e abre o estado em `http://127.0.
 | `pnpm engine replay` | Refaz o catálogo só a partir das capturas gravadas, sem banco, e mostra a assinatura. Aceita `--from=AAAA-MM-DD` e `--to=AAAA-MM-DD` |
 | `pnpm engine verify` | Compara a assinatura do replay com a do banco. Sai com erro se forem diferentes |
 | `pnpm engine rebuild` | Apaga as tabelas de eventos e as reconstrói a partir das capturas gravadas |
+| `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
+| `pnpm engine detect` | Roda a detecção sobre o banco, guarda os momentos e mostra os dos últimos 3 dias |
+| `pnpm engine report` | Escreve a lista de 30 dias para revisão. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo |
 | `pnpm engine migrate` | Só aplica as migrações |
 | `pnpm db:down` | Desliga o banco. Os dados ficam no volume `atlas-db` |
 
@@ -52,15 +55,44 @@ Os passos 3 e 4 são funções puras em `packages/domain`, sem rede nem banco. P
 | `observation` | O estado atual de cada evento de cada fonte, com posição geográfica indexada |
 | `observation_revision` | Toda revisão, com os campos que mudaram e a captura de onde veio |
 
-Um mesmo terremoto aparece duas vezes, uma por fonte. Juntar as duas é a fusão, que fica para a etapa 2.
+Um mesmo terremoto aparece duas vezes em `observation`, uma por fonte. A fusão acontece na detecção, sem alterar as observações.
+
+| Tabela | Conteúdo |
+|---|---|
+| `moment` | O estado atual de cada momento, com a nota, o estágio e se entra no feed |
+| `moment_revision` | Cada versão de cada momento |
+
+## A detecção
+
+Roda sobre os últimos 37 dias do banco, a cada 5 minutos enquanto o `collect` está no ar, ou na hora com `pnpm engine detect`. É uma função pura em `packages/domain`: as mesmas observações e a mesma hora dão sempre os mesmos momentos.
+
+1. **Fusão.** Uma observação do USGS e uma do EMSC viram o mesmo evento quando estão a menos de 60 s, 100 km e 0,5 de magnitude. Havendo as duas, valem os números do USGS.
+2. **Agrupamento.** Eventos de magnitude 2,5 ou mais são ligados pelas janelas de espaço e tempo de Gardner e Knopoff (1974): um tremor entra no grupo de outro maior se estiver dentro da janela dele, até 14 dias antes ou até o fim da janela depois.
+3. **Sequência ou enxame.** O grupo é uma sequência quando o maior tem magnitude 5 ou mais, pelo menos 5 réplicas e fica 0,5 ou mais acima da média dos três seguintes. É um enxame quando nenhum domina e existe uma janela de 1, 3 ou 7 dias com 5 ou mais tremores parecidos, numa contagem que o histórico do lugar tornaria improvável (menos de 1 em 10 mil, por Poisson).
+4. **Notável.** Um tremor fora de grupo vira momento por três motivos, que podem se somar: forte (magnitude 6 ou mais), raro ali (um igual a cada 5 anos ou mais na região) ou perto de gente (magnitude 4,5 ou mais com 500 mil pessoas no raio em que se sente).
+5. **Nota.** Intensidade × raridade × exposição × confiança, de 0 a 1. Cada momento guarda os números que entraram na conta.
+6. **Feed.** Por dia entram no máximo 4 notáveis, 2 sequências e 2 enxames, os de maior nota, acima de 0,05.
+7. **Ciclo de vida.** Candidato (uma fonte só, ainda preliminar), confirmado, em andamento (grupo com tremor nas últimas 48 h), encerrado e revisado (mudou depois de encerrado). O momento mantém a identidade enquanto cresce.
+
+De onde vêm os números de contexto:
+
+| Dado | Arquivo | Origem |
+|---|---|---|
+| Frequência de tremores por lugar | `fixtures/usgs/seismicity-m45-1973-2026.json` | 294.522 tremores de 4,5 ou mais do catálogo do USGS, de 1973 a 28/11/2026, contados em células de 1°. Refeito por `node scripts/seismicity.ts` |
+| Cidades e população | `fixtures/geonames/cities15000.json` | 34.251 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0). Refeito por `node scripts/cities.ts` |
 
 ## A base de cada coisa
 
-Tudo o que o motor guarda nesta etapa é **observado** (D16): veio de uma fonte, com o instante em que a fonte atualizou, o instante em que buscamos e o estado da revisão. O EMSC não informa estado de revisão no serviço em tempo real, então tudo dele entra como preliminar.
+As observações são **observadas** (D16): veio de uma fonte, com o instante em que a fonte atualizou, o instante em que buscamos e o estado da revisão. O EMSC não informa estado de revisão no serviço em tempo real, então tudo dele entra como preliminar.
+
+Num momento, a magnitude, o lugar e as contagens são observados. A frequência histórica, a população no raio, a nota e o estágio são **calculados**, com o método descrito acima.
 
 ## Limites conhecidos
 
 - **Evento apagado pela fonte.** Os feeds de resumo do USGS só deixam de listar o evento. O motor hoje não percebe a remoção; o evento fica no banco com a data em que foi visto pela última vez.
+- **Raridade grosseira.** A frequência vem de células de 1° num raio de 200 km e, abaixo de magnitude 4,5, é extrapolada. Serve para ordem de grandeza, não para afirmar "o primeiro desde tal ano". Essa frase precisa da busca no catálogo, que é da etapa 3.
+- **População só de cidades.** Vilas com menos de 15 mil habitantes não contam. Santorini aparece com exposição zero.
+- **Lugar em inglês.** O texto vem da fonte. Nomes em português são da etapa 3.
 - **Sem agendador.** O ritmo é um temporizador dentro do processo. O `pg-boss`, previsto no plano, entra quando houver tarefa de verdade, como preencher o arquivo histórico.
 - **Sem autenticação na leitura.** O endereço de estado só escuta em `127.0.0.1`.
 - **Fontes.** USGS: domínio público. EMSC: CC BY 4.0, exige crédito. Conferido em 30/11/2026.
