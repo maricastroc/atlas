@@ -71,3 +71,7 @@ export function clearSkyLogLux(elevation: number): number {
   }
   return table[table.length - 1]![1];
 }
+
+export function sunElevationAt(point: LonLat, time: number): number {
+  return solarElevation(point, solarState(time).subsolar);
+}

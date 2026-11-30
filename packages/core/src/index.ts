@@ -9,3 +9,4 @@ export * from "./sun.ts";
 export * from "./synthetic.ts";
 export * from "./terminator.ts";
 export * from "./time.ts";
+export * from "./waves.ts";

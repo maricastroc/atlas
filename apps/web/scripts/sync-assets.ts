@@ -14,6 +14,9 @@ mkdirSync(fixturesTarget, { recursive: true });
 for (const file of [
   "celestrak/iss-25544.omm.json",
   "usgs/all_day.geojson",
+  "usgs/noto-2024.geojson",
+  "usgs/m55-2000-2026.json",
+  "earthscope/stations-2024-01-01.txt",
   "imagery/black-marble-2016-8192.jpg",
   "imagery/black-marble-2016-4096.jpg",
 ]) {

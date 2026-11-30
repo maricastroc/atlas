@@ -52,6 +52,13 @@ const jobs: Job[] = [
     refreshable: false,
     describe: (body) => `${(body.length / 1e6).toFixed(1)} MB`,
   },
+  {
+    name: "stations",
+    path: "fixtures/earthscope/stations-2024-01-01.txt",
+    url: "https://service.earthscope.org/fdsnws/station/1/query?network=IU,II,IC,G&level=station&format=text&starttime=2024-01-01T00:00:00&endtime=2024-01-02T00:00:00",
+    refreshable: false,
+    describe: (body) => `${body.toString("utf8").trim().split("\n").length - 1} stations`,
+  },
 ];
 
 const only = [...args].find((a) => a.startsWith("--only="))?.slice(7);

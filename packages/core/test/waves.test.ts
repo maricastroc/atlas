@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { angularDistance, flightPose, flightSeconds, smallCircle, sunElevationAt, travelSeconds, waveFrontDegrees, type CameraPose } from "../src/index.ts";
+
+test("P front reaches 30 degrees at 6 min 12 s", () => {
+  assert.equal(travelSeconds("P", 30), 372);
+  assert.ok(Math.abs(waveFrontDegrees("P", 372)! - 30) < 1e-9);
+});
+
+test("S front always trails the P front", () => {
+  for (let seconds = 30; seconds <= 800; seconds += 35) {
+    const p = waveFrontDegrees("P", seconds)!;
+    const s = waveFrontDegrees("S", seconds)!;
+    assert.ok(s < p, `${seconds} s`);
+  }
+});
+
+test("travel time and front radius are inverse and increasing", () => {
+  let previous = 0;
+  for (let degrees = 1; degrees <= 95; degrees += 3.5) {
+    const seconds = travelSeconds("S", degrees)!;
+    assert.ok(seconds > previous);
+    previous = seconds;
+    assert.ok(Math.abs(waveFrontDegrees("S", seconds)! - degrees) < 1e-9);
+  }
+  assert.equal(travelSeconds("P", 120), null);
+  assert.equal(waveFrontDegrees("P", 5000), null);
+});
+
+test("wave front circle sits at the requested distance from the epicenter", () => {
+  const center: [number, number] = [137.271, 37.4874];
+  for (const point of smallCircle(center, 30, 24)) assert.ok(Math.abs(angularDistance(center, point) - 30) < 1e-6);
+});
+
+test("camera flight starts at the origin, ends at the target and rises in between", () => {
+  const from: CameraPose = { lon: -12, lat: 24, rangeKm: 12500, heading: 0, tilt: 0 };
+  const to: CameraPose = { lon: 137.2, lat: 37.4, rangeKm: 1500, heading: -28, tilt: 52 };
+  const start = flightPose(from, to, 0);
+  const end = flightPose(from, to, 1);
+  assert.ok(Math.abs(start.lon - from.lon) < 1e-9 && Math.abs(start.rangeKm - from.rangeKm) < 1e-6);
+  assert.ok(Math.abs(end.lon - to.lon) < 1e-9 && Math.abs(end.tilt - to.tilt) < 1e-9 && Math.abs(end.rangeKm - to.rangeKm) < 1e-6);
+  const middle = flightPose(from, to, 0.5);
+  assert.ok(middle.rangeKm > from.rangeKm);
+  const total = angularDistance([from.lon, from.lat], [to.lon, to.lat]);
+  const a = angularDistance([from.lon, from.lat], [middle.lon, middle.lat]);
+  const b = angularDistance([middle.lon, middle.lat], [to.lon, to.lat]);
+  assert.ok(Math.abs(a + b - total) < 1e-6);
+  assert.ok(flightSeconds(from, to) > flightSeconds(from, { ...from, lon: -20 }));
+});
+
+test("sun stood 4.7 degrees above Noto at the origin time", () => {
+  const elevation = sunElevationAt([137.271, 37.4874], Date.parse("2024-01-01T07:10:09.476Z"));
+  assert.ok(Math.abs(elevation - 4.7) < 0.1, String(elevation));
+});
