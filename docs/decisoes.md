@@ -1,6 +1,6 @@
 # Registro de decisões
 
-Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. As decisões de produto e de stack anteriores ao código estão na proposta e no `CLAUDE.md`.
+Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. As decisões de produto e de stack anteriores ao código estão na proposta e nas regras de trabalho do projeto, que ficam fora do repositório.
 
 ## 2026-11-29 · Fase 0
 
