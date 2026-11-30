@@ -158,7 +158,7 @@ A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [ident
 | Etapa | O que sai | Como você confere |
 |---|---|---|
 | 0. Fechamento técnico | Feito em 30/11: commits da fase 0, remoção do Cesium e a correção do Safari (era a interface, não o WebGL; de 24 para 58 qps) | Falta só o seu iPhone, pelo link |
-| 1. Modelo e motor | `packages/domain`, `apps/engine`, Postgres local, coletores do USGS e do EMSC gravando a entrada em disco | O motor coleta e grava; um dia gravado reproduz o mesmo resultado |
+| 1. Modelo e motor | Feito em 30/11: `packages/domain`, `apps/engine`, Postgres local, coletores do USGS e do EMSC gravando a entrada em disco. Como rodar em [motor.md](motor.md) | `pnpm engine collect` coleta e grava; `pnpm engine verify` mostra que o banco é exatamente o que as capturas gravadas produzem |
 | 2. Detecção | Notável, sequência, enxame, fusão e ciclo de vida, rodando sobre o catálogo | Uma lista de momentos dos últimos 30 dias para você revisar, e os casos de referência passando |
 | 3. Contexto e texto | Lugar, hora e luz local, população, história, placas, escala, relatos e as seis fichas | A página de cada momento em texto, sem globo ainda |
 | 4. O globo a serviço do momento | Agora com a lista de momentos, o estado Momento (a câmera voa e o eixo se fecha) e o Arquivo (eixo de décadas, filtros, "neste lugar", "neste dia") | Navegar pelos momentos reais no globo |

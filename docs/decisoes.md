@@ -135,3 +135,30 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Declarado hoje:** a atmosfera tem a espessura ampliada, 150 km contra cerca de 100 km visíveis numa foto. A imagem de dia é a composição sem nuvens de 2004 do Blue Marble, não o tempo de hoje.
 - **Por quê:** o pedido de Mariana foi por uma direção de arte autoral e sóbria, sem enfeite gratuito e sem comprometer a precisão científica. A regra torna isso conferível.
 
+## 2026-11-30 · Fase 1, etapa 1: modelo e motor
+
+### D20. A entrada bruta é gravada primeiro, e o banco é uma projeção dela
+
+- **Decisão:** toda resposta de fonte vai para o disco antes de ser processada (`var/captures`, um índice por dia em UTC). A normalização e o catálogo são funções puras em `packages/domain`. O banco guarda o resultado, mas pode ser apagado e reconstruído das capturas.
+- **Por quê:** permite repetir um dia gravado e obter sempre o mesmo resultado, que é a condição para testar a detecção da etapa 2 em dados reais. Também separa erro de fonte de erro nosso.
+- **Como conferir:** `pnpm engine verify` compara a assinatura do replay das capturas com a do banco.
+- **O que faria mudar:** volume. Hoje são cerca de 3 mil buscas por dia, a maioria pequena. Se o replay de tudo ficar lento, entram fotos periódicas do catálogo.
+
+### D21. Observação por fonte, com revisões
+
+- **Decisão:** cada evento de cada fonte é uma observação com número de revisão. Abre-se revisão nova quando a fonte muda um campo de conteúdo, e a revisão guarda a lista do que mudou. Mudança só no carimbo de atualização da fonte não abre revisão. Uma versão com carimbo mais antigo que o guardado é ignorada.
+- **Por quê:** a D16 pede que o observado leve a fonte, o instante e o estado da revisão. Guardar a história do que a fonte disse também é o que vai permitir dizer "a magnitude foi revista de 5,1 para 5,3". A regra do carimbo evita vai e vem quando dois endpoints da mesma fonte chegam com idades diferentes.
+- **Fica para a etapa 2:** juntar a observação do USGS e a do EMSC num evento só.
+
+### D22. Postgres oficial com PostGIS instalado por nós
+
+- **Decisão:** a imagem de desenvolvimento parte de `postgres:17.12` e instala `postgresql-17-postgis-3` do repositório do próprio Postgres (`infra/postgres/Dockerfile`). O banco escuta só em `127.0.0.1:54329`, com usuário e senha de desenvolvimento no `compose.yaml`.
+- **Por quê:** a imagem `postgis/postgis` só existe para amd64 (conferido hoje no Docker Hub) e rodaria emulada no Mac. A oficial tem arm64. A porta diferente da padrão evita briga com outro Postgres da máquina.
+- **O que faria mudar:** produção. Lá a senha vem de variável de ambiente e o banco não fica exposto.
+
+### D23. Coleta simples, sem agendador e sem identificar o projeto
+
+- **Decisão:** quatro endpoints em temporizadores dentro do processo: a última hora de cada fonte a cada minuto e as últimas 24 horas a cada 15 minutos. Leitura por `node:http`. O agente de usuário é genérico (`quake-collector/0.1`) e pode ser trocado por `ENGINE_USER_AGENT`.
+- **Por quê:** o USGS atualiza os feeds a cada minuto e manda cache de 60 s; o EMSC manda cache de 15 s. Buscar mais rápido não traz nada. O `pg-boss` foi aprovado no plano, mas ainda não há tarefa que precise dele, então não foi instalado.
+- **Dependência nova:** só o `pg` 8.23.1, já prevista no plano.
+
