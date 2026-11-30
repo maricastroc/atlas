@@ -1,0 +1,59 @@
+[data-atlas-theme] {
+  --night: #01030a;
+  --screen: #f1ece2;
+  --mist: #b9c0cb;
+  --sodium: #ffbe6e;
+  --paper: #efe9db;
+  --ink: #1c2a3f;
+  --ink-soft: #55617a;
+  --gold: #f6c860;
+  --cinnabar: #b5361e;
+  --f-display: var(--f-serif), "Iowan Old Style", Georgia, serif;
+  --f-text: var(--f-serif), "Iowan Old Style", Georgia, serif;
+  --f-label: var(--f-narrow), "Arial Narrow", sans-serif;
+  --f-data: var(--f-code), ui-monospace, Menlo, monospace;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  color: var(--fg);
+  font-family: var(--f-text);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+[data-atlas-theme="vigilia"] {
+  --page: var(--night);
+  --fg: var(--screen);
+  --fg-soft: var(--mist);
+  --fg-faint: rgba(241, 236, 226, 0.46);
+  --rule: rgba(241, 236, 226, 0.18);
+  --rule-strong: rgba(241, 236, 226, 0.42);
+  --accent: var(--sodium);
+  --surface: rgba(2, 5, 12, 0.5);
+}
+
+[data-atlas-theme="prancha"] {
+  --page: var(--paper);
+  --fg: var(--ink);
+  --fg-soft: var(--ink-soft);
+  --fg-faint: rgba(28, 42, 63, 0.5);
+  --rule: rgba(28, 42, 63, 0.2);
+  --rule-strong: rgba(28, 42, 63, 0.5);
+  --accent: var(--cinnabar);
+  --surface: rgba(239, 233, 219, 0.7);
+}
+
+[data-atlas-theme] .basis {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  margin-right: 8px;
+  vertical-align: 0.28em;
+  border-top: 3px solid currentColor;
+}
+
+[data-atlas-theme] .basis-calculated {
+  border-top-width: 1px;
+}
+
+[data-atlas-theme] .basis-approximate {
+  border-top: 2px dashed currentColor;
+}

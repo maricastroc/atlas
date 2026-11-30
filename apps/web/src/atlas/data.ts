@@ -38,7 +38,20 @@ export interface QuakeData {
   provenance: Provenance;
 }
 
-export async function loadQuakes(live: boolean): Promise<QuakeData> {
+export async function loadArchive(): Promise<{ positions: Float32Array; radii: Float32Array }> {
+  const response = await fetch("/fixtures/m55-2000-2026.json");
+  const { events } = (await response.json()) as { events: [number, number, number, number][] };
+  const positions = new Float32Array(events.length * 3);
+  const radii = new Float32Array(events.length);
+  events.forEach(([lon, lat, magnitude], i) => {
+    positions[i * 3] = lon;
+    positions[i * 3 + 1] = lat;
+    radii[i] = 0.55 + Math.max(0, magnitude - 5.5) * 0.9;
+  });
+  return { positions, radii };
+}
+
+export async function loadQuakes(live: boolean, file = "all_day.geojson"): Promise<QuakeData> {
   if (live) {
     try {
       const response = await fetch(USGS_LIVE, { cache: "no-store" });
@@ -51,7 +64,7 @@ export async function loadQuakes(live: boolean): Promise<QuakeData> {
       }
     } catch {}
   }
-  const response = await fetch("/fixtures/all_day.geojson");
+  const response = await fetch(`/fixtures/${file}`);
   const feed = parseUsgsFeed(await response.json());
   return {
     feed,

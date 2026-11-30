@@ -16,10 +16,11 @@ import {
   type Quake,
 } from "@atlas/core";
 import { useEffect, useRef, useState } from "react";
+import { lookById } from "../engines/maplibre/looks-study";
 import type { EngineName, GlobeEngine } from "../engines/types";
 import { createBench, submitResult, type Startup } from "./bench/runner";
 import { FrameRecorder, frameStats, heapMB } from "./bench/metrics";
-import { loadNightLights, loadQuakes, loadStation } from "./data";
+import { loadArchive, loadNightLights, loadQuakes, loadStation } from "./data";
 import { startLoop, type LoopHooks } from "./loop";
 import { Brand, Credits, describeAsOf, Legend, Readout, StationLabel, type LegendItem } from "./ui/Overlay";
 import { Hud, type HudState } from "./ui/Hud";
@@ -66,13 +67,30 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
   const [ui, setUi] = useState<UiState | null>(null);
   const [hud, setHud] = useState<HudState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [uiMode, setUiMode] = useState("");
+  const [pageColor, setPageColor] = useState("");
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
     const params = new URLSearchParams(location.search);
+    setUiMode(params.get("ui") ?? "");
+    setPageColor(/^[0-9a-f]{6}$/i.test(params.get("page") ?? "") ? `#${params.get("page")}` : "");
     const scenario = params.get("bench") ? SCENARIOS[params.get("bench")!] ?? null : null;
-    const shot = params.get("shot") ? SHOTS.find((s) => s.id === params.get("shot")) ?? null : null;
+    const number = (key: string, fallback: number) => (params.has(key) ? Number(params.get(key)) : fallback);
+    const shot: (typeof SHOTS)[number] | null =
+      params.get("shot") === "custom"
+        ? {
+            id: "custom",
+            label: "",
+            time: params.get("t") ?? new Date().toISOString(),
+            camera: { lon: number("lon", 0), lat: number("lat", 0), rangeKm: number("range", 20000), heading: number("heading", 0), tilt: number("tilt", 0) },
+            tracks: 0,
+          }
+        : params.get("shot")
+          ? (SHOTS.find((s) => s.id === params.get("shot")) ?? null)
+          : null;
+    const quakeFile = /^[a-z0-9-]+$/.test(params.get("quakes") ?? "") ? `${params.get("quakes")}.geojson` : undefined;
     const showHud = params.has("hud") || scenario !== null;
     const fixed = scenario ?? shot;
     let cancelled = false;
@@ -80,7 +98,12 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
     let stop: (() => void) | null = null;
 
     (async () => {
-      const [lights, quakeData, stationData] = await Promise.all([loadNightLights(), loadQuakes(!fixed), loadStation()]);
+      const [lights, quakeData, stationData, archive] = await Promise.all([
+        loadNightLights(),
+        loadQuakes(!fixed && !quakeFile, quakeFile),
+        loadStation(),
+        params.has("archive") ? loadArchive() : Promise.resolve(null),
+      ]);
       if (cancelled) return;
       const dataReadyMs = performance.now();
       const trackCount = scenario?.tracks ?? shot?.tracks ?? Number(params.get("carga") ?? 0);
@@ -94,8 +117,8 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
       const engineStartMs = performance.now();
       engine = await createEngine(
         container,
-        { quakes: quakeData.feed.quakes, station: stationData.orbit, tracks, trailSeconds: scenario?.trailSeconds ?? 1200, nightLights: lights.bitmap },
-        { interactive, initialCamera },
+        { quakes: quakeData.feed.quakes, station: stationData.orbit, tracks, trailSeconds: scenario?.trailSeconds ?? 1200, nightLights: lights.bitmap, archive },
+        { interactive, initialCamera, look: lookById(params.get("look") ?? "fase0") },
       );
       if (cancelled) {
         engine.destroy();
@@ -158,10 +181,11 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
           const suite = params.get("suite")?.split(",").filter(Boolean) ?? [];
           if (suite.length) {
             const [next, ...rest] = suite;
-            const [nextScenario, nextDebug] = next!.split(":");
+            const [nextScenario, nextDebug, nextUi] = next!.split(":");
             const target = new URL("/", location.href);
             target.searchParams.set("bench", nextScenario ?? "scene");
             if (nextDebug) target.searchParams.set("debug", nextDebug.replace(/\+/g, ","));
+            if (nextUi) target.searchParams.set("ui", nextUi.replace(/\+/g, " "));
             if (rest.length) target.searchParams.set("suite", rest.join(","));
             setTimeout(() => location.assign(target.toString()), 3000);
           }
@@ -234,11 +258,11 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
   }, [engineName]);
 
   return (
-    <main className={`atlas atlas-${engineName}`}>
+    <main className={`atlas atlas-${engineName}`} data-ui={uiMode} style={pageColor ? { background: pageColor } : undefined}>
       <div ref={containerRef} className="globe" />
-      <div className="vignette" aria-hidden />
-      <Brand />
-      {session && ui && (
+      {uiMode !== "0" && <div className="vignette" aria-hidden />}
+      {uiMode !== "0" && <Brand />}
+      {uiMode !== "0" && session && ui && (
         <>
           <Readout time={ui.time} realNow={ui.realNow} live={ui.live} onLive={() => session.clock.goLive()} />
           <StationLabel refCallback={(node) => (labelRef.current = node)} lit={ui.stationLit} altitudeKm={ui.stationAltitude} />
@@ -249,7 +273,7 @@ export default function Atlas({ engine: engineName }: { engine: EngineName }) {
           </div>
         </>
       )}
-      {hud && <Hud state={hud} engine={engineName} scenario={session?.scenarioLabel ?? null} />}
+      {uiMode !== "0" && hud && <Hud state={hud} engine={engineName} scenario={session?.scenarioLabel ?? null} />}
       {error && <p className="error">Não foi possível abrir o globo. {error}</p>}
     </main>
   );

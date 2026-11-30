@@ -30,9 +30,15 @@ layout(std140) uniform nightUniforms {
   float lightsThreshold;
   float goldenTop;
   float maxDarkness;
+  float bands;
+  float goldenStrength;
   vec3 nightColor;
   vec3 lightsColor;
   vec3 goldenColor;
+  vec3 coolColor;
+  float twilight;
+  float bloom;
+  float core;
 } night;
 `;
 
@@ -46,9 +52,15 @@ type NightModuleProps = {
   lightsThreshold: number;
   goldenTop: number;
   maxDarkness: number;
+  bands: number;
+  goldenStrength: number;
   nightColor: [number, number, number];
   lightsColor: [number, number, number];
   goldenColor: [number, number, number];
+  coolColor: [number, number, number];
+  twilight: number;
+  bloom: number;
+  core: number;
   nightLights: Texture;
 };
 
@@ -66,9 +78,15 @@ const nightModule = {
     lightsThreshold: "f32",
     goldenTop: "f32",
     maxDarkness: "f32",
+    bands: "f32",
+    goldenStrength: "f32",
     nightColor: "vec3<f32>",
     lightsColor: "vec3<f32>",
     goldenColor: "vec3<f32>",
+    coolColor: "vec3<f32>",
+    twilight: "f32",
+    bloom: "f32",
+    core: "f32",
   },
 } as const satisfies ShaderModule<NightModuleProps>;
 
@@ -103,22 +121,36 @@ void main(void) {
   float lat = vLngLat.y * DEG;
   vec3 normal = vec3(cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat));
   float elevation = asin(clamp(dot(normal, night.sunDirection), -1.0, 1.0)) / DEG;
-  float darkness = clamp((night.dayEdge - logIlluminance(elevation)) / (night.dayEdge - night.fullNight), 0.0, 1.0) * night.maxDarkness;
+  float smoothDark = clamp((night.dayEdge - logIlluminance(elevation)) / (night.dayEdge - night.fullNight), 0.0, 1.0);
+  float bandDark = elevation >= -0.833 ? 0.0 : elevation >= -6.0 ? 0.4 : elevation >= -12.0 ? 0.64 : elevation >= -18.0 ? 0.84 : 1.0;
+  float darkness = mix(smoothDark, bandDark, night.bands) * night.maxDarkness;
   vec2 uv = vec2((vLngLat.x + 180.0) / 360.0, (90.0 - vLngLat.y) / 180.0);
   vec3 texel = texture(nightLights, uv).rgb;
   float luminance = dot(texel, vec3(0.2126, 0.7152, 0.0722));
   float glow = max(0.0, luminance - night.lightsThreshold) / (1.0 - night.lightsThreshold);
   float lightsOn = 1.0 - smoothstep(night.lightsFull, night.lightsOn, elevation);
-  vec3 emission = night.lightsColor * pow(glow, 1.15) * night.lightsGain * lightsOn;
-  float golden = (1.0 - smoothstep(0.0, night.goldenTop, elevation)) * smoothstep(-4.0, 0.0, elevation) * 0.14;
+  vec3 tone = mix(night.lightsColor, vec3(1.0, 0.95, 0.86), night.core * smoothstep(0.3, 0.95, glow));
+  vec3 emission = tone * pow(glow, 1.15) * night.lightsGain * lightsOn;
+  if (night.bloom > 0.0) {
+    float soft = dot(textureLod(nightLights, uv, 4.0).rgb, vec3(0.2126, 0.7152, 0.0722));
+    emission += night.lightsColor * soft * night.bloom * lightsOn;
+  }
+  float golden = (1.0 - smoothstep(0.0, night.goldenTop, elevation)) * smoothstep(-4.0, 0.0, elevation) * night.goldenStrength * (1.0 - 0.6 * night.twilight);
   float alpha = max(darkness, golden);
   vec3 base = mix(night.goldenColor, night.nightColor, clamp(darkness / max(alpha, 0.0001), 0.0, 1.0));
+  if (night.twilight > 0.0) {
+    float sunlit = smoothstep(-1.5, 3.0, elevation);
+    float deep = 1.0 - smoothstep(-15.0, -4.0, elevation);
+    vec3 veil = mix(night.coolColor, mix(night.nightColor, night.goldenColor, 0.2), sunlit);
+    base = mix(veil, night.nightColor, deep);
+    base = mix(night.goldenColor, base, clamp(darkness / max(alpha, 0.0001), 0.0, 1.0));
+  }
   fragColor = vec4(base * alpha + emission, alpha);
   DECKGL_FILTER_COLOR(fragColor, geometry);
 }
 `;
 
-function createSphereMesh(step: number, elevation: number) {
+export function createSphereMesh(step: number, elevation: number) {
   const columns = Math.round(360 / step) + 1;
   const rows = Math.round(180 / step) + 1;
   const positions = new Float64Array(columns * rows * 3);
@@ -151,6 +183,7 @@ export type NightLayerProps = {
   sunDirection: [number, number, number];
   resolution?: number;
   elevation?: number;
+  look?: { color: RGB; maxDarkness: number; bands: boolean; lightsColor: RGB; lightsGain: number; golden: number; warm?: RGB; cool?: RGB; bloom?: number; core?: number; fullNight?: number };
   beforeId?: string;
 } & LayerProps;
 
@@ -216,10 +249,18 @@ export class NightLayer extends Layer<NightLayerProps> {
     const props: NightModuleProps = {
       sunDirection: this.props.sunDirection,
       ...NIGHT_SHADING,
-      maxDarkness: 0.93,
-      nightColor: unit(PALETTE.night),
-      lightsColor: unit(PALETTE.lights),
-      goldenColor: unit(PALETTE.golden),
+      fullNight: this.props.look?.fullNight ?? NIGHT_SHADING.fullNight,
+      lightsGain: this.props.look?.lightsGain ?? NIGHT_SHADING.lightsGain,
+      maxDarkness: this.props.look?.maxDarkness ?? 0.93,
+      bands: this.props.look?.bands ? 1 : 0,
+      goldenStrength: this.props.look?.golden ?? 0.14,
+      nightColor: unit(this.props.look?.color ?? PALETTE.night),
+      lightsColor: unit(this.props.look?.lightsColor ?? PALETTE.lights),
+      goldenColor: unit(this.props.look?.warm ?? PALETTE.golden),
+      coolColor: unit(this.props.look?.cool ?? this.props.look?.color ?? PALETTE.night),
+      twilight: this.props.look?.cool ? 1 : 0,
+      bloom: this.props.look?.bloom ?? 0,
+      core: this.props.look?.core ?? 0,
       nightLights: image,
     };
     model.shaderInputs.setProps({ night: props });

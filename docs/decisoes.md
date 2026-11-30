@@ -106,3 +106,32 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **No texto:** os verbos acompanham a base. "Foi registrado" para o observado, "equivale a" ou "fica a" para o calculado, "deve ter chegado por volta de" para a reconstrução.
 - **Por quê:** a credibilidade do Atlas depende de o público nunca confundir uma animação com uma medição.
 - **Substitui:** os tipos real, histórico, calculado e sintético usados na legenda da fase 0.
+
+## 2026-11-30 · Identidade consolidada
+
+### D17. A Vigília é a fotografia, a Prancha é a página
+
+- **Decisão:** a identidade do Atlas tem dois mundos sobre o mesmo globo.
+  - **Vigília**, a experiência principal: o planeta fotografado agora, escuro, em ângulo, com o horizonte no quadro. Tratamento Natural: Blue Marble com relevo e fundo do mar, atmosfera própria no limbo, luzes em tom de sódio.
+  - **Prancha**, a experiência editorial complementar: o mesmo globo em papel, hemisfério inteiro, norte para cima, com a folha de texto e as notas por base.
+  - A passagem entre os dois é um gesto na mesma tela, não outra página.
+- **Ficou de fora:** a direção Traço, o tratamento Anil e os títulos em didone. A Gravura (preto e branco com luzes em ouro) fica guardada como candidata para o Arquivo, sem decisão.
+- **Por quê:** escolha de Mariana depois de duas rodadas de estudo, a segunda como protótipo interativo sobre o motor real. O globo é o meio, o momento é o produto, e a Prancha dá ao momento um lugar para ser lido.
+- **Onde está:** especificação em [identidade/sistema.md](identidade/sistema.md), protótipo de referência em `/estudo`, tratamentos em `apps/web/src/engines/maplibre/looks.ts`.
+- **Em aberto:** a imagem de dia vem direto do GIBS da NASA no protótipo. Antes de publicar, precisa de cópia no R2 e de uma decisão própria.
+
+### D18. Uma letra só para os dois mundos
+
+- **Decisão:** Newsreader para títulos, narração e leitura; Archivo Narrow para rótulos e ações; Fragment Mono para tempo e medidas. As três são hospedadas no projeto (D10) e têm licença OFL.
+- **Por quê:** eram as famílias da Prancha. Usar as mesmas na Vigília é o que faz os dois mundos parecerem um produto só. A alternativa em didone perdia leitura sobre a imagem.
+- **Substitui:** Jost, Spectral e DM Mono, do estudo da primeira rodada. A IBM Plex continua só na tela da fase 0, até ela ser trocada na etapa 4 da fase 1.
+
+### D19. Efeito visual só com motivo, e escolha de imagem declarada
+
+- **Decisão:** todo efeito visual precisa de um motivo físico ou narrativo que caiba em uma frase. Sem motivo, sai. O que for escolha de imagem, e não dado, é declarado no produto.
+- **Já aplicado:**
+  - saiu um brilho atrás da frente de onda. A reconstrução aproximada é só a linha tracejada (D16);
+  - saiu uma faixa alaranjada no terminador. Vista do espaço, a cor quente fica no ar do limbo, não no chão.
+- **Declarado hoje:** a atmosfera tem a espessura ampliada, 150 km contra cerca de 100 km visíveis numa foto. A imagem de dia é a composição sem nuvens de 2004 do Blue Marble, não o tempo de hoje.
+- **Por quê:** o pedido de Mariana foi por uma direção de arte autoral e sóbria, sem enfeite gratuito e sem comprometer a precisão científica. A regra torna isso conferível.
+

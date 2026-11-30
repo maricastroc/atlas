@@ -1,4 +1,5 @@
-import type { CameraPose, FrameState, Orbit, Quake, StationTrack, SyntheticTracks } from "@atlas/core";
+import type { CameraPose, FrameState, LonLat, Orbit, Quake, StationTrack, SyntheticTracks } from "@atlas/core";
+import type { Look } from "./maplibre/looks";
 
 export type EngineName = "maplibre";
 
@@ -8,6 +9,7 @@ export interface EngineData {
   tracks: SyntheticTracks | null;
   trailSeconds: number;
   nightLights: ImageBitmap;
+  archive: { positions: Float32Array; radii: Float32Array } | null;
 }
 
 export interface EngineFrame {
@@ -21,6 +23,30 @@ export interface EngineFrame {
 export interface EngineOptions {
   interactive: boolean;
   initialCamera: CameraPose;
+  look?: Look;
+}
+
+export interface SeismicStation {
+  code: string;
+  position: LonLat;
+}
+
+export interface EngineScene {
+  wave: { origin: LonLat; pDegrees: number | null; sDegrees: number | null; strength: number } | null;
+  stations: { position: LonLat; reached: number }[] | null;
+  focus: LonLat | null;
+}
+
+export interface Padding {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface Pick {
+  position: LonLat | null;
+  quake: Quake | null;
 }
 
 export interface EngineInfo {
@@ -44,6 +70,12 @@ export interface GlobeEngine {
   onContextLost(listener: () => void): void;
   info(): EngineInfo;
   diagnostics?(): Record<string, number>;
+  setLook?(look: Look): void;
+  setScene?(scene: EngineScene): void;
+  setPadding?(padding: Padding): void;
+  pick?(x: number, y: number): Pick;
+  visible?(lon: number, lat: number, altitudeMeters?: number): boolean;
+  settled?(): boolean;
   destroy(): void;
 }
 

@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "chrome",
+ "scenario": {
+  "id": "estudo-replay",
+  "label": "Estudo da Vigília, rodada 2"
+ },
+ "look": "vigilia2",
+ "fpsMean": 60,
+ "frameMs": {
+  "mean": 16.67,
+  "p95": 17,
+  "max": 17.700000000000728
+ },
+ "frames": 1248,
+ "viewport": [
+  1440,
+  810,
+  1
+ ],
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+ "recordedAt": "2026-11-30T01:56:53.168Z"
+}

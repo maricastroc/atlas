@@ -1,9 +1,53 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import { graticule, type Look } from "./looks";
 
 const font = ["Noto Sans Regular"];
+const gibs = (layer: string) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
 
-export function atlasStyle(): StyleSpecification {
+type Paint = Record<string, Record<string, unknown>>;
+
+const dayPaint = (look: Look) => ({
+  "raster-opacity": look.day?.opacity ?? 0,
+  "raster-saturation": look.day?.saturation ?? 0,
+  "raster-contrast": look.day?.contrast ?? 0,
+  "raster-brightness-max": look.day?.brightnessMax ?? 1,
+  "raster-brightness-min": look.day?.brightnessMin ?? 0,
+  "raster-hue-rotate": look.day?.hue ?? 0,
+});
+
+export function lookPaint(look: Look): Paint {
   return {
+    background: { "background-color": look.land },
+    relief: {
+      "raster-opacity": look.relief.opacity,
+      "raster-saturation": look.relief.saturation,
+      "raster-contrast": look.relief.contrast,
+      "raster-brightness-max": look.relief.brightnessMax,
+      "raster-brightness-min": look.relief.brightnessMin,
+    },
+    "day-base": dayPaint(look),
+    day: dayPaint(look),
+    water: { "fill-color": look.ocean, "fill-opacity": look.day ? 1 - look.day.opacity * (1 - look.day.tint) : 1 },
+    "coast-glow": { "line-color": look.coast.color, "line-opacity": look.coast.opacity, "line-width": look.coast.width },
+    borders: { "line-color": look.borders?.color ?? "#c9d6e3", "line-opacity": look.borders?.opacity ?? 0 },
+    graticule: { "line-color": look.graticule?.color ?? "#ffffff", "line-opacity": look.graticule?.opacity ?? 0 },
+  };
+}
+
+export function applyLook(map: MapLibreMap, look: Look, previous: Paint | null): Paint {
+  const next = lookPaint(look);
+  for (const [layer, paint] of Object.entries(next)) {
+    if (!map.getLayer(layer)) continue;
+    for (const [property, value] of Object.entries(paint)) {
+      if (previous?.[layer]?.[property] === value) continue;
+      map.setPaintProperty(layer, property as never, value as never, { validate: false });
+    }
+  }
+  return next;
+}
+
+export function atlasStyle(look: Look): StyleSpecification {
+  const style: StyleSpecification = {
     version: 8,
     name: "atlas-night",
     projection: { type: "globe" },
@@ -14,7 +58,7 @@ export function atlasStyle(): StyleSpecification {
       "horizon-color": "#a9cdf0",
       "sky-horizon-blend": 0.6,
       "horizon-fog-blend": 0.6,
-      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, 0.3, 3.5, 0.3, 5.5, 0.55, 8, 0],
+      "atmosphere-blend": ["interpolate", ["linear"], ["zoom"], 0, look.atmosphere, 3.5, look.atmosphere, 5.5, look.atmosphere * 1.8, 8, 0],
     },
     light: { anchor: "map", position: [1.5, 90, 80], intensity: 0.5 },
     sources: {
@@ -25,29 +69,42 @@ export function atlasStyle(): StyleSpecification {
         tileSize: 256,
         maxzoom: 6,
       },
+      ...(look.day
+        ? {
+            day: { type: "raster" as const, tiles: [gibs(look.day.layer)], tileSize: 256, maxzoom: 8, attribution: "NASA Blue Marble" },
+            "day-base": { type: "raster" as const, tiles: [gibs(look.day.layer)], tileSize: 256, maxzoom: 2 },
+          }
+        : {}),
     },
     layers: [
-      { id: "background", type: "background", paint: { "background-color": "#0e2233" } },
+      { id: "background", type: "background", paint: { "background-color": look.land } },
       {
         id: "relief",
         type: "raster",
         source: "relief",
         paint: {
-          "raster-saturation": -0.55,
-          "raster-contrast": 0.08,
-          "raster-brightness-max": 0.82,
-          "raster-brightness-min": 0.04,
+          "raster-opacity": look.relief.opacity,
+          "raster-saturation": look.relief.saturation,
+          "raster-contrast": look.relief.contrast,
+          "raster-brightness-max": look.relief.brightnessMax,
+          "raster-brightness-min": look.relief.brightnessMin,
           "raster-hue-rotate": 8,
           "raster-fade-duration": 0,
         },
       },
+      ...(look.day
+        ? [
+            { id: "day-base", type: "raster" as const, source: "day-base", paint: { ...dayPaint(look), "raster-fade-duration": 0 } },
+            { id: "day", type: "raster" as const, source: "day", paint: { ...dayPaint(look), "raster-fade-duration": 0 } },
+          ]
+        : []),
       {
         id: "water",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "water",
         filter: ["!=", ["get", "brunnel"], "tunnel"],
-        paint: { "fill-color": "#0f2638", "fill-antialias": true },
+        paint: { "fill-color": look.ocean, "fill-antialias": true, "fill-opacity": look.day ? 1 - look.day.opacity * (1 - look.day.tint) : 1 },
       },
       {
         id: "coast-glow",
@@ -55,7 +112,7 @@ export function atlasStyle(): StyleSpecification {
         source: "openmaptiles",
         "source-layer": "water",
         minzoom: 2,
-        paint: { "line-color": "#6f9cc0", "line-opacity": 0.12, "line-width": 0.6 },
+        paint: { "line-color": look.coast.color, "line-opacity": look.coast.opacity, "line-width": look.coast.width },
       },
       {
         id: "rivers",
@@ -73,9 +130,10 @@ export function atlasStyle(): StyleSpecification {
         "source-layer": "boundary",
         filter: ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1], ["!=", ["get", "disputed"], 1]],
         paint: {
-          "line-color": "#c9d6e3",
-          "line-opacity": ["interpolate", ["linear"], ["zoom"], 1, 0.14, 5, 0.3],
+          "line-color": look.borders?.color ?? "#c9d6e3",
+          "line-opacity": look.borders?.opacity ?? 0,
           "line-width": ["interpolate", ["linear"], ["zoom"], 1, 0.4, 6, 1],
+          ...(look.borders?.dash || look.full ? { "line-dasharray": [3, 2] } : {}),
         },
       },
       {
@@ -115,6 +173,19 @@ export function atlasStyle(): StyleSpecification {
       },
     ],
   };
+  if (!look.labels) style.layers = style.layers.filter((layer) => layer.type !== "symbol");
+  if (!look.borders && !look.full) style.layers = style.layers.filter((layer) => layer.id !== "borders");
+  if (look.relief.opacity === 0 && !look.full) style.layers = style.layers.filter((layer) => layer.id !== "relief");
+  if (look.graticule || look.full) {
+    style.sources.graticule = { type: "geojson", data: graticule() };
+    style.layers.push({
+      id: "graticule",
+      type: "line",
+      source: "graticule",
+      paint: { "line-color": look.graticule?.color ?? "#ffffff", "line-opacity": look.graticule?.opacity ?? 0, "line-width": 0.6 },
+    });
+  }
+  return style;
 }
 
 export const FIRST_LABEL_LAYER = "country-labels";

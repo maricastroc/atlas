@@ -1,15 +1,17 @@
-import { quakeRadiusPx, type CameraPose } from "@atlas/core";
+import { lonLatToUnit, quakeRadiusPx, smallCircle, type CameraPose, type LonLat, type Quake } from "@atlas/core";
 import { TripsLayer } from "@deck.gl/geo-layers";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PALETTE, PULSE_MAX_AGE, PULSE_PERIOD_MS, quakeOpacity } from "../palette";
-import { webglInfo, type CreateEngine, type EngineFrame, type GlobeEngine } from "../types";
+import { webglInfo, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
 import { cameraToPose, lightPositionForSun, poseToCamera } from "./camera";
+import { AtmosphereLayer } from "./atmosphere-layer";
 import { NightLayer } from "./night-layer";
 import { TrailLinesLayer } from "./trail-lines-layer";
-import { atlasStyle, FIRST_LABEL_LAYER } from "./style";
+import { vigilia } from "./looks";
+import { applyLook, atlasStyle, FIRST_LABEL_LAYER, lookPaint } from "./style";
 
 function fillHeads(source: Float32Array, target: Float32Array): Float32Array {
   for (let i = 0, n = source.length / 2; i < n; i++) {
@@ -19,14 +21,45 @@ function fillHeads(source: Float32Array, target: Float32Array): Float32Array {
   return target;
 }
 
-type QuakeDatum = { position: [number, number]; radius: number; time: number; opacity: number };
+function installGlStats() {
+  const counts = new Map<string, number>();
+  const proto = WebGL2RenderingContext.prototype as unknown as Record<string, unknown>;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, name);
+    if (!descriptor || typeof descriptor.value !== "function") continue;
+    const original = descriptor.value as (...args: unknown[]) => unknown;
+    proto[name] = function (this: unknown, ...args: unknown[]) {
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+      return original.apply(this, args);
+    };
+  }
+  return counts;
+}
+
+type QuakeDatum = { position: [number, number]; radius: number; time: number; opacity: number; quake: Quake };
+
+function dashes(points: LonLat[], on: number, off: number): { path: LonLat[] }[] {
+  const list: { path: LonLat[] }[] = [];
+  for (let i = 0; i + on < points.length; i += on + off) list.push({ path: points.slice(i, i + on + 1) });
+  return list;
+}
 
 export const createEngine: CreateEngine = async (container, data, options) => {
   const debug = new Set(new URLSearchParams(location.search).get("debug")?.split(",") ?? []);
   setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+  const glStats = debug.has("glstats") ? installGlStats() : null;
+  let statFrames = 0;
+  let look = options.look ?? vigilia;
+  const refined = look.full === true;
+  const style = atlasStyle(look);
+  let paint = lookPaint(look);
+  let scene: EngineScene = { wave: null, stations: null, focus: null };
+  if (debug.has("noVector")) style.layers = style.layers.filter((layer) => layer.id === "background" || layer.id === "relief");
+  else if (debug.has("noLabels")) style.layers = style.layers.filter((layer) => layer.type !== "symbol");
+  const beforeId = style.layers.some((layer) => layer.id === FIRST_LABEL_LAYER) ? FIRST_LABEL_LAYER : undefined;
   const map = new MapLibreMap({
     container,
-    style: atlasStyle(),
+    style,
     center: [options.initialCamera.lon, options.initialCamera.lat],
     zoom: 1.5,
     attributionControl: false,
@@ -36,6 +69,8 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     fadeDuration: 0,
     maxPitch: 70,
   });
+  const pad = (new URLSearchParams(location.search).get("pad") ?? "").split(",").map(Number);
+  if (pad.length === 4 && pad.every(Number.isFinite)) map.setPadding({ left: pad[0]!, top: pad[1]!, right: pad[2]!, bottom: pad[3]! });
   map.jumpTo(poseToCamera(map, options.initialCamera));
 
   const quakes: QuakeDatum[] = data.quakes.map((quake) => ({
@@ -43,6 +78,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     radius: quakeRadiusPx(quake.magnitude),
     time: quake.time,
     opacity: 0,
+    quake,
   }));
   let visibleQuakes: QuakeDatum[] = [];
   const tripsData = data.tracks
@@ -69,7 +105,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   let stationLayers: (PathLayer | null)[] = [null, null];
 
   const overlay = new MapLibreOverlay({
-    interleaved: true,
+    interleaved: !debug.has("overlaid"),
     layers: [],
     onAfterRender: () => {
       if (!deckRendered) {
@@ -83,6 +119,10 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   map.addControl(overlay);
 
   const checkReady = () => {
+    if (debug.has("noDeck") && !deckRendered) {
+      deckRendered = true;
+      firstFrameResolve(performance.now());
+    }
     if (!ready && deckRendered && map.isStyleLoaded() && map.areTilesLoaded()) {
       ready = true;
       readyResolve(performance.now());
@@ -106,7 +146,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         id: "station-past",
         data: [{ path: withAltitude(track.past, track.pastAltitudesKm) }],
         getPath: (d: { path: number[][] }) => d.path as never,
-        getColor: [...PALETTE.orbit, 120],
+        getColor: [...look.orbit, 120],
         getWidth: 1.4,
         widthUnits: "pixels",
         parameters: { depthCompare: "less-equal" },
@@ -115,13 +155,139 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         id: "station-future",
         data: [{ path: withAltitude(track.future, track.futureAltitudesKm) }],
         getPath: (d: { path: number[][] }) => d.path as never,
-        getColor: [...PALETTE.orbit, 48],
+        getColor: [...look.orbit, 48],
         getWidth: 1,
         widthUnits: "pixels",
         parameters: { depthCompare: "less-equal" },
       }),
     ];
   }
+
+  const depth = { depthCompare: debug.has("noDepth") ? ("always" as const) : ("less-equal" as const) };
+
+  function classicMarks(phase: number, recent: QuakeDatum[]) {
+    return [
+      !debug.has("noQuakes") && new ScatterplotLayer<QuakeDatum>({
+        id: "quakes",
+        data: visibleQuakes,
+        getPosition: (d) => d.position,
+        getRadius: (d) => d.radius,
+        radiusUnits: "pixels",
+        getFillColor: (d) => [...look.quake, Math.round(210 * d.opacity)],
+        stroked: true,
+        getLineColor: (d) => [...look.quake, Math.round(255 * d.opacity)],
+        lineWidthMinPixels: 0.6,
+        updateTriggers: { getFillColor: quakeBucket, getLineColor: quakeBucket },
+        parameters: depth,
+      }),
+      !debug.has("noQuakes") && !debug.has("noPulse") && new ScatterplotLayer<QuakeDatum>({
+        id: "quake-pulses",
+        data: recent,
+        getPosition: (d) => d.position,
+        getRadius: (d) => d.radius * (1.4 + 3.2 * phase),
+        radiusUnits: "pixels",
+        filled: false,
+        stroked: true,
+        getLineColor: [...look.quake, Math.round(150 * (1 - phase))],
+        lineWidthMinPixels: 1,
+        updateTriggers: { getRadius: phase, getLineColor: phase },
+        parameters: depth,
+      }),
+    ];
+  }
+
+  function refinedMarks(t: number, phase: number, recent: QuakeDatum[]) {
+    if (debug.has("noQuakes")) return [];
+    const trigger = `${quakeBucket}:${look.id}`;
+    const wave = scene.wave;
+    const ring = (id: string, degrees: number | null, on: number, off: number, width: number, alpha: number) =>
+      wave && degrees !== null && degrees > 0.2
+        ? new PathLayer<{ path: LonLat[] }>({
+            id,
+            data: dashes(smallCircle(wave.origin, degrees, 360), on, off),
+            getPath: (d) => d.path as never,
+            getColor: [...(look.wave ?? look.quake), Math.round(alpha * wave.strength)],
+            getWidth: width,
+            widthUnits: "pixels",
+            capRounded: true,
+            parameters: depth,
+          })
+        : null;
+    return [
+      new ScatterplotLayer<QuakeDatum>({
+        id: "quake-halos",
+        data: visibleQuakes,
+        getPosition: (d) => d.position,
+        getRadius: (d) => d.radius * 2.1,
+        radiusUnits: "pixels",
+        getFillColor: (d) => [...look.quake, Math.round(26 * d.opacity)],
+        updateTriggers: { getFillColor: trigger },
+        parameters: depth,
+      }),
+      new ScatterplotLayer<QuakeDatum>({
+        id: "quake-rings",
+        data: visibleQuakes,
+        getPosition: (d) => d.position,
+        getRadius: (d) => d.radius,
+        radiusUnits: "pixels",
+        filled: false,
+        stroked: true,
+        getLineColor: (d) => [...look.quake, Math.round((d.quake.magnitude >= 2.5 ? 235 : 0) * d.opacity)],
+        getLineWidth: (d) => (d.quake.magnitude >= 4.5 ? 1.3 : 0.9),
+        lineWidthUnits: "pixels",
+        updateTriggers: { getLineColor: trigger },
+        parameters: depth,
+      }),
+      new ScatterplotLayer<QuakeDatum>({
+        id: "quake-cores",
+        data: visibleQuakes,
+        getPosition: (d) => d.position,
+        getRadius: (d) => Math.max(1.1, d.radius * 0.2),
+        radiusUnits: "pixels",
+        getFillColor: (d) => [...look.quake, Math.round(255 * Math.min(1, d.opacity * 1.4))],
+        updateTriggers: { getFillColor: trigger },
+        parameters: depth,
+      }),
+      !debug.has("noPulse") && new ScatterplotLayer<QuakeDatum>({
+        id: "quake-pulses",
+        data: recent,
+        getPosition: (d) => d.position,
+        getRadius: (d) => d.radius * (1.2 + 2.6 * phase),
+        radiusUnits: "pixels",
+        filled: false,
+        stroked: true,
+        getLineColor: [...look.quake, Math.round(130 * (1 - phase) * (1 - phase))],
+        getLineWidth: 1,
+        lineWidthUnits: "pixels",
+        updateTriggers: { getRadius: phase, getLineColor: phase },
+        parameters: depth,
+      }),
+      ring("wave-p", wave?.pDegrees ?? null, 5, 3, 1.1, 215),
+      ring("wave-s", wave?.sDegrees ?? null, 2, 2, 1.5, 245),
+      scene.stations &&
+        new ScatterplotLayer<{ position: LonLat; reached: number }>({
+          id: "seismic-stations",
+          data: scene.stations,
+          getPosition: (d) => d.position,
+          getRadius: (d) => 2 + 1.1 * d.reached,
+          radiusUnits: "pixels",
+          stroked: true,
+          getFillColor: (d) => [...(look.wave ?? look.quake), Math.round(255 * d.reached)],
+          getLineColor: (d) => [...(look.wave ?? look.quake), Math.round(120 + 135 * d.reached)],
+          getLineWidth: 1,
+          lineWidthUnits: "pixels",
+          updateTriggers: { getRadius: t, getFillColor: t, getLineColor: t },
+          parameters: depth,
+        }),
+    ];
+  }
+
+  const cameraUnit = (): [number, number, number] | null => {
+    const deck = (overlay as unknown as { _deck?: { getViewports: () => { cameraPosition?: number[] }[] } })._deck;
+    if (!deckRendered || !deck) return null;
+    const position = deck.getViewports()[0]?.cameraPosition;
+    return position ? [-position[1]! / 256, position[0]! / 256, position[2]! / 256] : null;
+  };
 
   const engine: GlobeEngine = {
     name: "maplibre",
@@ -134,9 +300,18 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         lastLight = [subsolar[0], subsolar[1]];
         map.setLight({ anchor: "map", position: lightPositionForSun(subsolar), intensity: 0.5 });
       }
+      if (glStats) {
+        statFrames++;
+        if (statFrames === 120) glStats.clear();
+      }
+      if (debug.has("noDeck")) {
+        map.triggerRepaint();
+        return;
+      }
       buildStationTrack(input);
       const station = frame.station;
       const t = frame.time;
+      const stationVisible = !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
       const bucket = Math.floor(t / 30_000);
       if (bucket !== quakeBucket) {
         quakeBucket = bucket;
@@ -149,11 +324,11 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       const recent = visibleQuakes.filter((q) => t - q.time < PULSE_MAX_AGE);
       const phase = (realTime % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
       const layers = [
-        new NightLayer({
+        !debug.has("noNight") && new NightLayer({
           id: "night",
           image: data.nightLights,
           sunDirection: directionEcef,
-          beforeId: FIRST_LABEL_LAYER,
+          look: look.night,
           parameters: {
             depthWriteEnabled: false,
             depthCompare: "always",
@@ -165,52 +340,50 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             blendAlphaDstFactor: "one-minus-src-alpha",
           },
         }),
-        !debug.has("noOccluder") && new NightLayer({
+        !debug.has("noOccluder") && !debug.has("noNight") && new NightLayer({
           id: "occluder",
           image: data.nightLights,
           sunDirection: directionEcef,
           elevation: -20000,
           resolution: 4,
-          beforeId: FIRST_LABEL_LAYER,
           parameters: { depthWriteEnabled: true, depthCompare: "always", cullMode: "back", colorMask: [false, false, false, false] as never },
         }),
-        new ScatterplotLayer<QuakeDatum>({
-          id: "quakes",
-          data: visibleQuakes,
-          getPosition: (d) => d.position,
-          getRadius: (d) => d.radius,
-          radiusUnits: "pixels",
-          getFillColor: (d) => [...PALETTE.quake, Math.round(210 * d.opacity)],
-          stroked: true,
-          getLineColor: (d) => [...PALETTE.quake, Math.round(255 * d.opacity)],
-          lineWidthMinPixels: 0.6,
-          updateTriggers: { getFillColor: quakeBucket, getLineColor: quakeBucket },
-          parameters: { depthCompare: debug.has("noDepth") ? "always" : "less-equal" },
+        look.air && look.air.strength + look.air.glow > 0 && !debug.has("noAir") && new AtmosphereLayer({
+          id: "air",
+          sunDirection: directionEcef,
+          air: look.air,
+          parameters: {
+            depthWriteEnabled: false,
+            depthCompare: "always",
+            cullMode: "back",
+            blend: true,
+            blendColorSrcFactor: "one",
+            blendColorDstFactor: "one-minus-src-alpha",
+            blendAlphaSrcFactor: "one",
+            blendAlphaDstFactor: "one-minus-src-alpha",
+          },
         }),
-        new ScatterplotLayer<QuakeDatum>({
-          id: "quake-pulses",
-          data: recent,
-          getPosition: (d) => d.position,
-          getRadius: (d) => d.radius * (1.4 + 3.2 * phase),
-          radiusUnits: "pixels",
-          filled: false,
-          stroked: true,
-          getLineColor: [...PALETTE.quake, Math.round(150 * (1 - phase))],
-          lineWidthMinPixels: 1,
-          updateTriggers: { getRadius: phase, getLineColor: phase },
-          parameters: { depthCompare: "less-equal" },
-        }),
-        ...stationLayers,
+        ...(refined ? refinedMarks(t, phase, recent) : classicMarks(phase, recent)),
+        data.archive &&
+          new ScatterplotLayer({
+            id: "archive",
+            data: { length: data.archive.radii.length, attributes: { getPosition: { value: data.archive.positions, size: 3 }, getRadius: { value: data.archive.radii, size: 1 } } },
+            radiusUnits: "pixels",
+            getFillColor: [...look.archive, 150],
+            parameters: { depthCompare: "less-equal" },
+          }),
+        ...(stationVisible ? stationLayers : []),
         station &&
+          stationVisible &&
           new ScatterplotLayer({
             id: "station",
             data: [station],
             getPosition: () => [station.position[0], station.position[1], station.altitudeKm * 1000],
             getRadius: station.illumination === "lit" ? 4.2 : 3,
             radiusUnits: "pixels",
-            getFillColor: station.illumination === "lit" ? [...PALETTE.stationLit, 255] : [...PALETTE.stationShadow, 230],
+            getFillColor: station.illumination === "lit" ? [...look.station, 255] : [...PALETTE.stationShadow, 230],
             stroked: true,
-            getLineColor: [...PALETTE.orbit, 160],
+            getLineColor: [...look.orbit, 160],
             lineWidthMinPixels: 4,
             updateTriggers: { getPosition: station.time, getRadius: station.illumination, getFillColor: station.illumination },
             parameters: { depthCompare: "less-equal" },
@@ -262,7 +435,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             parameters: { depthCompare: "less-equal" },
           }),
       ];
-      overlay.setProps({ layers: layers.map((layer) => layer && layer.clone({ beforeId: FIRST_LABEL_LAYER } as never)) });
+      overlay.setProps({ layers: layers.map((layer) => layer && (beforeId ? layer.clone({ beforeId } as never) : layer)) });
     },
     setCamera(pose: CameraPose) {
       map.jumpTo(poseToCamera(map, pose));
@@ -291,6 +464,60 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       const canvas = map.getCanvas();
       const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGL2RenderingContext;
       return { ...webglInfo(gl), pixelRatio: map.getPixelRatio() };
+    },
+    setLook(next) {
+      look = next;
+      paint = applyLook(map, next, paint);
+    },
+    setScene(next) {
+      scene = next;
+    },
+    setPadding(padding) {
+      map.setPadding(padding);
+    },
+    settled: () => map.isStyleLoaded() === true && map.areTilesLoaded(),
+    visible(lon, lat, altitudeMeters = 0) {
+      const camera = cameraUnit();
+      if (!camera) return false;
+      const [x, y, z] = lonLatToUnit([lon, lat]);
+      const r = 1 + altitudeMeters / 6_371_008;
+      return x * camera[0] + y * camera[1] + z * camera[2] > 1 / r;
+    },
+    pick(x, y) {
+      let position: LonLat | null = null;
+      try {
+        const point = map.unproject([x, y]);
+        const back = map.project(point);
+        if (Math.hypot(back.x - x, back.y - y) < 2) position = [point.lng, point.lat];
+      } catch {}
+      let quake: Quake | null = null;
+      let best = 14;
+      for (const datum of visibleQuakes) {
+        if (datum.quake.magnitude < 2.5 || !engine.visible!(datum.position[0], datum.position[1])) continue;
+        const screen = engine.project(datum.position[0], datum.position[1], 0);
+        if (!screen) continue;
+        const distance = Math.hypot(screen[0] - x, screen[1] - y) - datum.radius;
+        if (distance < best) {
+          best = distance;
+          quake = datum.quake;
+        }
+      }
+      return { position, quake };
+    },
+    diagnostics() {
+      if (!glStats || statFrames <= 120) return {};
+      const frames = statFrames - 120;
+      const result: Record<string, number> = {};
+      let total = 0;
+      for (const count of glStats.values()) total += count;
+      result["gl.total"] = Math.round(total / frames);
+      for (const [name, count] of [...glStats.entries()].sort((a, b) => b[1] - a[1]).slice(0, 14)) {
+        result[`gl.${name}`] = Math.round((count / frames) * 10) / 10;
+      }
+      for (const name of ["getParameter", "getError", "readPixels", "getUniformLocation", "isEnabled", "checkFramebufferStatus", "finish", "getBufferSubData"]) {
+        if (glStats.has(name)) result[`gl.${name}`] = Math.round((glStats.get(name)! / frames) * 10) / 10;
+      }
+      return result;
     },
     destroy() {
       overlay.finalize();

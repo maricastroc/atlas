@@ -97,7 +97,7 @@ Do passo 2 ao 8, tudo é função pura em `packages/domain`. Isso permite repeti
 | Cidades, população e nomes em português | GeoNames (`cities1000` e nomes alternativos) | CC BY 4.0, conferido hoje |
 | Países e regiões | Natural Earth | Domínio público |
 | Fronteiras de placas tectônicas | PB2002 (Peter Bird) ou derivado | A conferir. O site não respondeu hoje |
-| Tempo de percurso das ondas P e S | Tabelas publicadas do IASP91 ou do ak135 | A conferir. Gerar as tabelas exigiria Python ou Java, então só uso tabelas já publicadas |
+| Tempo de percurso das ondas P e S | Tabelas publicadas do IASP91 ou do ak135 | A conferir. O serviço de tempos de percurso do EarthScope foi aposentado (visto em 29/11). Proposta, ainda sem o seu ok: calcular em TypeScript a partir do modelo ak135 publicado, com teste contra valores de referência |
 | Estações sismográficas e sismogramas | Serviços FDSN do EarthScope | Uso aberto com citação, até 24 h de uma estação por pedido. Não pode ser usado como fluxo contínuo |
 
 ## Detecção, com base científica
@@ -152,6 +152,8 @@ O replay de um momento sísmico é um pacote estático, imutável, com versão n
 ## Ordem de trabalho
 
 Cada etapa termina em algo que você vê.
+
+A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [identidade/sistema.md](identidade/sistema.md) e o protótipo em `/estudo`, que já resolve a câmera, o eixo e a forma do replay com dados fixos.
 
 | Etapa | O que sai | Como você confere |
 |---|---|---|
