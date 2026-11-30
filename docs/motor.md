@@ -1,6 +1,6 @@
 # O motor
 
-O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza, guarda no Postgres e detecta momentos. São as etapas 1, 2 e 3 da [fase 1](fase-1.md).
+O motor é um processo Node que busca terremotos no USGS e no EMSC, grava a resposta bruta em disco, normaliza, guarda no Postgres e detecta momentos. São as etapas 1 a 4 da [fase 1](fase-1.md).
 
 ## Como rodar
 
@@ -24,6 +24,7 @@ Cria as tabelas se faltarem, começa a coletar e abre o estado em `http://127.0.
 | `pnpm engine verify` | Compara a assinatura do replay com a do banco. Sai com erro se forem diferentes |
 | `pnpm engine rebuild` | Apaga as tabelas de eventos e as reconstrói a partir das capturas gravadas |
 | `pnpm engine serve` | Só serve a leitura (estado, observações e momentos com texto), sem coletar |
+| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico (1900 a 28/11/2026) e grava os momentos do Arquivo. Leva cerca de 30 s |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, guarda os momentos e mostra os dos últimos 3 dias |
 | `pnpm engine report` | Escreve a lista de 30 dias para revisão. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo |
@@ -100,6 +101,19 @@ O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados 
 Os dados ficam em `fixtures/geonames`, `fixtures/naturalearth`, `fixtures/pb2002` e `fixtures/usgs/history.json.gz`, e são refeitos por `node scripts/context-data.ts`.
 
 As páginas do site em `/momentos` e `/fichas` leem o motor em `ENGINE_URL` (padrão `http://127.0.0.1:4310`). Sem o motor no ar, a página avisa e mostra o comando.
+
+## O que a tela principal lê
+
+A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que só repassa estas leituras:
+
+| Leitura | O que traz |
+|---|---|
+| `GET /now` | Tremores das últimas 27 horas, já juntando as duas fontes; os momentos do feed das últimas 24 horas; e o maior momento do arquivo que aconteceu neste dia do ano |
+| `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo |
+| `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota |
+| `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km) |
+
+O Arquivo vem da tabela `archive_moment`, preenchida por `pnpm engine archive`. São 18.421 momentos desde 1900. De 1900 a 1972 o catálogo usado só tem magnitude 6,5 ou mais, então nesse período quase tudo vira notável, e réplicas pequenas não aparecem. O catálogo histórico não traz profundidade nem relatos de quem sentiu.
 
 ## A base de cada coisa
 
