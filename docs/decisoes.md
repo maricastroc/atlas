@@ -1,6 +1,6 @@
 # Registro de decisões
 
-Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. As decisões de produto e de stack anteriores ao código estão na proposta e no `CLAUDE.md`.
+Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. As decisões de produto e de stack anteriores ao código estão na proposta e nas regras de trabalho do projeto, que ficam fora do repositório.
 
 ## 2026-11-29 · Fase 0
 
@@ -60,7 +60,7 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 ### D10. Fontes hospedadas no projeto
 
-- **Decisão:** IBM Plex Sans, Sans Condensed e Mono (licença OFL), só o subconjunto latino, em `apps/web/src/app/fonts`, via `next/font/local`.
+- **Decisão:** IBM Plex Sans, Sans Condensed e Mono (licença OFL), só o subconjunto latino, em `apps/web/src/app/fonts`, via `next/font/local`. O texto da licença e o aviso de copyright ficam ao lado dos arquivos, em `OFL-IBM-Plex.txt`.
 - **Por quê:** o build travava esperando o Google Fonts. Build não deve depender de rede.
 
 ### D11. Patch no `satellite.js` 7.2.0
@@ -122,7 +122,7 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 ### D18. Uma letra só para os dois mundos
 
-- **Decisão:** Newsreader para títulos, narração e leitura; Archivo Narrow para rótulos e ações; Fragment Mono para tempo e medidas. As três são hospedadas no projeto (D10) e têm licença OFL.
+- **Decisão:** Newsreader para títulos, narração e leitura; Archivo Narrow para rótulos e ações; Fragment Mono para tempo e medidas. As três são hospedadas no projeto (D10) e têm licença OFL, com o texto da licença de cada uma ao lado dos arquivos, em `apps/web/src/identity/fonts`.
 - **Por quê:** eram as famílias da Prancha. Usar as mesmas na Vigília é o que faz os dois mundos parecerem um produto só. A alternativa em didone perdia leitura sobre a imagem.
 - **Substitui:** Jost, Spectral e DM Mono, do estudo da primeira rodada. A IBM Plex continua só na tela da fase 0, até ela ser trocada na etapa 4 da fase 1.
 

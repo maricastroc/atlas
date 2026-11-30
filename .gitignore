@@ -46,4 +46,5 @@ apps/web/public/maplibre/
 fixtures/imagery/
 apps/web/public/fixtures/
 
-.claude
+.claude/
+CLAUDE.md
