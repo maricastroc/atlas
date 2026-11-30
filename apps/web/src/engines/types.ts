@@ -72,6 +72,8 @@ export interface GlobeEngine {
   diagnostics?(): Record<string, number>;
   setLook?(look: Look): void;
   setScene?(scene: EngineScene): void;
+  setQuakes?(quakes: Quake[]): void;
+  setArchive?(archive: { positions: Float32Array; radii: Float32Array } | null): void;
   setPadding?(padding: Padding): void;
   pick?(x: number, y: number): Pick;
   visible?(lon: number, lat: number, altitudeMeters?: number): boolean;

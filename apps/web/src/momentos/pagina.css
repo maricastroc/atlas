@@ -360,3 +360,17 @@ body:has(.pagina) {
     font-size: 17px;
   }
 }
+
+.momento-globo {
+  margin: -12px 0 28px;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.momento-globo a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}

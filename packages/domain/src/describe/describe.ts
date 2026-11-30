@@ -178,11 +178,11 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const felt = add("feltRadius", "approximate", capped ? "raio considerado" : "raio em que costuma ser sentido", `≈ ${kilometers(radiusKm)}`, `Estimativa simples pela magnitude, limitada a ${kilometers(500)}. Não considera a profundidade nem o terreno.`);
   const reach = felt.display.replace("≈ ", "");
   const clause = capped ? "" : ", a distância em que um tremor desse tamanho costuma ser sentido, numa estimativa simples";
-  const city = `${number(PLACE.minPopulation / 1000)} mil habitantes ou mais`;
+  const city = add("cityThreshold", "calculated", "", `${number(PLACE.minPopulation / 1000)} mil habitantes ou mais`, "").display;
   const population =
     exposure.population > 0
       ? add("population", "approximate", capped ? `a até ${reach}` : "no raio em que costuma ser sentido", `≈ ${people(exposure.population)}`, `Soma das cidades de ${city}, pelo GeoNames.`)
-      : add("population", "approximate", capped ? `a até ${reach}` : "no raio em que costuma ser sentido", `nenhuma cidade de ${city}`, `Nenhuma cidade de ${city} no raio.`);
+      : add("population", "approximate", `cidade de ${city} ${capped ? `a até ${reach}` : "no raio em que costuma ser sentido"}`, "nenhuma", `Nenhuma cidade de ${city} no raio.`);
   const peopleText =
     exposure.population > 0
       ? `Cerca de ${population.display.replace("≈ ", "")} moram a até ${reach} do epicentro${clause}.`
@@ -206,11 +206,13 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
       ? `Tremor de ${mag.display} e ${facts.find((fact) => fact.id === "aftershocks")!.display} réplicas ${place.short}`
       : moment.kind === "swarm"
         ? `${facts.find((fact) => fact.id === "swarmCount")!.display} tremores sem um principal ${place.short}`
-        : moment.reasons.includes("rare") && history.countAtLeast === 0
-          ? `Um tremor raro ${place.short}`
+        : moment.reasons.includes("strong")
+          ? `Tremor de magnitude ${mag.display} ${place.short}`
           : moment.reasons.includes("exposed") && big && bigDistance && big.name !== place.city?.name
             ? `Tremor de ${mag.display} a ${bigDistance.display} de ${big.name}, ${big.country}`
-            : `Tremor de magnitude ${mag.display} ${place.short}`;
+            : moment.reasons.includes("rare") && history.countAtLeast === 0
+              ? `Um tremor raro ${place.short}`
+              : `Tremor de magnitude ${mag.display} ${place.short}`;
 
   const sheets = ["terremoto", "magnitude", ...(depth ? ["profundidade"] : []), "ondas-sismicas", ...(moment.kind === "sequence" ? ["replicas"] : []), ...(moment.kind === "swarm" ? ["enxame-sismico"] : [])];
   return { title: capitalize(title), lede, paragraphs, highlights, facts, sheets, sources, place: place.label, timeZone };

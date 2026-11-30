@@ -73,7 +73,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   if (pad.length === 4 && pad.every(Number.isFinite)) map.setPadding({ left: pad[0]!, top: pad[1]!, right: pad[2]!, bottom: pad[3]! });
   map.jumpTo(poseToCamera(map, options.initialCamera));
 
-  const quakes: QuakeDatum[] = data.quakes.map((quake) => ({
+  let quakes: QuakeDatum[] = data.quakes.map((quake) => ({
     position: quake.position,
     radius: quakeRadiusPx(quake.magnitude),
     time: quake.time,
@@ -93,6 +93,9 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     : null;
   const heads3 = data.tracks ? new Float32Array(data.tracks.phases.length * 3) : null;
   let quakeBucket = Number.NaN;
+  let archive = data.archive;
+  let archiveVersion = 0;
+  let archiveData = archive ? { length: archive.radii.length, attributes: { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } } } : null;
 
   let firstFrameResolve: (t: number) => void = () => {};
   let readyResolve: (t: number) => void = () => {};
@@ -364,12 +367,16 @@ export const createEngine: CreateEngine = async (container, data, options) => {
           },
         }),
         ...(refined ? refinedMarks(t, phase, recent) : classicMarks(phase, recent)),
-        data.archive &&
+        archive &&
           new ScatterplotLayer({
-            id: "archive",
-            data: { length: data.archive.radii.length, attributes: { getPosition: { value: data.archive.positions, size: 3 }, getRadius: { value: data.archive.radii, size: 1 } } },
+            id: `archive-${archiveVersion}`,
+            data: archiveData!,
             radiusUnits: "pixels",
-            getFillColor: [...look.archive, 150],
+            getFillColor: refined ? [...look.station, 34] : [...look.archive, 150],
+            stroked: refined,
+            getLineColor: [...look.station, 210],
+            lineWidthUnits: "pixels",
+            getLineWidth: 1,
             parameters: { depthCompare: "less-equal" },
           }),
         ...(stationVisible ? stationLayers : []),
@@ -471,6 +478,15 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     },
     setScene(next) {
       scene = next;
+    },
+    setQuakes(next) {
+      quakes = next.map((quake) => ({ position: quake.position, radius: quakeRadiusPx(quake.magnitude), time: quake.time, opacity: 0, quake }));
+      quakeBucket = Number.NaN;
+    },
+    setArchive(next) {
+      archive = next;
+      archiveData = next ? { length: next.radii.length, attributes: { getPosition: { value: next.positions, size: 3 }, getRadius: { value: next.radii, size: 1 } } } : null;
+      archiveVersion++;
     },
     setPadding(padding) {
       map.setPadding(padding);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { normalizeEmsc, normalizeUsgs, type Capture } from "@atlas/domain";
 import { connect, loadCatalog, migrate, readStatus, reset } from "./db.ts";
+import { buildArchive, saveArchive } from "./archive.ts";
 import { detectIn, loadContextData, runDetection } from "./detection.ts";
 import { serve } from "./http.ts";
 import { ingestCapture } from "./pipeline.ts";
@@ -23,7 +24,7 @@ const when = (time: number | null) => (time === null ? "nothing" : new Date(time
 
 async function main(): Promise<number> {
   if (command === "help") {
-    console.log("commands: migrate | collect [--once] | serve | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
+    console.log("commands: migrate | collect [--once] | serve | archive | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
     return 0;
   }
   if (command === "replay") {
@@ -95,6 +96,17 @@ async function main(): Promise<number> {
       for (const moment of result.moments.filter((entry) => entry.anchor.time > now - 3 * 86_400_000)) {
         console.log(`  ${new Date(moment.anchor.time).toISOString().slice(5, 16)} ${moment.kind.padEnd(8)} M${moment.anchor.magnitude.toFixed(1)} ${moment.score.toFixed(2)} ${result.feed.has(moment.id) ? "feed" : "    "} ${moment.stage.padEnd(9)} ${moment.anchor.place ?? ""}`);
       }
+      return 0;
+    }
+    if (command === "archive") {
+      await migrate(db, config.migrationsDir);
+      const started = performance.now();
+      const data = await loadContextData(config.fixturesDir);
+      const { records, feed } = buildArchive(data);
+      const saved = await saveArchive(db, records, feed);
+      const kinds = (kind: string) => records.filter((record) => record.moment.kind === kind).length;
+      console.log(`archive    ${saved} moments from ${data.history.time.length} historical quakes in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+      console.log(`           ${kinds("notable")} notable, ${kinds("sequence")} sequences, ${kinds("swarm")} swarms, ${feed.size} within the daily ceiling`);
       return 0;
     }
     if (command === "serve") {

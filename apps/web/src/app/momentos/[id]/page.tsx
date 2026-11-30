@@ -50,6 +50,9 @@ export default async function MomentPage({ params }: Props) {
         </p>
         <h1 className="momento-title">{description.title}</h1>
         <p className="momento-lede">{description.lede}</p>
+        <p className="momento-globo">
+          <Link href={`/?momento=${encodeURIComponent(moment.id)}`}>Ver no globo</Link>
+        </p>
         <dl className="momento-numeros">
           {description.highlights.map((fact) => (
             <div key={fact.id}>
