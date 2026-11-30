@@ -1,0 +1,136 @@
+{
+ "engine": "cesium",
+ "measuredAt": "2026-11-29T19:43:47.806Z",
+ "chrome": "Chrome/158.0.8127.37",
+ "note": "Bytes transferidos na rede com cache desligado, servidor next start com compressão gzip.",
+ "totals": {
+  "local:Document": {
+   "count": 1,
+   "transferKB": 2.9
+  },
+  "local:Stylesheet": {
+   "count": 2,
+   "transferKB": 4
+  },
+  "local:Font": {
+   "count": 5,
+   "transferKB": 89.2
+  },
+  "local:Script": {
+   "count": 9,
+   "transferKB": 1170.5
+  },
+  "local:Other": {
+   "count": 1,
+   "transferKB": 0.6
+  },
+  "local:Fetch": {
+   "count": 3,
+   "transferKB": 1287
+  },
+  "local:Image": {
+   "count": 1,
+   "transferKB": 6.2
+  },
+  "local:XHR": {
+   "count": 3,
+   "transferKB": 1381.5
+  },
+  "remote:XHR": {
+   "count": 18,
+   "transferKB": 2184.2
+  }
+ },
+ "scripts": {
+  "count": 17,
+  "transferKB": 1415.5,
+  "decodedKB": 7537.9,
+  "files": [
+   {
+    "name": "/_next/static/chunks/41vmlefkicfjf.js",
+    "transfer": 1013.8,
+    "decoded": 3989.5
+   },
+   {
+    "name": "/cesium/Workers/chunk-7QBJGNT7.js",
+    "transfer": 222.4,
+    "decoded": 1469.3
+   },
+   {
+    "name": "/cesium/Workers/chunk-7QBJGNT7.js",
+    "transfer": 0.3,
+    "decoded": 1469.3
+   },
+   {
+    "name": "/_next/static/chunks/44djo5_ot1o84.js",
+    "transfer": 70.4,
+    "decoded": 223.9
+   },
+   {
+    "name": "/_next/static/chunks/3_3ja7k3klzht.js",
+    "transfer": 48.8,
+    "decoded": 182.4
+   },
+   {
+    "name": "/cesium/Workers/createVerticesFromHeightmap.js",
+    "transfer": 16.1,
+    "decoded": 89.7
+   },
+   {
+    "name": "/_next/static/chunks/0u5bck2ot6d9i.js",
+    "transfer": 11.7,
+    "decoded": 24.2
+   },
+   {
+    "name": "/_next/static/chunks/0w2ctmdd22on9.js",
+    "transfer": 9.1,
+    "decoded": 21.2
+   },
+   {
+    "name": "/cesium/Workers/chunk-7WPQTQP5.js",
+    "transfer": 3.7,
+    "decoded": 17
+   },
+   {
+    "name": "/_next/static/chunks/2-552fa0nypxj.js",
+    "transfer": 6.2,
+    "decoded": 16.8
+   },
+   {
+    "name": "/_next/static/chunks/25z0oh_hb37bz.js",
+    "transfer": 3.7,
+    "decoded": 13.7
+   },
+   {
+    "name": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+    "transfer": 4.1,
+    "decoded": 9.7
+   },
+   {
+    "name": "/cesium/Workers/incrementallyBuildTerrainPicker.js",
+    "transfer": 1.7,
+    "decoded": 4.2
+   },
+   {
+    "name": "/cesium/Workers/chunk-DE3R5UOC.js",
+    "transfer": 1.3,
+    "decoded": 2.4
+   },
+   {
+    "name": "/cesium/Workers/chunk-DE3R5UOC.js",
+    "transfer": 0.3,
+    "decoded": 2.4
+   },
+   {
+    "name": "/cesium/Workers/transferTypedArrayTest.js",
+    "transfer": 0.9,
+    "decoded": 1.1
+   },
+   {
+    "name": "/_next/static/chunks/2bp5-axmax9uv.js",
+    "transfer": 1,
+    "decoded": 1.1
+   }
+  ]
+ }
+}

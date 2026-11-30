@@ -1,0 +1,147 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "cesium",
+ "browser": "safari",
+ "scenario": {
+  "warmupSeconds": 5,
+  "durationSeconds": 60,
+  "simStart": "2026-11-29T17:15:00Z",
+  "simRate": 60,
+  "trailSeconds": 1200,
+  "sampleEverySeconds": 5,
+  "id": "load-10k",
+  "label": "10 mil trilhas",
+  "tracks": 10000,
+  "cameraKeyframes": 6
+ },
+ "environment": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+  "platform": "MacIntel",
+  "viewport": [
+   1440,
+   725
+  ],
+  "devicePixelRatio": 2,
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "enginePixelRatio": 2,
+  "gpuRenderer": "Apple GPU",
+  "gpuVendor": "Apple Inc.",
+  "webgl": "WebGL 2.0",
+  "maxTextureSize": 16384,
+  "hardwareConcurrency": 8,
+  "deviceMemory": null
+ },
+ "startup": {
+  "dataReadyMs": 213,
+  "engineStartMs": 323,
+  "firstFrameMs": 474.00000000000006,
+  "sceneReadyMs": 1567
+ },
+ "frames": {
+  "frames": 1373,
+  "durationSeconds": 59.946,
+  "fpsMean": 22.9,
+  "fpsMedian": 23.81,
+  "frameMs": {
+   "p50": 42,
+   "p90": 50,
+   "p95": 61,
+   "p99": 78,
+   "max": 192
+  },
+  "over": {
+   "50": 133,
+   "100": 2,
+   "16.7": 1373,
+   "33.3": 1373
+  }
+ },
+ "samples": [
+  {
+   "t": 5,
+   "fpsMean": 22.39,
+   "frameP95Ms": 62,
+   "heapMB": null
+  },
+  {
+   "t": 10,
+   "fpsMean": 20.55,
+   "frameP95Ms": 71,
+   "heapMB": null
+  },
+  {
+   "t": 15,
+   "fpsMean": 23.81,
+   "frameP95Ms": 44,
+   "heapMB": null
+  },
+  {
+   "t": 20,
+   "fpsMean": 19.2,
+   "frameP95Ms": 81,
+   "heapMB": null
+  },
+  {
+   "t": 25,
+   "fpsMean": 22.83,
+   "frameP95Ms": 56,
+   "heapMB": null
+  },
+  {
+   "t": 30,
+   "fpsMean": 22.9,
+   "frameP95Ms": 53,
+   "heapMB": null
+  },
+  {
+   "t": 35,
+   "fpsMean": 23.66,
+   "frameP95Ms": 46,
+   "heapMB": null
+  },
+  {
+   "t": 40,
+   "fpsMean": 24.1,
+   "frameP95Ms": 44,
+   "heapMB": null
+  },
+  {
+   "t": 45,
+   "fpsMean": 22.79,
+   "frameP95Ms": 61,
+   "heapMB": null
+  },
+  {
+   "t": 50,
+   "fpsMean": 24.35,
+   "frameP95Ms": 43,
+   "heapMB": null
+  },
+  {
+   "t": 55,
+   "fpsMean": 24.73,
+   "frameP95Ms": 43,
+   "heapMB": null
+  }
+ ],
+ "memory": {
+  "heapStartMB": null,
+  "heapEndMB": null,
+  "heapPeakMB": null
+ },
+ "longTasks": {
+  "count": 0,
+  "totalMs": 0
+ },
+ "errors": [],
+ "contextLost": 0,
+ "diagnostics": {
+  "sunDirectionDifferenceDeg": 0.005198916254906239
+ },
+ "startedAt": "2026-11-29T19:53:50.176Z",
+ "url": "http://localhost:3000/cesium?bench=load-10k"
+}

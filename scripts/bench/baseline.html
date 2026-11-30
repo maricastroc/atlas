@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linha de base</title>
+<style>
+html, body { margin: 0; height: 100%; background: #02050a; color: #e6edf3; font: 16px ui-monospace, monospace; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+#out { position: fixed; top: 16px; left: 16px; white-space: pre; background: rgba(0,0,0,.6); padding: 8px 12px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="out">medindo</div>
+<script>
+const params = new URLSearchParams(location.search);
+const mode = params.get("mode") || "webgl";
+const canvas = document.getElementById("c");
+const out = document.getElementById("out");
+const dpr = mode === "webgl1x" ? 1 : devicePixelRatio;
+canvas.width = innerWidth * dpr;
+canvas.height = innerHeight * dpr;
+const gl = mode === "raf" ? null : canvas.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+const intervals = [];
+let last = 0;
+let frame = 0;
+function tick(now) {
+  if (last) intervals.push(now - last);
+  last = now;
+  frame++;
+  if (gl) {
+    gl.clearColor((frame % 60) / 60, 0.1, 0.2, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  if (intervals.length < 600) requestAnimationFrame(tick);
+  else {
+    const sorted = intervals.slice().sort((a, b) => a - b);
+    const mean = intervals.reduce((s, v) => s + v, 0) / intervals.length;
+    const text = `modo ${mode}\ncanvas ${canvas.width}x${canvas.height}\nqps ${(1000 / mean).toFixed(1)}\nmediana ${sorted[300].toFixed(1)} ms\np95 ${sorted[570].toFixed(1)} ms`;
+    out.textContent = text;
+    document.title = text.replace(/\n/g, " | ");
+  }
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

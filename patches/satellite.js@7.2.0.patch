@@ -1,0 +1,18 @@
+diff --git a/dist/index.d.ts b/dist/index.d.ts
+index b72836fd05c88acf772d3d4ac44b762742a4590b..a8d03796ff381ed84f18b6c01b7d2f6ef71d185b 100644
+--- a/dist/index.d.ts
++++ b/dist/index.d.ts
+@@ -10,4 +10,3 @@ export { sunPos } from './sun.js';
+ export * from './shadow.js';
+ export { type SatRec, SatRecError } from './propagation/SatRec.js';
+ export * from './common-types.js';
+-export * from './wasm/index.js';
+diff --git a/dist/index.js b/dist/index.js
+index fe16ed3806e1f2ef9982b4c6ee9b66ccf90f8ac3..e161c7fe2e766c44fd621819a50ce692b1813797 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -10,4 +10,3 @@ export { sunPos } from './sun.js';
+ export * from './shadow.js';
+ export { SatRecError } from './propagation/SatRec.js';
+ export * from './common-types.js';
+-export * from './wasm/index.js';

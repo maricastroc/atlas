@@ -1,0 +1,145 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "safari",
+ "scenario": {
+  "warmupSeconds": 5,
+  "durationSeconds": 60,
+  "simStart": "2026-11-29T17:15:00Z",
+  "simRate": 60,
+  "trailSeconds": 1200,
+  "sampleEverySeconds": 5,
+  "id": "scene",
+  "label": "Cena base",
+  "tracks": 0,
+  "cameraKeyframes": 6
+ },
+ "environment": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6.2 Safari/605.1.15",
+  "platform": "MacIntel",
+  "viewport": [
+   1440,
+   725
+  ],
+  "devicePixelRatio": 2,
+  "drawingBuffer": [
+   2880,
+   1450
+  ],
+  "enginePixelRatio": 2,
+  "gpuRenderer": "Apple GPU",
+  "gpuVendor": "Apple Inc.",
+  "webgl": "WebGL 2.0",
+  "maxTextureSize": 16384,
+  "hardwareConcurrency": 8,
+  "deviceMemory": null
+ },
+ "startup": {
+  "dataReadyMs": 310,
+  "engineStartMs": 350.00000000000006,
+  "firstFrameMs": 433,
+  "sceneReadyMs": 1607
+ },
+ "frames": {
+  "frames": 1416,
+  "durationSeconds": 59.971,
+  "fpsMean": 23.61,
+  "fpsMedian": 24.39,
+  "frameMs": {
+   "p50": 41,
+   "p90": 50,
+   "p95": 54,
+   "p99": 65,
+   "max": 94
+  },
+  "over": {
+   "50": 125,
+   "100": 0,
+   "16.7": 1416,
+   "33.3": 1385
+  }
+ },
+ "samples": [
+  {
+   "t": 5,
+   "fpsMean": 23.29,
+   "frameP95Ms": 50,
+   "heapMB": null
+  },
+  {
+   "t": 10,
+   "fpsMean": 22.45,
+   "frameP95Ms": 49,
+   "heapMB": null
+  },
+  {
+   "t": 15,
+   "fpsMean": 26.5,
+   "frameP95Ms": 42,
+   "heapMB": null
+  },
+  {
+   "t": 20,
+   "fpsMean": 26.76,
+   "frameP95Ms": 43,
+   "heapMB": null
+  },
+  {
+   "t": 25,
+   "fpsMean": 22.69,
+   "frameP95Ms": 65,
+   "heapMB": null
+  },
+  {
+   "t": 30,
+   "fpsMean": 21.9,
+   "frameP95Ms": 61,
+   "heapMB": null
+  },
+  {
+   "t": 35,
+   "fpsMean": 21.9,
+   "frameP95Ms": 55,
+   "heapMB": null
+  },
+  {
+   "t": 40,
+   "fpsMean": 22.33,
+   "frameP95Ms": 55,
+   "heapMB": null
+  },
+  {
+   "t": 45,
+   "fpsMean": 22.66,
+   "frameP95Ms": 56,
+   "heapMB": null
+  },
+  {
+   "t": 50,
+   "fpsMean": 26.07,
+   "frameP95Ms": 46,
+   "heapMB": null
+  },
+  {
+   "t": 55,
+   "fpsMean": 23.33,
+   "frameP95Ms": 53,
+   "heapMB": null
+  }
+ ],
+ "memory": {
+  "heapStartMB": null,
+  "heapEndMB": null,
+  "heapPeakMB": null
+ },
+ "longTasks": {
+  "count": 0,
+  "totalMs": 0
+ },
+ "errors": [],
+ "contextLost": 0,
+ "diagnostics": {},
+ "startedAt": "2026-11-29T20:54:26.266Z",
+ "url": "http://localhost:3000/?bench=scene&suite=maplibre:load-10k"
+}

@@ -1,0 +1,118 @@
+{
+ "engine": "maplibre",
+ "measuredAt": "2026-11-29T19:43:43.349Z",
+ "chrome": "Chrome/158.0.8127.37",
+ "note": "Bytes transferidos na rede com cache desligado, servidor next start com compressão gzip.",
+ "totals": {
+  "local:Document": {
+   "count": 1,
+   "transferKB": 2.8
+  },
+  "local:Font": {
+   "count": 5,
+   "transferKB": 89.2
+  },
+  "local:Stylesheet": {
+   "count": 2,
+   "transferKB": 13.3
+  },
+  "local:Script": {
+   "count": 14,
+   "transferKB": 672.2
+  },
+  "local:Fetch": {
+   "count": 3,
+   "transferKB": 1287
+  },
+  "local:Other": {
+   "count": 1,
+   "transferKB": 0.6
+  },
+  "remote:Fetch": {
+   "count": 33,
+   "transferKB": 3198.4
+  }
+ },
+ "scripts": {
+  "count": 15,
+  "transferKB": 826.8,
+  "decodedKB": 2874.7,
+  "files": [
+   {
+    "name": "/_next/static/chunks/3gy42zaxi6wzb.js",
+    "transfer": 424.5,
+    "decoded": 1539
+   },
+   {
+    "name": "/maplibre/maplibre-gl-worker.mjs",
+    "transfer": 156.4,
+    "decoded": 543.6
+   },
+   {
+    "name": "/_next/static/chunks/44djo5_ot1o84.js",
+    "transfer": 70.4,
+    "decoded": 223.9
+   },
+   {
+    "name": "/_next/static/chunks/3_3ja7k3klzht.js",
+    "transfer": 48.8,
+    "decoded": 182.4
+   },
+   {
+    "name": "/_next/static/chunks/11dh8r4pbildc.js",
+    "transfer": 34.8,
+    "decoded": 120.2
+   },
+   {
+    "name": "/_next/static/chunks/1j900-o9wdsqm.js",
+    "transfer": 28.1,
+    "decoded": 92.7
+   },
+   {
+    "name": "/_next/static/chunks/1f6ik47_lz15w.js",
+    "transfer": 9.9,
+    "decoded": 30.4
+   },
+   {
+    "name": "/_next/static/chunks/1u_u-zm2z2tmy.js",
+    "transfer": 9.8,
+    "decoded": 29.2
+   },
+   {
+    "name": "/_next/static/chunks/170rjz-nrauc-.js",
+    "transfer": 8.7,
+    "decoded": 27.3
+   },
+   {
+    "name": "/_next/static/chunks/0u5bck2ot6d9i.js",
+    "transfer": 11.7,
+    "decoded": 24.2
+   },
+   {
+    "name": "/_next/static/chunks/0w2ctmdd22on9.js",
+    "transfer": 9.1,
+    "decoded": 21.2
+   },
+   {
+    "name": "/_next/static/chunks/2-552fa0nypxj.js",
+    "transfer": 6.2,
+    "decoded": 16.8
+   },
+   {
+    "name": "/_next/static/chunks/25z0oh_hb37bz.js",
+    "transfer": 3.7,
+    "decoded": 13.7
+   },
+   {
+    "name": "/_next/static/chunks/turbopack-2u1d16houkiyo.js",
+    "transfer": 4.1,
+    "decoded": 9.7
+   },
+   {
+    "name": "/_next/static/chunks/1ck8l6l8larl0.js",
+    "transfer": 0.7,
+    "decoded": 0.4
+   }
+  ]
+ }
+}

@@ -1,0 +1,407 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "cesium",
+ "browser": "chrome",
+ "scenario": {
+  "warmupSeconds": 5,
+  "durationSeconds": 60,
+  "simStart": "2026-11-29T17:15:00Z",
+  "simRate": 60,
+  "trailSeconds": 1200,
+  "sampleEverySeconds": 5,
+  "id": "load-10k",
+  "label": "10 mil trilhas",
+  "tracks": 10000,
+  "cameraKeyframes": 6
+ },
+ "environment": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "platform": "macOS",
+  "viewport": [
+   1280,
+   673
+  ],
+  "devicePixelRatio": 2,
+  "drawingBuffer": [
+   2560,
+   1346
+  ],
+  "enginePixelRatio": 2,
+  "gpuRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "gpuVendor": "Google Inc. (Apple)",
+  "webgl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+  "maxTextureSize": 16384,
+  "hardwareConcurrency": 10,
+  "deviceMemory": 16
+ },
+ "startup": {
+  "dataReadyMs": 142.5,
+  "engineStartMs": 335.5,
+  "firstFrameMs": 467.4000000357628,
+  "sceneReadyMs": 926.7000000476837
+ },
+ "frames": {
+  "frames": 3599,
+  "durationSeconds": 59.981,
+  "fpsMean": 60,
+  "fpsMedian": 59.88,
+  "frameMs": {
+   "p50": 16.7,
+   "p90": 16.8,
+   "p95": 17.7,
+   "p99": 18.4,
+   "max": 18.7
+  },
+  "over": {
+   "50": 0,
+   "100": 0,
+   "16.7": 2145,
+   "33.3": 0
+  }
+ },
+ "samples": [
+  {
+   "t": 5,
+   "fpsMean": 60,
+   "frameP95Ms": 17.2,
+   "heapMB": 49
+  },
+  {
+   "t": 10,
+   "fpsMean": 60,
+   "frameP95Ms": 17.4,
+   "heapMB": 45.9
+  },
+  {
+   "t": 15,
+   "fpsMean": 60,
+   "frameP95Ms": 17.8,
+   "heapMB": 48.6
+  },
+  {
+   "t": 20,
+   "fpsMean": 60,
+   "frameP95Ms": 18,
+   "heapMB": 47.3
+  },
+  {
+   "t": 25,
+   "fpsMean": 60,
+   "frameP95Ms": 17.6,
+   "heapMB": 48.2
+  },
+  {
+   "t": 30,
+   "fpsMean": 60,
+   "frameP95Ms": 18.1,
+   "heapMB": 51.2
+  },
+  {
+   "t": 35,
+   "fpsMean": 60,
+   "frameP95Ms": 17.9,
+   "heapMB": 48
+  },
+  {
+   "t": 40,
+   "fpsMean": 60.01,
+   "frameP95Ms": 17.6,
+   "heapMB": 52.6
+  },
+  {
+   "t": 45,
+   "fpsMean": 60,
+   "frameP95Ms": 17.9,
+   "heapMB": 49.4
+  },
+  {
+   "t": 50,
+   "fpsMean": 60,
+   "frameP95Ms": 16.9,
+   "heapMB": 54.1
+  },
+  {
+   "t": 55,
+   "fpsMean": 60,
+   "frameP95Ms": 17.7,
+   "heapMB": 59.2
+  }
+ ],
+ "memory": {
+  "heapStartMB": 42.3,
+  "heapEndMB": 69.3,
+  "heapPeakMB": 59.2
+ },
+ "longTasks": {
+  "count": 0,
+  "totalMs": 0
+ },
+ "errors": [],
+ "contextLost": 0,
+ "diagnostics": {
+  "sunDirectionDifferenceDeg": 0.005198560499042602
+ },
+ "startedAt": "2026-11-29T19:16:44.230Z",
+ "url": "http://localhost:3000/cesium?bench=load-10k&record=0",
+ "runner": {
+  "label": "vsync",
+  "repetition": 2,
+  "uncapped": false,
+  "chrome": "Chrome/158.0.8127.37",
+  "requestedWindow": [
+   1280,
+   760
+  ],
+  "cooldownSeconds": 15,
+  "loadAverage": {
+   "before": 4.4,
+   "after": 4.8
+  },
+  "processPeakMB": {
+   "browser": 210,
+   "renderer": 959,
+   "gpu": 287
+  },
+  "processSeries": [
+   {
+    "t": 0,
+    "browserMB": 188,
+    "rendererMB": 295,
+    "gpuMB": 104,
+    "jsHeapMB": 2
+   },
+   {
+    "t": 2,
+    "browserMB": 177,
+    "rendererMB": 902,
+    "gpuMB": 279,
+    "jsHeapMB": 24
+   },
+   {
+    "t": 4,
+    "browserMB": 178,
+    "rendererMB": 914,
+    "gpuMB": 280,
+    "jsHeapMB": 31
+   },
+   {
+    "t": 6,
+    "browserMB": 179,
+    "rendererMB": 928,
+    "gpuMB": 281,
+    "jsHeapMB": 34
+   },
+   {
+    "t": 8,
+    "browserMB": 180,
+    "rendererMB": 929,
+    "gpuMB": 283,
+    "jsHeapMB": 31
+   },
+   {
+    "t": 10,
+    "browserMB": 182,
+    "rendererMB": 930,
+    "gpuMB": 284,
+    "jsHeapMB": 30
+   },
+   {
+    "t": 12,
+    "browserMB": 182,
+    "rendererMB": 929,
+    "gpuMB": 284,
+    "jsHeapMB": 33
+   },
+   {
+    "t": 14,
+    "browserMB": 184,
+    "rendererMB": 951,
+    "gpuMB": 286,
+    "jsHeapMB": 28
+   },
+   {
+    "t": 16,
+    "browserMB": 185,
+    "rendererMB": 952,
+    "gpuMB": 284,
+    "jsHeapMB": 31
+   },
+   {
+    "t": 18,
+    "browserMB": 185,
+    "rendererMB": 936,
+    "gpuMB": 284,
+    "jsHeapMB": 33
+   },
+   {
+    "t": 20,
+    "browserMB": 185,
+    "rendererMB": 936,
+    "gpuMB": 284,
+    "jsHeapMB": 36
+   },
+   {
+    "t": 22,
+    "browserMB": 187,
+    "rendererMB": 948,
+    "gpuMB": 285,
+    "jsHeapMB": 39
+   },
+   {
+    "t": 24,
+    "browserMB": 188,
+    "rendererMB": 958,
+    "gpuMB": 287,
+    "jsHeapMB": 25
+   },
+   {
+    "t": 26,
+    "browserMB": 190,
+    "rendererMB": 946,
+    "gpuMB": 287,
+    "jsHeapMB": 27
+   },
+   {
+    "t": 28,
+    "browserMB": 190,
+    "rendererMB": 959,
+    "gpuMB": 285,
+    "jsHeapMB": 36
+   },
+   {
+    "t": 30,
+    "browserMB": 191,
+    "rendererMB": 753,
+    "gpuMB": 278,
+    "jsHeapMB": 28
+   },
+   {
+    "t": 32,
+    "browserMB": 191,
+    "rendererMB": 752,
+    "gpuMB": 278,
+    "jsHeapMB": 34
+   },
+   {
+    "t": 34,
+    "browserMB": 191,
+    "rendererMB": 786,
+    "gpuMB": 279,
+    "jsHeapMB": 42
+   },
+   {
+    "t": 36,
+    "browserMB": 191,
+    "rendererMB": 787,
+    "gpuMB": 277,
+    "jsHeapMB": 49
+   },
+   {
+    "t": 39,
+    "browserMB": 190,
+    "rendererMB": 773,
+    "gpuMB": 276,
+    "jsHeapMB": 44
+   },
+   {
+    "t": 41,
+    "browserMB": 190,
+    "rendererMB": 776,
+    "gpuMB": 276,
+    "jsHeapMB": 46
+   },
+   {
+    "t": 43,
+    "browserMB": 189,
+    "rendererMB": 773,
+    "gpuMB": 273,
+    "jsHeapMB": 49
+   },
+   {
+    "t": 45,
+    "browserMB": 186,
+    "rendererMB": 774,
+    "gpuMB": 272,
+    "jsHeapMB": 51
+   },
+   {
+    "t": 47,
+    "browserMB": 186,
+    "rendererMB": 784,
+    "gpuMB": 272,
+    "jsHeapMB": 53
+   },
+   {
+    "t": 49,
+    "browserMB": 187,
+    "rendererMB": 808,
+    "gpuMB": 272,
+    "jsHeapMB": 46
+   },
+   {
+    "t": 51,
+    "browserMB": 187,
+    "rendererMB": 789,
+    "gpuMB": 272,
+    "jsHeapMB": 27
+   },
+   {
+    "t": 53,
+    "browserMB": 187,
+    "rendererMB": 793,
+    "gpuMB": 272,
+    "jsHeapMB": 30
+   },
+   {
+    "t": 55,
+    "browserMB": 187,
+    "rendererMB": 794,
+    "gpuMB": 272,
+    "jsHeapMB": 33
+   },
+   {
+    "t": 57,
+    "browserMB": 183,
+    "rendererMB": 794,
+    "gpuMB": 272,
+    "jsHeapMB": 35
+   },
+   {
+    "t": 59,
+    "browserMB": 183,
+    "rendererMB": 785,
+    "gpuMB": 272,
+    "jsHeapMB": 40
+   },
+   {
+    "t": 61,
+    "browserMB": 193,
+    "rendererMB": 789,
+    "gpuMB": 273,
+    "jsHeapMB": 42
+   },
+   {
+    "t": 63,
+    "browserMB": 195,
+    "rendererMB": 791,
+    "gpuMB": 273,
+    "jsHeapMB": 42
+   },
+   {
+    "t": 65,
+    "browserMB": 210,
+    "rendererMB": 793,
+    "gpuMB": 273,
+    "jsHeapMB": 42
+   },
+   {
+    "t": 67,
+    "browserMB": 209,
+    "rendererMB": 796,
+    "gpuMB": 279,
+    "jsHeapMB": 30
+   }
+  ]
+ }
+}
