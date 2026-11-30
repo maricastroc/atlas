@@ -23,7 +23,7 @@ const when = (time: number | null) => (time === null ? "nothing" : new Date(time
 
 async function main(): Promise<number> {
   if (command === "help") {
-    console.log("commands: migrate | collect [--once] | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
+    console.log("commands: migrate | collect [--once] | serve | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
     return 0;
   }
   if (command === "replay") {
@@ -97,6 +97,17 @@ async function main(): Promise<number> {
       }
       return 0;
     }
+    if (command === "serve") {
+      await migrate(db, config.migrationsDir);
+      const server = serve(db, config.port, await loadContextData(config.fixturesDir));
+      log(`serving moments at http://127.0.0.1:${config.port}/moments`);
+      await new Promise<void>((resolve) => {
+        process.once("SIGINT", resolve);
+        process.once("SIGTERM", resolve);
+      });
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      return 0;
+    }
     if (command === "verify") {
       const [recorded, stored] = await Promise.all([replayRecorded(config.dataDir), loadCatalog(db)]);
       const storedDigest = digestOf(stored);
@@ -123,10 +134,10 @@ async function main(): Promise<number> {
         await collector.once();
         return 0;
       }
-      const server = serve(db, config.port);
+      const context = await loadContextData(config.fixturesDir);
+      const server = serve(db, config.port, context);
       log(`collecting into ${config.dataDir}, status at http://127.0.0.1:${config.port}/status`);
       collector.start();
-      const context = await loadContextData(config.fixturesDir);
       const detectNow = () =>
         runDetection(db, context, Date.now()).then(
           (result) => log(`detection ${result.moments.length} moments, ${result.feed.size} in the feed, ${result.written} new or changed`),

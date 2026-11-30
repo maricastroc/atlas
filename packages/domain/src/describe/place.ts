@@ -1,0 +1,135 @@
+import type { LonLat } from "@atlas/core";
+import { exposedPopulation, nearestCity, type City, type CityIndex } from "../context.ts";
+import { distanceKm } from "../event.ts";
+import { compass, kilometers } from "./format.ts";
+import { countryAt, marineAreaAt, preposition, type Country, type MarineArea } from "./geodata.ts";
+
+const COUNTRY = new Intl.DisplayNames(["pt-BR"], { type: "region" });
+const COUNTRY_FIX: Record<string, string> = { CD: "República Democrática do Congo", CG: "República do Congo" };
+
+const NAMES: Record<string, string> = {
+  "Beijing|CN": "Pequim",
+  "Shanghai|CN": "Xangai",
+  "Tokyo|JP": "Tóquio",
+  "Kyoto|JP": "Quioto",
+  "Seoul|KR": "Seul",
+  "Taipei|TW": "Taipé",
+  "Moscow|RU": "Moscou",
+  "Saint Petersburg|RU": "São Petersburgo",
+  "Mexico City|MX": "Cidade do México",
+  "New York City|US": "Nova York",
+  "Philadelphia|US": "Filadélfia",
+  "Istanbul|TR": "Istambul",
+  "Tehran|IR": "Teerã",
+  "Baghdad|IQ": "Bagdá",
+  "Kabul|AF": "Cabul",
+  "New Delhi|IN": "Nova Délhi",
+  "Kolkata|IN": "Calcutá",
+  "Jakarta|ID": "Jacarta",
+  "Bangkok|TH": "Bangcoc",
+  "Singapore|SG": "Singapura",
+  "Hanoi|VN": "Hanói",
+  "Ho Chi Minh City|VN": "Cidade de Ho Chi Minh",
+  "Kathmandu|NP": "Katmandu",
+  "London|GB": "Londres",
+  "Rome|IT": "Roma",
+  "Naples|IT": "Nápoles",
+  "Milan|IT": "Milão",
+  "Florence|IT": "Florença",
+  "Athens|GR": "Atenas",
+  "Lisbon|PT": "Lisboa",
+  "Berlin|DE": "Berlim",
+  "Munich|DE": "Munique",
+  "Vienna|AT": "Viena",
+  "Warsaw|PL": "Varsóvia",
+  "Bucharest|RO": "Bucareste",
+  "Budapest|HU": "Budapeste",
+  "Brussels|BE": "Bruxelas",
+  "Copenhagen|DK": "Copenhague",
+  "Stockholm|SE": "Estocolmo",
+  "Geneva|CH": "Genebra",
+  "Cape Town|ZA": "Cidade do Cabo",
+  "Johannesburg|ZA": "Joanesburgo",
+  "Addis Ababa|ET": "Adis Abeba",
+  "Algiers|DZ": "Argel",
+  "Jerusalem|IL": "Jerusalém",
+  "Beirut|LB": "Beirute",
+  "Damascus|SY": "Damasco",
+  "Montevideo|UY": "Montevidéu",
+  "Asunción|PY": "Assunção",
+  "Guatemala City|GT": "Cidade da Guatemala",
+  "Port-au-Prince|HT": "Porto Príncipe",
+};
+
+export const cityName = (city: City) => NAMES[`${city[3]}|${city[4]}`] ?? city[3];
+export const countryName = (code: string) => COUNTRY_FIX[code] ?? COUNTRY.of(code) ?? code;
+
+export const PLACE = { nearKm: 500, titleKm: 60, seaCityKm: 2000, minPopulation: 15_000 };
+
+function bearingFrom(from: LonLat, to: LonLat): number {
+  const rad = Math.PI / 180;
+  const phi1 = from[1] * rad;
+  const phi2 = to[1] * rad;
+  const delta = (to[0] - from[0]) * rad;
+  return Math.atan2(Math.sin(delta) * Math.cos(phi2), Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(delta)) / rad;
+}
+
+export interface PlaceDescription {
+  sentence: string;
+  short: string;
+  label: string;
+  numbers: string[];
+  city: { name: string; country: string; distanceKm: number; timezone: string | null } | null;
+  sea: string | null;
+}
+
+function sameCountryIndex(cities: CityIndex, code: string): CityIndex {
+  const cells = new Map<string, City[]>();
+  for (const [key, list] of cities.cells) {
+    const kept = list.filter((city) => city[4] === code);
+    if (kept.length) cells.set(key, kept);
+  }
+  return { cells };
+}
+
+const byCountry = new WeakMap<CityIndex, Map<string, CityIndex>>();
+
+export function describePlace(position: LonLat, cities: CityIndex, marine: readonly MarineArea[], countries: readonly Country[] = []): PlaceDescription {
+  const area = marineAreaAt(marine, position);
+  const sea = area ? `${preposition(area.name)} ${area.name}` : null;
+  const land = area ? null : countryAt(countries, position);
+  let found: { city: City; distanceKm: number } | null = null;
+  if (land) {
+    let cache = byCountry.get(cities);
+    if (!cache) byCountry.set(cities, (cache = new Map()));
+    let local = cache.get(land);
+    if (!local) cache.set(land, (local = sameCountryIndex(cities, land)));
+    found = nearestCity(local, position, PLACE.nearKm, PLACE.minPopulation);
+  }
+  found ??= nearestCity(cities, position, PLACE.seaCityKm, PLACE.minPopulation);
+  if (!found) {
+    return { sentence: sea ?? "longe de qualquer cidade", short: sea ?? "longe de qualquer cidade", label: area?.name ?? "Lugar remoto", numbers: [], city: null, sea: area?.name ?? null };
+  }
+  const { city, distanceKm } = found;
+  const where = [cityName(city), city[6], countryName(city[4])].filter(Boolean).join(", ");
+  const distance = kilometers(distanceKm);
+  const relative = distanceKm < 3 ? `em ${where}` : distanceKm <= PLACE.nearKm ? `${distance} a ${compass(bearingFrom([city[0], city[1]], position))} de ${where}` : `a ${distance} de ${where}`;
+  const info = { name: cityName(city), country: countryName(city[4]), distanceKm, timezone: distanceKm <= PLACE.nearKm && (!land || land === city[4] || !sea) ? (city[5] ?? null) : null };
+  const short = sea && distanceKm > PLACE.titleKm ? sea : distanceKm <= PLACE.titleKm ? `perto de ${cityName(city)}, ${countryName(city[4])}` : `a ${distance} de ${cityName(city)}, ${countryName(city[4])}`;
+  return {
+    sentence: sea ? `${sea}, ${relative.startsWith("a ") || relative.startsWith("em ") ? relative : relative}` : relative,
+    short,
+    label: sea && distanceKm > PLACE.titleKm ? area!.name : `${cityName(city)}, ${countryName(city[4])}`,
+    numbers: [distance],
+    city: info,
+    sea: area?.name ?? null,
+  };
+}
+
+export function largestCityWithin(cities: CityIndex, position: LonLat, depthKm: number | null, radiusKm: number) {
+  const { population, largest } = exposedPopulation(cities, position, depthKm, radiusKm);
+  return {
+    population,
+    largest: largest ? { name: cityName(largest), country: countryName(largest[4]), population: largest[2], distanceKm: distanceKm(position, [largest[0], largest[1]]) } : null,
+  };
+}
