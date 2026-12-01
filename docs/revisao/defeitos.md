@@ -1,6 +1,6 @@
 # Defeitos de antes da publicação
 
-01/12/2026. São os quatro defeitos que estavam no plano. Cada um teve uma hipótese, uma medição curta e uma decisão. Os quatro estão resolvidos ou mitigados. As capturas são do Chrome sem janela (headless).
+01/12/2026. São os quatro defeitos que estavam no plano, mais a hora local no mar, achada durante a investigação. Cada um teve uma hipótese, uma medição curta e uma decisão. Os quatro estão resolvidos ou mitigados. As capturas são do Chrome sem janela (headless).
 
 | Defeito | Causa | Situação |
 |---|---|---|
@@ -8,6 +8,7 @@
 | Emenda em 180° | As imagens da NASA têm uma faixa escura na borda direita do ladrilho que termina em 180° | **Corrigido** |
 | Retângulos brancos na Prancha | Ladrilhos do tratamento de papel chegam um a um durante a transição | **Corrigido** |
 | Conexão instável com o Postgres | Um processo do Postgres saiu com erro, e o banco reiniciou por 4 s; o motor não tentava de novo | **Mitigado** no motor |
+| "Hora local" no mar | A tela chamava de hora local o UTC usado quando não há cidade perto | **Corrigido** |
 
 ## 1. Anéis quebrados na reconstituição
 
@@ -92,9 +93,17 @@ Foi a única vez em 24 horas de contêiner no ar. O motor caiu junto porque não
 - **Testes.** Três testes cobrem o caso.
 - **O que não se sabe.** Por que o processo saiu com código 2 não ficou claro. Se voltar a acontecer, vale olhar a memória do Docker.
 
-## Achado de passagem
+## 5. "Hora local" errada no mar
 
-**"Hora local" errada no mar.** O momento do Mar de Bering de 1906 mostra "00:11 hora local". O tremor foi às 00h11 UTC a 178° L, onde era perto do meio-dia. Sem cidade perto, o fuso cai para UTC e continua chamado de "hora local". Fica como pendência: no mar, usar a hora solar pela longitude, ou dizer "UTC" em vez de "hora local".
+**O que se via.** O momento do Mar de Bering de 1906 mostrava "00:11 hora local" no relógio do canto e "Luz no epicentro · hora local" no eixo. O tremor foi às 00h11 UTC a 178° L, onde era perto do meio-dia.
+
+**Causa.** A descrição já faz a coisa certa. Quando não há cidade de referência perto (até 500 km), ela diz que "no mar, longe de cidades, não há hora local" e dá a hora em UTC. A tela é que escrevia "hora local" para todo momento do Arquivo, mesmo quando o fuso tinha caído para UTC.
+
+**Decisão.**
+- **Sem cidade perto:** a tela segue a descrição. O relógio do canto mostra só a linha em UTC, sem a segunda linha de "hora local", e o eixo diz "Luz no epicentro · UTC".
+- **Com cidade perto:** nada muda. Tōhoku continua com "14:46 hora local".
+
+![Hora no mar](capturas-onda-3/defeitos/comparar-hora-mar.jpg)
 
 ## Medido
 
