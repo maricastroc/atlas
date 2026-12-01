@@ -231,6 +231,10 @@
 }
 
 @media (max-width: 760px) {
+  .decadas-ticks span:nth-child(even) em {
+    visibility: hidden;
+  }
+
   .arquivo-panel {
     top: auto;
     left: var(--edge);
