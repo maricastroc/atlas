@@ -1,4 +1,4 @@
-import { detect, METHODS, selectForFeed, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
+import { CLUSTERING, detect, METHODS, selectForFeed, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
 import { transaction, type Db } from "./db.ts";
 import { describeWith, type ContextData, type StoredDescription } from "./detection.ts";
 
@@ -70,11 +70,11 @@ export function historyObservations(history: HistoryCatalog, until: number): Qua
   return observations;
 }
 
-export const archiveFloor = (history: HistoryCatalog, time: number) => (time < history.allFrom ? 6.5 : 4.5);
+export const archiveFloor = (history: HistoryCatalog, time: number) => Math.max(CLUSTERING.countFloor, time < history.allFrom ? 6.5 : 4.5);
 
 export function buildArchive(data: ContextData, until: number): { records: DescribedArchiveRecord[]; feed: Set<string>; version: string } {
   const end = Math.min(until, data.history.to);
-  const { events, moments } = detect(historyObservations(data.history, end), { grid: data.grid, cities: data.cities, now: end });
+  const { events, moments } = detect(historyObservations(data.history, end), { history: data.history, cities: data.cities, now: end });
   const selected = selectForFeed(moments);
   const byKey = new Map<string, SeismicEvent>();
   for (const event of events) for (const member of event.members) byKey.set(member, event);

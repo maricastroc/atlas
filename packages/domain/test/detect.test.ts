@@ -4,14 +4,22 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { gunzipSync } from "node:zlib";
 import {
-  annualRate,
   clusterEvents,
   detect,
+  distanceKm,
   exposedPopulation,
   feltRadiusKm,
   fuseObservations,
   gkDays,
+  HISTORY,
+  historyUntil,
+  indexHistory,
+  localHistory,
+  poissonUpper,
   gkDistanceKm,
+  inWindow,
+  ruptureLengthKm,
+  windowKm,
   indexCities,
   normalizeEmsc,
   normalizeUsgs,
@@ -25,16 +33,16 @@ import {
   type DetectionContext,
   type Moment,
   type QuakeObservation,
-  type SeismicityGrid,
 } from "../src/index.ts";
 
 const fixtures = join(import.meta.dirname, "..", "..", "..", "fixtures");
 const text = (path: string) => readFileSync(join(fixtures, path), "utf8");
 const packed = (path: string) => gunzipSync(readFileSync(join(fixtures, path))).toString("utf8");
-const grid = JSON.parse(text("usgs/seismicity-m45-1973-2026.json")) as SeismicityGrid;
+const history = indexHistory(JSON.parse(packed("usgs/history.json.gz")));
 const cities = indexCities((JSON.parse(text("geonames/cities15000.json")) as { cities: City[] }).cities);
 const at = (iso: string) => Date.parse(iso);
-const context = (now: number): DetectionContext => ({ grid, cities, now });
+const context = (now: number): DetectionContext => ({ history, cities, now });
+const withoutParents = (now: number): DetectionContext => ({ ...context(now), windowFrom: at("1900-01-01T00:00:00Z") });
 const both = (name: string) => [...normalizeUsgs(packed(`cases/${name}-usgs.geojson.gz`)).observations, ...normalizeEmsc(packed(`cases/${name}-emsc.json.gz`)).observations];
 const run = (observations: QuakeObservation[], now?: number) => detect(observations, context(now ?? Math.max(...observations.map((o) => o.time)) + 3_600_000));
 const main = (moments: Moment[]) => moments.reduce((best, moment) => (moment.score > best.score ? moment : best));
@@ -58,11 +66,14 @@ describe("fusion", () => {
 });
 
 describe("windows and statistics", () => {
-  it("uses the Gardner and Knopoff windows", () => {
+  it("uses the Gardner and Knopoff windows, widened by the rupture length from 7.5", () => {
     assert.ok(Math.abs(gkDistanceKm(5) - 40) < 0.5);
     assert.ok(Math.abs(gkDays(5) - 143.7) < 0.5);
     assert.ok(Math.abs(gkDistanceKm(7.5) - 81.6) < 0.5);
     assert.ok(Math.abs(gkDays(7.5) - 952.6) < 2);
+    assert.equal(windowKm(7.4), gkDistanceKm(7.4));
+    assert.ok(Math.abs(ruptureLengthKm(7.8) - 145) < 1);
+    assert.ok(Math.abs(windowKm(9.1) - 849) < 2);
   });
 
   it("computes the Poisson tail", () => {
@@ -71,15 +82,116 @@ describe("windows and statistics", () => {
     assert.ok(Math.abs(poissonTail(6, 0.27) - 4.3e-7) < 2e-7);
   });
 
-  it("says a magnitude 5 is frequent off Japan and rare in Bahia", () => {
-    assert.ok(1 / annualRate(grid, [141.9, 38.3], 5) < 0.2);
-    assert.ok(1 / annualRate(grid, [-39.533, -13.2411], 5) > 50);
+  it("bounds a Poisson rate from above with 90% confidence", () => {
+    assert.ok(Math.abs(poissonUpper(0, 0.9) - Math.log(10)) < 1e-6);
+    assert.ok(Math.abs(poissonUpper(3, 0.9) - 6.681) < 1e-3);
+    assert.ok(Math.abs(poissonUpper(14, 0.9) - 20.128) < 1e-3);
   });
 
   it("counts people inside the felt radius and none under a deep quake", () => {
     assert.ok(Math.abs(feltRadiusKm(5) - 50.1) < 0.1);
     assert.ok(exposedPopulation(cities, [-118.4598, 33.8572], 12.8, feltRadiusKm(5)).population > 5_000_000);
     assert.equal(exposedPopulation(cities, [-118.4598, 33.8572], 600, feltRadiusKm(5)).population, 0);
+  });
+});
+
+describe("aftershocks of quakes older than the live window", () => {
+  const observations = [...normalizeUsgs(packed("month/usgs-2026-11-30.geojson.gz")).observations, ...normalizeEmsc(packed("month/emsc-2026-11-30.json.gz")).observations];
+  const now = at("2026-11-30T12:00:00Z");
+  const { moments, withheld } = detect(observations, context(now));
+  const found = (place: string) => moments.find((moment) => moment.anchor.place?.includes(place));
+
+  it("finds the Kamchatka 8,8 of 2025 behind the Yelizovo 6,7, and keeps it as a moment because it is strong", () => {
+    const yelizovo = found("Yelizovo")!;
+    assert.equal(yelizovo.kind, "notable");
+    assert.deepEqual(yelizovo.reasons, ["strong"]);
+    assert.equal(yelizovo.evidence.parentMagnitude, 8.8);
+    assert.equal(new Date(yelizovo.evidence.parentTime!).toISOString().slice(0, 10), "2025-07-29");
+    assert.equal(yelizovo.factors.localRarity, 0);
+  });
+
+  it("keeps an aftershock with many people nearby, and never calls an aftershock rare or a sequence", () => {
+    assert.deepEqual(found("Tsunagi")!.reasons, ["exposed"]);
+    for (const moment of moments.filter((entry) => entry.evidence.parentTime !== undefined)) {
+      assert.equal(moment.kind, "notable", moment.id);
+      assert.ok(!moment.reasons.includes("rare"), moment.id);
+      assert.ok(moment.evidence.parentTime! < observations.reduce((first, observation) => Math.min(first, observation.time), Infinity), moment.id);
+    }
+  });
+
+  it("drops the aftershock groups that are not relevant on their own", () => {
+    for (const place of ["Ruteng", "Oria Arriba", "Puerto Madero"]) assert.equal(found(place), undefined, place);
+    const keys = new Set([...moments, ...withheld].flatMap((moment) => moment.observationKeys));
+    const ruteng = fuseObservations(observations).filter((event) => event.place?.includes("Ruteng"));
+    assert.ok(ruteng.every((event) => !event.members.some((key) => keys.has(key))));
+  });
+
+  it("uses the main quakes of frozen moments, which the live detection leaves out", () => {
+    const watson = found("Watson Lake")!;
+    const knownMains = [{ time: watson.anchor.time - 86_400_000, magnitude: 6.1, position: watson.anchor.position }];
+    const again = detect(observations, { ...context(now), knownMains }).moments;
+    assert.equal(again.find((moment) => moment.anchor.place?.includes("Watson Lake")), undefined);
+  });
+
+  it("looks for parents only before the window, so the Archive keeps its own groups", () => {
+    assert.ok(found("Watson Lake"));
+    const isolated = detect(observations, withoutParents(now)).moments;
+    assert.ok(isolated.some((moment) => moment.anchor.place?.includes("Ruteng") && moment.kind === "sequence"));
+  });
+});
+
+describe("rarity and history of the place", () => {
+  const month = detect(
+    [...normalizeUsgs(packed("month/usgs-2026-11-30.geojson.gz")).observations, ...normalizeEmsc(packed("month/emsc-2026-11-30.json.gz")).observations],
+    context(at("2026-11-30T12:00:00Z")),
+  ).moments;
+  const found = (place: string) => month.find((moment) => moment.anchor.place?.includes(place))!;
+  const near = (position: [number, number], magnitude: number, iso: string) => localHistory(history, position, magnitude, historyUntil(history, at(iso)))!;
+
+  it("finds Tual not rare, because a 6,7 struck within 300 km in 2025", () => {
+    const tual = found("Tual");
+    assert.ok(!tual.reasons.includes("rare"));
+    assert.ok(tual.evidence.historyCount! >= 10);
+    const local = near(tual.anchor.position, tual.anchor.magnitude, "2026-11-16T00:00:00Z");
+    assert.equal(new Date(local.last!.time).getUTCFullYear(), 2025);
+    assert.equal(local.last!.magnitude, 6.7);
+  });
+
+  it("finds Bahia 2020 rare, with no quake of 4,5 or more within 300 km since 2000", () => {
+    const local = near([-39.533, -13.2411], 4.6, "2020-08-30T10:44:31Z");
+    assert.equal(local.count, 0);
+    assert.equal(new Date(local.since).getUTCFullYear(), 2000);
+    assert.ok(local.returnYears >= RULES.rareYears);
+  });
+
+  it("bounds a place with no record by the years the catalog covers", () => {
+    const watson = found("Watson Lake");
+    assert.deepEqual(watson.reasons, ["rare"]);
+    assert.equal(watson.evidence.historyCount, 0);
+    assert.ok(watson.evidence.returnYears! > 20 && watson.evidence.returnYears! < 25);
+  });
+
+  it("no longer calls the remote ridges rare", () => {
+    assert.deepEqual(found("Pacific-Antarctic Ridge").reasons, ["strong"]);
+    for (const place of ["central Mid-Atlantic Ridge", "Galapagos Triple Junction"]) assert.ok(!month.some((moment) => moment.anchor.place?.includes(place) && moment.reasons.includes("rare")), place);
+  });
+
+  it("counts a sequence once, by its main quake", () => {
+    const before = near([142.4, 38.3], 7, "2011-03-01T00:00:00Z").count;
+    const after = near([142.4, 38.3], 7, "2011-12-31T00:00:00Z").count;
+    assert.equal(after - before, 1);
+  });
+
+  it("compares quakes below 4,5 with 4,5, and scales the rate by Gutenberg and Richter", () => {
+    const small = near([78.0, 22.0], 4.1, "2026-11-01T00:00:00Z");
+    const floor = near([78.0, 22.0], 4.5, "2026-11-01T00:00:00Z");
+    assert.equal(small.magnitude, HISTORY.floor);
+    assert.equal(small.count, floor.count);
+    assert.ok(Math.abs(small.returnYears / floor.returnYears - Math.pow(10, -0.4)) < 1e-9);
+  });
+
+  it("calls a quake rare only when the bound of its return period passes 5 years", () => {
+    for (const moment of month) if (moment.reasons.includes("rare")) assert.ok(moment.evidence.returnYears! >= RULES.rareYears, moment.id);
   });
 });
 
@@ -136,7 +248,8 @@ describe("reference cases", () => {
     assert.equal(moments.length, 1);
     assert.equal(moments[0]!.kind, "notable");
     assert.deepEqual(moments[0]!.reasons, ["rare"]);
-    assert.ok(moments[0]!.evidence.returnYears! > 20);
+    assert.equal(moments[0]!.evidence.historyCount, 0);
+    assert.ok(moments[0]!.evidence.returnYears! >= RULES.rareYears);
     assert.equal(moments[0]!.anchor.magnitude, 4.6);
   });
 });
@@ -153,7 +266,9 @@ describe("thirty days of both sources", () => {
 
   it("finds the moments of 28 and 29 November", () => {
     const byPlace = (fragment: string) => result.moments.find((moment) => moment.anchor.place?.includes(fragment));
-    assert.equal(byPlace("Manhattan Beach")?.kind, "sequence");
+    assert.equal(byPlace("Manhattan Beach")?.kind, "notable");
+    assert.ok(byPlace("Manhattan Beach")?.reasons.includes("exposed"));
+    assert.equal(byPlace("Attu Station")?.kind, "sequence");
     assert.deepEqual(byPlace("Watson Lake")?.reasons, ["rare"]);
     assert.equal(result.withheld.find((moment) => moment.anchor.place?.includes("Tobelo"))?.kind, "swarm");
     assert.equal(byPlace("Tobelo")?.kind, undefined);
@@ -177,9 +292,9 @@ describe("thirty days of both sources", () => {
   });
 
   it("keeps the identity of a moment as it grows and marks a closed one as revised", () => {
-    const early = detect(observations, context(at("2026-11-28T23:00:00Z"))).moments;
-    const later = reconcile(early, result.moments).moments;
-    const before = early.find((moment) => moment.anchor.place?.includes("Manhattan Beach"))!;
+    const early = detect(observations, withoutParents(at("2026-11-20T00:00:00Z"))).moments;
+    const later = reconcile(early, detect(observations, withoutParents(now)).moments).moments;
+    const before = early.find((moment) => moment.anchor.place?.includes("Ruteng"))!;
     const after = later.find((moment) => moment.id === before.id)!;
     assert.ok(after.eventCount > before.eventCount);
     assert.equal(after.revision, before.revision + 1);
@@ -200,7 +315,7 @@ describe("thirty days of both sources", () => {
       for (const id of ids) seen.add(id);
       stored = [...moments, ...retired.filter((moment) => !ids.includes(moment.id))];
     }
-    assert.ok(seen.size > 40);
+    assert.ok(seen.size > 25);
   });
 });
 
@@ -264,5 +379,86 @@ describe("lifecycle", () => {
     assert.equal(refreshed.revision, 2);
     assert.equal(refreshed.observationKeys, moment.observationKeys);
     assert.equal(refreshFrozen(refreshed, [event]), refreshed);
+  });
+});
+
+describe("aftershocks", () => {
+  const observations = [...normalizeUsgs(packed("month/usgs-2026-11-30.geojson.gz")).observations, ...normalizeEmsc(packed("month/emsc-2026-11-30.json.gz")).observations];
+  const events = fuseObservations(observations);
+  const clusters = clusterEvents(events);
+  const around = (test: (event: (typeof events)[number]) => boolean) => clusters.find((cluster) => test(cluster.main))!;
+
+  it("keeps every member inside the window of its own main quake, and the main as the largest", () => {
+    for (const cluster of clusters) {
+      for (const event of cluster.events) {
+        assert.ok(event === cluster.main || inWindow(cluster.main, event), `${event.id} in ${cluster.main.id}`);
+        assert.ok(event.magnitude <= cluster.main.magnitude);
+      }
+    }
+  });
+
+  it("gives the same groups whatever the order of the input", () => {
+    const shuffled = [...events].sort((a, b) => (a.id < b.id ? 1 : -1));
+    const key = (list: typeof clusters) => list.map((cluster) => `${cluster.main.id}:${cluster.events.length}`).join();
+    assert.equal(key(clusterEvents(shuffled)), key(clusters));
+  });
+
+  it("no longer spreads the Panama quake of 31 October over 173 km", () => {
+    const panama = around((event) => event.id === "usgs:us7000tujf");
+    const far = Math.max(...panama.events.map((event) => distanceKm(event.position, panama.main.position)));
+    assert.ok(far <= gkDistanceKm(5.2), String(far));
+    assert.ok(panama.events.length < 200, String(panama.events.length));
+  });
+
+  it("starts the Ruteng group no more than 14 days before its main quake", () => {
+    const ruteng = around((event) => Boolean(event.place?.includes("Ruteng")) && event.magnitude >= 5.8);
+    assert.ok(ruteng.main.time - ruteng.events[0]!.time <= 14 * 86_400_000);
+  });
+
+  it("counts aftershocks from magnitude 4, where the networks of every region see them", () => {
+    const moment = detect(observations, withoutParents(at("2026-11-30T12:00:00Z"))).moments.find((entry) => entry.anchor.eventId === "usgs:us7000tujf")!;
+    assert.equal(moment.kind, "sequence");
+    assert.equal(moment.evidence.aftershocks, 19);
+    assert.ok(moment.evidence.smallerAftershocks! > 100);
+  });
+
+  it("puts every quake of magnitude 6 or more inside some moment", () => {
+    const { moments, withheld } = detect(observations, context(at("2026-11-30T12:00:00Z")));
+    const keys = new Set([...moments, ...withheld].flatMap((moment) => moment.observationKeys));
+    for (const event of events.filter((entry) => entry.magnitude >= 6)) assert.ok(event.members.some((key) => keys.has(key)), event.id);
+  });
+
+  it("keeps aftershocks of a group that is not a sequence from becoming moments of their own", () => {
+    const { moments } = detect(observations, context(at("2026-11-30T12:00:00Z")));
+    const keys = new Map(moments.flatMap((moment) => moment.observationKeys.map((key) => [key, moment] as const)));
+    for (const cluster of clusters) {
+      const owners = new Set(cluster.events.flatMap((event) => event.members.map((key) => keys.get(key)?.id)).filter(Boolean));
+      assert.ok(owners.size <= 1, `${cluster.main.id}: ${[...owners].join(", ")}`);
+    }
+  });
+});
+
+describe("Tōhoku 2011 in the historical catalog", () => {
+  const raw = JSON.parse(packed("usgs/history.json.gz")) as { rows: number[] };
+  const events = [];
+  for (let i = 0; i < raw.rows.length; i += 4) {
+    const [lon, lat, magnitude, minutes] = raw.rows.slice(i, i + 4) as [number, number, number, number];
+    const time = minutes * 60_000;
+    if (time < at("2005-01-01T00:00:00Z") || time > at("2016-01-01T00:00:00Z") || distanceKm([lon, lat], [142.4, 38.3]) > 1500) continue;
+    events.push({ id: `h${i / 4}`, time, position: [lon, lat] as [number, number], depthKm: null, magnitude: Math.round(magnitude * 10) / 10, magnitudeType: null, place: null, review: "reviewed" as const, sources: ["usgs" as const], members: [`h${i / 4}`], feltReports: null, tsunamiFlag: null });
+  }
+  const tohoku = clusterEvents(events).find((cluster) => cluster.main.magnitude >= 9)!;
+
+  it("opens with the foreshocks of the last two weeks, close to the epicenter, and not in 2008", () => {
+    const foreshocks = tohoku.events.filter((event) => event.time < tohoku.main.time);
+    assert.ok(tohoku.main.time - tohoku.events[0]!.time <= 14 * 86_400_000);
+    assert.ok(foreshocks.every((event) => distanceKm(event.position, tohoku.main.position) <= gkDistanceKm(tohoku.main.magnitude)));
+    assert.ok(foreshocks.some((event) => event.magnitude === 7.3 && new Date(event.time).toISOString().startsWith("2011-03-09")));
+  });
+
+  it("ends within the Gardner and Knopoff time window and keeps the 7.9 of the same day", () => {
+    const last = tohoku.events[tohoku.events.length - 1]!.time;
+    assert.ok(last - tohoku.main.time <= gkDays(tohoku.main.magnitude) * 86_400_000);
+    assert.ok(tohoku.events.some((event) => event.magnitude === 7.9 && event.time - tohoku.main.time < 3_600_000));
   });
 });

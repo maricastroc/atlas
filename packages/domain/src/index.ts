@@ -6,7 +6,7 @@ export * from "./context.ts";
 export * from "./describe/describe.ts";
 export * from "./describe/format.ts";
 export * from "./describe/geodata.ts";
-export * from "./describe/history.ts";
+export * from "./history.ts";
 export * from "./describe/light.ts";
 export * from "./describe/place.ts";
 export * from "./describe/plates.ts";

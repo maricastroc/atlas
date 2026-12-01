@@ -1,36 +1,6 @@
 import type { LonLat } from "@atlas/core";
 import { distanceKm } from "./event.ts";
 
-export interface SeismicityGrid {
-  years: number;
-  bins: number[];
-  cells: Record<string, number[]>;
-}
-
-export const RARITY = { radiusKm: 200, priorEvents: 0.5 };
-
-export function annualRate(grid: SeismicityGrid, position: LonLat, magnitude: number): number {
-  const [lon, lat] = position;
-  const reach = RARITY.radiusKm / 111;
-  const lonReach = reach / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
-  const base = grid.bins[0]!;
-  let bin = 0;
-  for (let i = 0; i < grid.bins.length; i++) if (magnitude >= grid.bins[i]!) bin = i;
-  let counted = 0;
-  for (let cellLat = Math.floor(lat - reach); cellLat <= Math.floor(lat + reach); cellLat++) {
-    if (cellLat < -90 || cellLat > 89) continue;
-    for (let step = Math.floor(lon - lonReach); step <= Math.floor(lon + lonReach); step++) {
-      const cellLon = ((((step + 180) % 360) + 360) % 360) - 180;
-      const counts = grid.cells[`${cellLat},${cellLon}`];
-      if (!counts) continue;
-      if (distanceKm(position, [cellLon + 0.5, cellLat + 0.5]) > RARITY.radiusKm) continue;
-      counted += counts[bin] ?? 0;
-    }
-  }
-  const reference = magnitude >= base ? grid.bins[bin]! : base;
-  return ((counted + RARITY.priorEvents * Math.pow(10, base - reference)) * Math.pow(10, reference - magnitude)) / grid.years;
-}
-
 export type City = [lon: number, lat: number, population: number, name: string, country: string, timezone?: string, state?: string];
 
 export interface CityIndex {

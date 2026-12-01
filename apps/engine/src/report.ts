@@ -1,5 +1,5 @@
 import type { Moment, MomentKind, MomentReason, MomentStage } from "@atlas/domain";
-import { RULES } from "@atlas/domain";
+import { CLUSTERING, HISTORY, RULES } from "@atlas/domain";
 
 const KIND: Record<MomentKind, string> = { notable: "Notável", sequence: "Sequência", swarm: "Enxame" };
 const STAGE: Record<MomentStage, string> = { candidate: "candidato", confirmed: "confirmado", ongoing: "em andamento", closed: "encerrado", revised: "revisado", retired: "retirado" };
@@ -12,14 +12,14 @@ const instant = (time: number) => `${new Date(time).toISOString().slice(8, 10)}/
 function reason(code: MomentReason, moment: Moment): string {
   const e = moment.evidence;
   if (code === "strong") return `forte (magnitude ${magnitude(moment.anchor.magnitude)})`;
-  if (code === "rare") return `raro ali (um assim a cada ${years(e.returnYears!)} na região)`;
+  if (code === "rare") return `raro ali (${e.historyCount ? number(e.historyCount) : "nenhum"} de ${magnitude(e.historyMagnitude!)} ou mais a até ${number(HISTORY.radiusKm)} km desde ${new Date(e.historySince!).getUTCFullYear()}, um a cada ${years(e.returnYears!)} ou mais)`;
   if (code === "exposed") return `perto de gente (${people(e.population!)} a até ${number(e.feltRadiusKm!)} km)`;
-  if (code === "sequence") return `sequência (${number(e.aftershocks!)} réplicas, a maior de ${magnitude(e.largestOther!)})`;
+  if (code === "sequence") return `sequência (${number(e.aftershocks!)} réplicas de ${number(CLUSTERING.countFloor, Number.isInteger(CLUSTERING.countFloor) ? 0 : 1)} ou mais${e.smallerAftershocks ? ` e ${number(e.smallerAftershocks)} menores` : ""}, a maior de ${magnitude(e.largestOther!)})`;
   return `enxame (${number(e.peers!)} tremores de ${magnitude(e.peerFloor!)} ou mais em ${number(Math.max(1, Math.round(e.burstHours!)))} h, quando o esperado era ${number(e.expected!, 2)})`;
 }
 
 const row = (moment: Moment, feed: ReadonlySet<string>) =>
-  `| ${instant(moment.anchor.time)} | ${KIND[moment.kind]} | ${magnitude(moment.anchor.magnitude)} | ${(moment.anchor.place ?? "sem nome").replace(/\|/g, "/")} | ${moment.reasons.map((code) => reason(code, moment)).join("; ")} | ${number(moment.score, 2)} | ${feed.has(moment.id) ? "sim" : "não"} | ${STAGE[moment.stage]} |`;
+  `| ${instant(moment.anchor.time)} | ${KIND[moment.kind]} | ${magnitude(moment.anchor.magnitude)} | ${(moment.anchor.place ?? "sem nome").replace(/\|/g, "/")} | ${[...moment.reasons.map((code) => reason(code, moment)), ...(moment.evidence.parentTime !== undefined ? [`réplica do ${magnitude(moment.evidence.parentMagnitude!)} de ${new Date(moment.evidence.parentTime).toISOString().slice(0, 10).split("-").reverse().join("/")}`] : [])].join("; ")} | ${number(moment.score, 2)} | ${feed.has(moment.id) ? "sim" : "não"} | ${STAGE[moment.stage]} |`;
 
 export function reviewReport(
   moments: readonly Moment[],

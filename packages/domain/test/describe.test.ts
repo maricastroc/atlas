@@ -26,23 +26,21 @@ import {
   type Moment,
   type MomentDescription,
   type QuakeObservation,
-  type SeismicityGrid,
 } from "../src/index.ts";
 
 const fixtures = join(import.meta.dirname, "..", "..", "..", "fixtures");
 const text = (path: string) => readFileSync(join(fixtures, path), "utf8");
 const packed = (path: string) => gunzipSync(readFileSync(join(fixtures, path))).toString("utf8");
-const grid = JSON.parse(text("usgs/seismicity-m45-1973-2026.json")) as SeismicityGrid;
 const cities = indexCities((JSON.parse(text("geonames/cities15000.json")) as { cities: City[] }).cities);
 const marine = marineAreas(JSON.parse(packed("naturalearth/marine-areas.json.gz")));
 const countries = (JSON.parse(packed("naturalearth/countries.json.gz")) as { countries: Country[] }).countries;
 const plates = indexPlates(JSON.parse(packed("pb2002/plates.json.gz")));
 const history = indexHistory(JSON.parse(packed("usgs/history.json.gz")));
 const at = (iso: string) => Date.parse(iso);
-const context: DescriptionContext = { cities, marine, countries, plates, history, countFloor: 2.5 };
+const context: DescriptionContext = { cities, marine, countries, plates, history, countFloor: 4 };
 
 function describeAll(observations: QuakeObservation[], now: number): { moment: Moment; description: MomentDescription }[] {
-  const { events, moments } = detect(observations, { grid, cities, now });
+  const { events, moments } = detect(observations, { history, cities, now });
   return moments.map((moment) => ({ moment, description: describeMoment(moment, momentEvents(moment, events), context) }));
 }
 
@@ -89,29 +87,30 @@ describe("building blocks", () => {
 
   it("finds the Noto history and light that the first studies quoted", () => {
     const past = localHistory(history, [137.271, 37.4874], 7.5, at("2024-01-01T06:00:00Z"))!;
-    assert.equal(new Date(past.lastAtLeast!.time).getUTCFullYear(), 1964);
-    assert.equal(past.lastAtLeast!.magnitude, 7.6);
-    assert.equal(new Date(past.referenceSince).getUTCFullYear(), 1900);
+    assert.equal(new Date(past.last!.time).getUTCFullYear(), 1964);
+    assert.equal(past.last!.magnitude, 7.6);
+    assert.equal(new Date(past.since).getUTCFullYear(), 1900);
     const light = localLight([137.271, 37.4874], at("2024-01-01T07:10:09.476Z"));
     assert.ok(Math.abs(light.elevation - 4.7) < 0.1);
     assert.equal(light.sunset, 33);
   });
 
-  it("finds no quake of magnitude 5 or more within 300 km of Watson Lake since 1973", () => {
+  it("finds no quake of magnitude 5,1 or more within 300 km of Watson Lake since 1973", () => {
     const yukon = localHistory(history, [-129.1415, 59.632], 5.1, at("2026-11-28T20:00:00Z"))!;
-    assert.equal(yukon.countAtLeast, 0);
-    assert.equal(yukon.threshold, 5);
-    assert.equal(new Date(yukon.thresholdSince).getUTCFullYear(), 1973);
+    assert.equal(yukon.count, 0);
+    assert.equal(yukon.magnitude, 5.1);
+    assert.equal(new Date(yukon.since).getUTCFullYear(), 1973);
   });
 
   it("only searches the years in which the catalog is complete for the magnitude", () => {
     const year = (time: number) => new Date(time).getUTCFullYear();
-    assert.equal(year(localHistory(history, [142.4, 38.3], 7.2, at("2026-11-28T00:00:00Z"))!.referenceSince), 1900);
-    assert.equal(year(localHistory(history, [142.4, 38.3], 6.8, at("2026-11-28T00:00:00Z"))!.referenceSince), 1973);
-    assert.equal(year(localHistory(history, [142.4, 38.3], 4.7, at("2026-11-28T00:00:00Z"))!.referenceSince), 2000);
+    assert.equal(year(localHistory(history, [142.4, 38.3], 7.2, at("2026-11-28T00:00:00Z"))!.since), 1900);
+    assert.equal(year(localHistory(history, [142.4, 38.3], 6.8, at("2026-11-28T00:00:00Z"))!.since), 1973);
+    assert.equal(year(localHistory(history, [142.4, 38.3], 4.7, at("2026-11-28T00:00:00Z"))!.since), 2000);
     const small = localHistory(history, [142.4, 38.3], 4.1, at("2026-11-28T00:00:00Z"))!;
-    assert.equal(small.reference, 4.5);
+    assert.equal(small.magnitude, 4.5);
     assert.equal(localHistory(history, [142.4, 38.3], 6.7, at("1960-01-01T00:00:00Z")), null);
+    assert.equal(localHistory(history, [142.4, 38.3], 5.5, at("1980-01-01T00:00:00Z")), null);
   });
 
   it("reads plate settings from PB2002", () => {
@@ -129,15 +128,15 @@ describe("moment descriptions", () => {
     assert.match(noto.title, /^Tremor de 7,5 e réplicas perto de /);
     assert.equal(noto.lede, "Segunda-feira, 1 de janeiro de 2024, às 16h10, hora local.");
     assert.match(story, /Um tremor de magnitude 5,8 tinha atingido a mesma área 4 minutos antes\./);
-    assert.match(story, /réplicas de magnitude 2,5 ou mais\./);
-    assert.match(story, /o último tremor tão forte quanto este foi em 1964, de magnitude 7,6\./);
+    assert.match(story, /as fontes registraram 99 réplicas de magnitude 4 ou mais\./);
+    assert.match(story, /Desde 1900, o catálogo do USGS tem um só tremor de magnitude 7,5 ou mais num raio de 300 km, sem contar réplicas\. Foi em 1964, de magnitude 7,6\./);
     assert.match(story, /O USGS recebeu 426 relatos de quem sentiu o tremor\./);
   });
 
   it("tells the Yukon and Molucca Sea stories", () => {
     const yukon = byPlace("Whitehorse");
     assert.equal(spaces(yukon.title), "Um tremor raro a 348 km de Whitehorse, Canadá");
-    assert.match(full(yukon), /não tem nenhum tremor de magnitude 5,0 ou mais num raio de 300 km desde 1973/);
+    assert.match(full(yukon), /Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude 5,1 ou mais num raio de 300 km desde 1973, sem contar réplicas\./);
     assert.ok(month.every((description) => !/enxame/i.test(description.title)));
   });
 
@@ -176,8 +175,22 @@ describe("moment descriptions", () => {
     for (const { moment, description } of described) {
       const story = full(description);
       if (/desde 1900/.test(story)) assert.ok(moment.anchor.magnitude >= 6.95, description.title);
-      if (/tão forte quanto este|o tremor mais forte/.test(story)) assert.ok(moment.anchor.magnitude >= 4.5, description.title);
+      if (/num raio de 300 km/.test(story)) assert.match(story, /num raio de 300 km[^.]*sem contar réplicas\./, description.title);
       for (const year of story.match(/desde (\d{4})/g) ?? []) assert.ok(["desde 1900", "desde 1973", "desde 2000"].includes(year), `${year} in ${description.title}`);
+    }
+  });
+
+  it("tells the history from the same search that scored the moment", () => {
+    for (const { moment, description } of described) {
+      const count = description.facts.find((fact) => fact.id === "historyCount");
+      const none = description.facts.find((fact) => fact.id === "historyNone");
+      if (moment.evidence.historyCount === undefined) {
+        assert.ok(!count && !none, description.title);
+        continue;
+      }
+      if (moment.evidence.historyCount === 0) assert.ok(none && !count, description.title);
+      else assert.equal(count?.display.replace(/\./g, ""), String(moment.evidence.historyCount), description.title);
+      if (/raro/.test(description.title)) assert.ok(none && moment.reasons.includes("rare"), description.title);
     }
   });
 
