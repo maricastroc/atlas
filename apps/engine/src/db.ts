@@ -228,6 +228,11 @@ export async function loadMoments(db: Queryable, since: number): Promise<StoredM
   return result.rows.map(stored);
 }
 
+export async function lastCollection(db: Queryable): Promise<number | null> {
+  const result = await db.query<{ last: Date | null }>("select max(fetched_at) as last from capture where status = 200 and endpoint in ('all_hour', 'last_hour')");
+  return result.rows[0]?.last?.getTime() ?? null;
+}
+
 export async function loadMomentIds(db: Queryable): Promise<string[]> {
   const result = await db.query<{ id: string }>("select id from moment");
   return result.rows.map((row) => row.id);

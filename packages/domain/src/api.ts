@@ -33,11 +33,23 @@ export interface MomentPage {
 
 export type LiveEvent = Pick<SeismicEvent, "id" | "time" | "position" | "depthKm" | "magnitude" | "place">;
 
+export interface NowDay {
+  from: number;
+  to: number;
+  minMagnitude: number;
+  count: number;
+  strong: number;
+  strongMagnitude: number;
+  largest: { magnitude: number; time: number; position: LonLat; where: string } | null;
+}
+
 export interface NowResponse {
   now: number;
   events: LiveEvent[];
   moments: MomentSummary[];
   onThisDay: MomentSummary | null;
+  day: NowDay;
+  collectedAt: number | null;
 }
 
 export interface MomentList {

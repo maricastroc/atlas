@@ -7,7 +7,7 @@ import type { Moment } from "../moment.ts";
 import { capitalize, clock, duration, kilometers, longDate, magnitude, NBSP, number, times } from "./format.ts";
 import type { Country, MarineArea } from "./geodata.ts";
 import { namedQuake } from "./named.ts";
-import { describePlace } from "./place.ts";
+import { describePlace, type PlaceDescription } from "./place.ts";
 import { BOUNDARY_KM, BOUNDARY_TEXT, INTERIOR, PLATE_NAMES, plateInterior, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
 
 export interface Fact {
@@ -52,6 +52,13 @@ const year = (time: number) => new Date(time).getUTCFullYear();
 const dayMonthYear = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 const COMPLETENESS = `O catálogo só está completo para tremores de ${magnitude(HISTORY.complete[0]!.magnitude)} ou mais desde ${HISTORY.complete[0]!.from.slice(0, 4)}, de ${magnitude(HISTORY.complete[1]!.magnitude)} ou mais desde ${HISTORY.complete[1]!.from.slice(0, 4)} e de ${magnitude(HISTORY.complete[2]!.magnitude)} ou mais desde ${HISTORY.complete[2]!.from.slice(0, 4)}, e a busca respeita esses limites.`;
+
+export function wherePhrase(place: PlaceDescription): string {
+  const cityName = place.reference?.name ?? place.city?.name ?? null;
+  const cityKm = place.reference?.distanceKm ?? place.city?.distanceKm ?? 0;
+  if (!cityName || (!place.reference && place.sea)) return place.short;
+  return cityKm <= TITLE.nearKm ? `perto de ${cityName}` : place.sea ? `ao largo de ${cityName}` : `a ${kilometers(cityKm)} de ${cityName}`;
+}
 
 export function momentEvents(moment: Moment, events: readonly SeismicEvent[]): SeismicEvent[] {
   const keys = new Set(moment.observationKeys);
@@ -247,15 +254,7 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const fact = (id: string) => facts.find((entry) => entry.id === id) ?? null;
   const country = place.reference?.country ?? (place.sea ? null : (place.city?.country ?? null));
   const reference = place.reference;
-  const cityName = reference?.name ?? place.city?.name ?? null;
-  const cityKm = reference?.distanceKm ?? place.city?.distanceKm ?? 0;
-  const where = cityName && (reference || !place.sea)
-    ? cityKm <= TITLE.nearKm
-      ? `perto de ${cityName}`
-      : place.sea
-        ? `ao largo de ${cityName}`
-        : `a ${kilometers(cityKm)} de ${cityName}`
-    : place.short;
+  const where = wherePhrase(place);
   const size = anchor.magnitude >= TITLE.great ? "grande terremoto" : anchor.magnitude >= TITLE.strong ? "tremor forte" : "tremor";
   const felt = anchor.feltReports ?? 0;
   const isFelt = moment.reasons.includes("significant") && felt >= TITLE.feltReports;
