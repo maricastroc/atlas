@@ -771,7 +771,7 @@ Revisto no processo 2.5. Ver 4.9.
 
 ### 5.6 Ondas P e S na reconstituição
 
-`waveFrontDegrees` (`packages/core/src/waves.ts`) interpola uma tabela de tempos de percurso das ondas P e S para uma fonte na superfície. A tabela foi escrita de memória a partir do iasp91 e está marcada como aproximada. A profundidade não é considerada. A origem de uma tabela citável é decisão da etapa 5 (R11). As duas legendas erradas da reconstituição foram corrigidas na onda 1.
+`waveFrontDegrees` (`packages/core/src/waves.ts`) interpola uma tabela de tempos de percurso das ondas P e S para uma fonte na superfície. A tabela foi escrita de memória a partir do iasp91 e está marcada como aproximada. A profundidade não é considerada. A origem de uma tabela citável é decisão da etapa 5 (R11). As duas legendas erradas da reconstituição foram corrigidas na onda 1. As estações que acendem são as das redes IU, II, IC e G em 2024. A chegada da onda a cada uma é estimada pela mesma tabela, e o cartão diz isso: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas" (D44). Dois defeitos visuais precisam ser resolvidos antes da publicação: os anéis da onda às vezes aparecem quebrados, e há a emenda escura em 180° (D36).
 
 ### 5.7 Estação Espacial
 

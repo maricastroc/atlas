@@ -335,3 +335,18 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Aprovado:** em duas rodadas de proposta, com as palavras de tamanho ligadas a faixas objetivas (abaixo de 6, de 6 a 6,9, a partir de 7), os nomes "do Alasca" e "de Sumatra-Andamã", e a largura A.
 - **Medido:** os 4.707 títulos cabem em duas linhas de 1024 a 1920 px de largura. No Safari, Agora a 60 quadros por segundo e Arquivo a 59.
 - **Detalhes:** ficha 4.10 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: elementos gráficos (R12)
+
+### D44. Menos elementos, cada um com nome e finalidade
+
+- **Decisão:**
+  - A órbita da Estação Espacial aparece só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome.
+  - O véu azul do crepúsculo sai da Vigília.
+  - Na reconstituição, a linha do cartão diz só o que os pontos que acendem são e que a chegada é estimada: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas", com a marca de reconstrução aproximada. As distâncias das ondas ficam só nos anéis do globo.
+  - As marcas de base continuam.
+  - O "Como ler" fica para depois.
+- **Por quê:** avaliados como por quem abre o Atlas pela primeira vez, a linha inteira da órbita cruzava o texto e não dizia o que era, o véu parecia defeito e a linha da reconstituição repetia os anéis em código. As chegadas às estações são calculadas pela tabela aproximada de tempos de percurso, não observadas, e o texto antigo não dizia isso.
+- **Aprovado:** com capturas comparativas da interface real, em [revisao/r12-elementos-graficos.md](revisao/r12-elementos-graficos.md).
+- **Medido:** Safari a 59,8 e 58,9 quadros por segundo, depois da mudança.
+- **Pendente antes da publicação:** a emenda em 180° (D36) e os anéis da onda que às vezes aparecem quebrados.

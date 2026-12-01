@@ -84,7 +84,8 @@ Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
 **Vigília**
 - **Base de dia:** Blue Marble da NASA com relevo e batimetria, um pouco dessaturado. O fundo do mar mostra dorsais e fossas, que é onde a terra treme.
 - **Atmosfera:** uma casca calculada pelo raio de visão. Azul no limbo de dia, quente onde o Sol está baixo, uma linha fina de brilho do ar à noite. A espessura é de 150 km, ampliada em relação aos cerca de 100 km visíveis numa foto.
-- **Dia e noite:** o escurecer segue a altura do Sol em cada ponto e termina em −9°. Não há faixa colorida desenhada no terminador.
+- **Dia e noite:** o escurecer segue a altura do Sol em cada ponto e termina em −9°. Não há faixa colorida desenhada no terminador. O véu azul do crepúsculo saiu da Vigília em 01/12/2026 (D44).
+- **Estação Espacial:** só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome. Fora de Agora, a órbita de agora não tem relação com o que se vê (D44).
 - **Luzes:** Black Marble de 2016, em tom de sódio, com núcleo mais branco nas áreas mais intensas e um halo curto.
 - **Tremores:** anel fino, núcleo e um halo leve. Abaixo de magnitude 2,5, sem o anel.
 
