@@ -8,9 +8,36 @@ import type { CaptureRecord } from "./recorder.ts";
 export type Db = pg.Pool;
 type Queryable = pg.Pool | pg.PoolClient;
 
+export const READ_RETRY = { attempts: 4, baseMs: 500 };
+const TRANSIENT_CODES = new Set(["57P01", "57P02", "57P03", "08000", "08001", "08003", "08006", "ECONNRESET", "ECONNREFUSED", "EPIPE"]);
+
+export const isTransient = (error: unknown) => {
+  const { code, message } = (error ?? {}) as { code?: string; message?: string };
+  return TRANSIENT_CODES.has(code ?? "") || /Connection terminated|the database system is (starting up|in recovery mode|shutting down)/.test(message ?? "");
+};
+
+export function retryReads<T>(query: (...args: any[]) => Promise<T>, wait: (ms: number) => Promise<void>, onRetry: (error: unknown, attempt: number) => void = () => {}) {
+  return async (...args: any[]): Promise<T> => {
+    const text = typeof args[0] === "string" ? args[0] : (args[0] as { text?: string } | undefined)?.text;
+    if (!/^\s*select\b/i.test(text ?? "")) return query(...args);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await query(...args);
+      } catch (error) {
+        if (attempt >= READ_RETRY.attempts || !isTransient(error)) throw error;
+        onRetry(error, attempt);
+        await wait(READ_RETRY.baseMs * attempt);
+      }
+    }
+  };
+}
+
 export function connect(databaseUrl: string, log: (line: string) => void = console.error): Db {
   const pool = new pg.Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, statement_timeout: 300_000 });
   pool.on("error", (error) => log(`database connection lost: ${error.message}`));
+  pool.query = retryReads(pool.query.bind(pool) as (...args: any[]) => Promise<any>, (ms) => new Promise((resolve) => setTimeout(resolve, ms)), (error, attempt) =>
+    log(`database read failed (${(error as Error).message}), retry ${attempt}`),
+  ) as typeof pool.query;
   return pool;
 }
 

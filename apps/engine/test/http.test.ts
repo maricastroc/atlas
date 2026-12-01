@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { retryReads } from "../src/db.ts";
 import { BadRequest, decimal, isCurrent, summarizeDay, whole } from "../src/http.ts";
 
 describe("query parameters", () => {
@@ -47,5 +48,47 @@ describe("now", () => {
     assert.equal(isCurrent({ stage: "ongoing", anchor }, now - 48 * HOUR, now), false);
     assert.equal(isCurrent({ stage: "closed", anchor }, now - 1 * HOUR, now), false);
     assert.equal(isCurrent({ stage: "closed", anchor: { ...anchor, time: now - 23 * HOUR } }, now - 23 * HOUR, now), true);
+  });
+});
+
+describe("database reads", () => {
+  const noWait = async () => {};
+
+  it("retries a read when the connection drops, then answers", async () => {
+    let calls = 0;
+    const query = retryReads(async () => {
+      calls++;
+      if (calls < 3) throw Object.assign(new Error("Connection terminated unexpectedly"), {});
+      return "rows";
+    }, noWait);
+    assert.equal(await query("select 1"), "rows");
+    assert.equal(calls, 3);
+  });
+
+  it("never retries a write, nor an error that is not about the connection", async () => {
+    let calls = 0;
+    const failing = retryReads(async () => {
+      calls++;
+      throw Object.assign(new Error("Connection terminated unexpectedly"), {});
+    }, noWait);
+    await assert.rejects(failing("insert into moment values (1)"));
+    assert.equal(calls, 1);
+    calls = 0;
+    const syntax = retryReads(async () => {
+      calls++;
+      throw Object.assign(new Error("syntax error"), { code: "42601" });
+    }, noWait);
+    await assert.rejects(syntax("select nope"));
+    assert.equal(calls, 1);
+  });
+
+  it("gives up after a few attempts so a request does not hang", async () => {
+    let calls = 0;
+    const query = retryReads(async () => {
+      calls++;
+      throw Object.assign(new Error("the database system is in recovery mode"), { code: "57P03" });
+    }, noWait);
+    await assert.rejects(query({ text: "select 1" }));
+    assert.equal(calls, 4);
   });
 });
