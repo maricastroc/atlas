@@ -1,12 +1,12 @@
 # Defeitos de antes da publicação
 
-01/12/2026. São os quatro defeitos que estavam no plano. Cada um teve uma hipótese, uma medição curta e uma decisão. As capturas são do Chrome sem janela (headless).
+01/12/2026. São os quatro defeitos que estavam no plano. Cada um teve uma hipótese, uma medição curta e uma decisão. Os quatro estão resolvidos ou mitigados. As capturas são do Chrome sem janela (headless).
 
 | Defeito | Causa | Situação |
 |---|---|---|
 | Anéis quebrados na reconstituição | Marcas que gravavam profundidade escondiam umas às outras, e o núcleo disputava profundidade com a superfície do globo | **Corrigido** |
 | Emenda em 180° | As imagens da NASA têm uma faixa escura na borda direita do ladrilho que termina em 180° | **Corrigido** |
-| Retângulos brancos na Prancha | Ladrilhos do tratamento de papel chegam um a um durante a transição | **Diagnosticado**, correção a decidir |
+| Retângulos brancos na Prancha | Ladrilhos do tratamento de papel chegam um a um durante a transição | **Corrigido** |
 | Conexão instável com o Postgres | Um processo do Postgres saiu com erro, e o banco reiniciou por 4 s; o motor não tentava de novo | **Mitigado** no motor |
 
 ## 1. Anéis quebrados na reconstituição
@@ -64,9 +64,16 @@ A faixa dobra a cada zoom, então é sempre a mesma estreita faixa de longitude 
 
 **Causa.** Os ladrilhos do tratamento de papel (relevo e preenchimentos) chegam um a um enquanto as cores se misturam, e cada um aparece de uma vez.
 
-**Decisão: fica para você escolher**, porque mexe na coreografia da transição, que é identidade. Duas saídas:
-- **Esperar os ladrilhos:** a mistura das cores começa quando o mapa termina de carregar o enquadramento da Prancha, com um limite de 1,2 s.
-- **Ladrilhos que aparecem aos poucos:** uma transição de opacidade de uns 300 ms em cada ladrilho do papel, em vez de aparecerem de uma vez.
+**Decisão: esperar os ladrilhos (escolha sua), com um ajuste vindo da medição.**
+- **Nova ordem.** A câmera voa até o enquadramento da Prancha. O globo espera os ladrilhos, por no máximo 1,2 s. Só então as cores se misturam, e a folha entra no mesmo compasso de antes em relação à mistura.
+- **Só a espera não bastou.** Um registro de rede, contado a partir do toque em "Ler a prancha", mostrou por quê. Os 52 pedidos de ladrilhos do relevo do papel saem durante o voo, mas, sem cache, a maioria só chega entre 3 e 5 s. A espera de 1,2 s acaba antes, e os ladrilhos atrasados ainda apareciam de repente, em quadrados.
+- **O ajuste.** O relevo do papel aparece em 300 ms quando chega, em vez de surgir de uma vez. Com isso, os atrasados se misturam sem formar quadrados.
+- **Uma tentativa que caiu.** Esconder a base de baixa resolução durante a mistura deixou buracos escuros e foi desfeita.
+- **Resultado.** Três repetições no celular e duas no computador, todas sem quadrados. Numa das do computador, a mistura começou mais tarde, sem defeito visível.
+
+![Transição para a Prancha, antes e depois](capturas-onda-3/defeitos/comparar-prancha.jpg)
+
+Como era antes da correção, com a mistura começando junto com o voo:
 
 ![Transição para a Prancha](capturas-onda-3/defeitos/prancha-transicao.jpg)
 

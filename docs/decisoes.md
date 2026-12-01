@@ -429,5 +429,5 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **Emenda.** A camada do dia passa por um protocolo próprio que cobre a faixa escura no fim dos ladrilhos que terminam em 180°.
   - **Banco.** No motor, as leituras tentam de novo até 4 vezes quando a conexão cai ou o banco está em recuperação. As escritas nunca são repetidas.
 - **Por quê:** os anéis quebrados vinham das marcas escondendo umas às outras e disputando profundidade com a superfície. A emenda vem das próprias imagens da NASA, com uma faixa sem dado que dobra de largura a cada zoom. A queda do motor vinha de um reinício de 4 s do Postgres.
-- **Fica para decidir:** os retângulos da Prancha, que aparecem durante a transição enquanto os ladrilhos do papel chegam.
+- **Prancha (escolha sua):** a câmera chega ao enquadramento, o globo espera os ladrilhos por até 1,2 s e só então mistura as cores. O relevo do papel aparece em 300 ms quando chega atrasado, porque, sem cache, os ladrilhos levam de 3 a 5 s.
 - **Detalhes:** [revisao/defeitos.md](revisao/defeitos.md).
