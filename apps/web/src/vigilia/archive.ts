@@ -49,7 +49,8 @@ export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode, scale =
     positions[i * 3] = point.lon;
     positions[i * 3 + 1] = point.lat;
     radii[i] = (2.2 + 3 * above ** 1.5) * scale;
-    weights[i] = Math.min(1, above / 2.5) * (scale < 1 ? 0.6 : 1);
+    const weight = Math.min(1, above / 2.5);
+    weights[i] = scale < 1 ? 0.25 + 0.6 * weight : weight;
   });
   return { positions, radii, weights, outline: scale < 1 ? 2 : 3 };
 }

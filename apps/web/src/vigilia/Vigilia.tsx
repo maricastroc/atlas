@@ -60,8 +60,8 @@ const platePose = (page: MomentPage): CameraPose => ({ lon: page.moment.anchor.p
 
 const ownEvents = (page: MomentPage, realNow: number) => page.archive || realNow - page.moment.anchor.time >= DAY;
 
-const ARCHIVE_TOP = 72;
-const archivePanelHeight = (h: number) => 120 + 0.46 * h;
+const ARCHIVE_TOP = 60;
+const archivePanelHeight = (h: number) => 120 + 0.42 * h;
 
 function archiveRange(): number {
   const w = window.innerWidth;
@@ -74,7 +74,7 @@ function archiveScale(): number {
   const w = window.innerWidth;
   const h = window.innerHeight;
   if (w >= 760) return 1;
-  return Math.max(0.45, Math.min(1, Math.min(w - 40, h - ARCHIVE_TOP - archivePanelHeight(h) - 24) / 560));
+  return Math.max(0.55, Math.min(1, Math.min(w - 40, h - ARCHIVE_TOP - archivePanelHeight(h) - 24) / 560));
 }
 
 function paddingFor(scene: Scene): Padding {
@@ -705,11 +705,17 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   useEffect(() => {
     if (scene !== "arquivo") return;
     let stale = false;
-    readArchivePoints(archiveMagnitude).then((result) => {
-      if (!stale) setArchivePoints(result?.points ?? []);
-    });
+    let timer = 0;
+    const load = (attempt: number) =>
+      readArchivePoints(archiveMagnitude).then((result) => {
+        if (stale) return;
+        if (result) setArchivePoints(result.points);
+        else if (attempt < 3) timer = window.setTimeout(() => void load(attempt + 1), 2000 * attempt);
+      });
+    void load(1);
     return () => {
       stale = true;
+      window.clearTimeout(timer);
     };
   }, [scene, archiveMagnitude]);
 

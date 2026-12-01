@@ -241,7 +241,7 @@
     right: var(--edge);
     width: auto;
     bottom: 120px;
-    max-height: 46vh;
+    max-height: 42vh;
   }
 
   .arquivo-hint {
