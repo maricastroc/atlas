@@ -7,8 +7,8 @@ import {
   clusterEvents,
   detect,
   distanceKm,
-  exposedPopulation,
-  feltRadiusKm,
+  largestCity,
+  nearKm,
   fuseObservations,
   gkDays,
   HISTORY,
@@ -89,9 +89,12 @@ describe("windows and statistics", () => {
   });
 
   it("counts people inside the felt radius and none under a deep quake", () => {
-    assert.ok(Math.abs(feltRadiusKm(5) - 50.1) < 0.1);
-    assert.ok(exposedPopulation(cities, [-118.4598, 33.8572], 12.8, feltRadiusKm(5)).population > 5_000_000);
-    assert.equal(exposedPopulation(cities, [-118.4598, 33.8572], 600, feltRadiusKm(5)).population, 0);
+    assert.deepEqual([nearKm(4.6), nearKm(5), nearKm(5.9), nearKm(6)], [50, 100, 100, 200]);
+    assert.equal(largestCity(cities, [-118.4598, 33.8572], 12.8, nearKm(5))!.city[3], "Los Angeles");
+    assert.equal(largestCity(cities, [-118.4598, 33.8572], 600, nearKm(5)), null);
+    const urumqi = largestCity(cities, [87.9, 43.5], 10, nearKm(5))!;
+    assert.equal(urumqi.city[3], "Ürümqi");
+    assert.ok(urumqi.city[2] > 4_000_000);
   });
 });
 
@@ -104,7 +107,7 @@ describe("aftershocks of quakes older than the live window", () => {
   it("finds the Kamchatka 8,8 of 2025 behind the Yelizovo 6,7, and keeps it as a moment because it is strong", () => {
     const yelizovo = found("Yelizovo")!;
     assert.equal(yelizovo.kind, "notable");
-    assert.deepEqual(yelizovo.reasons, ["strong"]);
+    assert.deepEqual(yelizovo.reasons, ["strong", "significant"]);
     assert.equal(yelizovo.evidence.parentMagnitude, 8.8);
     assert.equal(new Date(yelizovo.evidence.parentTime!).toISOString().slice(0, 10), "2025-07-29");
     assert.equal(yelizovo.factors.localRarity, 0);
@@ -127,16 +130,53 @@ describe("aftershocks of quakes older than the live window", () => {
   });
 
   it("uses the main quakes of frozen moments, which the live detection leaves out", () => {
-    const watson = found("Watson Lake")!;
-    const knownMains = [{ time: watson.anchor.time - 86_400_000, magnitude: 6.1, position: watson.anchor.position }];
+    const congo = found("Mwene-Ditu")!;
+    const knownMains = [{ time: congo.anchor.time - 86_400_000, magnitude: 6.1, position: congo.anchor.position }];
     const again = detect(observations, { ...context(now), knownMains }).moments;
-    assert.equal(again.find((moment) => moment.anchor.place?.includes("Watson Lake")), undefined);
+    assert.equal(again.find((moment) => moment.anchor.place?.includes("Mwene-Ditu")), undefined);
   });
 
   it("looks for parents only before the window, so the Archive keeps its own groups", () => {
-    assert.ok(found("Watson Lake"));
+    assert.ok(found("Mwene-Ditu"));
     const isolated = detect(observations, withoutParents(now)).moments;
     assert.ok(isolated.some((moment) => moment.anchor.place?.includes("Ruteng") && moment.kind === "sequence"));
+  });
+});
+
+describe("relevance by observed impact and big cities nearby", () => {
+  const observations = [...normalizeUsgs(packed("month/usgs-2026-11-30.geojson.gz")).observations, ...normalizeEmsc(packed("month/emsc-2026-11-30.json.gz")).observations];
+  const { moments } = detect(observations, context(at("2026-11-30T12:00:00Z")));
+  const found = (place: string) => moments.find((moment) => moment.anchor.place?.includes(place));
+
+  it("brings back the quakes the USGS calls significant: Pinnacles, Point MacKenzie and Vrancea", () => {
+    assert.deepEqual(found("Pinnacles")!.reasons, ["significant"]);
+    assert.ok(found("Pinnacles")!.evidence.significance! > RULES.significance);
+    assert.deepEqual(found("Point MacKenzie")!.reasons, ["significant"]);
+    assert.deepEqual(found("Comandău")!.reasons, ["significant"]);
+  });
+
+  it("brings back Ürümqi by the city of four million nearby, which has almost no felt reports", () => {
+    const urumqi = found("Ürümqi")!;
+    assert.deepEqual(urumqi.reasons, ["exposed"]);
+    assert.ok(urumqi.evidence.cityPopulation! > 4_000_000);
+    assert.ok(urumqi.evidence.cityDistanceKm! < nearKm(5));
+  });
+
+  it("leaves out Lea Hill, which the USGS does not call significant", () => {
+    assert.equal(found("Lea Hill"), undefined);
+  });
+
+  it("calls a quake rare only when some city is near, which leaves out Watson Lake and the Balleny Islands", () => {
+    assert.equal(found("Watson Lake"), undefined);
+    assert.equal(found("Balleny"), undefined);
+    for (const moment of moments.filter((entry) => entry.reasons.includes("rare"))) assert.ok(moment.evidence.cityPopulation !== undefined, moment.id);
+    for (const moment of moments.filter((entry) => entry.reasons.includes("exposed"))) assert.ok(moment.evidence.cityPopulation! >= RULES.bigCity, moment.id);
+  });
+
+  it("keeps a significant quake in the feed even with a low score", () => {
+    const point = found("Point MacKenzie")!;
+    assert.ok(point.score < RULES.minScore);
+    assert.ok(selectForFeed(moments).has(point.id));
   });
 });
 
@@ -165,10 +205,12 @@ describe("rarity and history of the place", () => {
   });
 
   it("bounds a place with no record by the years the catalog covers", () => {
-    const watson = found("Watson Lake");
-    assert.deepEqual(watson.reasons, ["rare"]);
-    assert.equal(watson.evidence.historyCount, 0);
-    assert.ok(watson.evidence.returnYears! > 20 && watson.evidence.returnYears! < 25);
+    const watson = near([-129.1415, 59.632], 5.1, "2026-11-28T20:13:00Z");
+    assert.equal(watson.count, 0);
+    assert.ok(watson.returnYears > 20 && watson.returnYears < 25);
+    const congo = found("Mwene-Ditu");
+    assert.deepEqual(congo.reasons, ["rare"]);
+    assert.equal(congo.evidence.historyCount, 0);
   });
 
   it("no longer calls the remote ridges rare", () => {
@@ -203,7 +245,7 @@ describe("reference cases", () => {
     assert.equal(sequence.anchor.magnitude, 7.8);
     assert.equal(sequence.evidence.largestOther, 7.5);
     assert.ok(sequence.eventCount > 300);
-    assert.deepEqual(sequence.reasons, ["sequence", "strong", "rare", "exposed"]);
+    assert.deepEqual(sequence.reasons, ["sequence", "strong", "rare", "exposed", "significant"]);
     assert.equal(moments.filter((moment) => moment.kind === "sequence").length, 1);
   });
 
@@ -269,7 +311,7 @@ describe("thirty days of both sources", () => {
     assert.equal(byPlace("Manhattan Beach")?.kind, "notable");
     assert.ok(byPlace("Manhattan Beach")?.reasons.includes("exposed"));
     assert.equal(byPlace("Attu Station")?.kind, "sequence");
-    assert.deepEqual(byPlace("Watson Lake")?.reasons, ["rare"]);
+    assert.equal(byPlace("Watson Lake"), undefined);
     assert.equal(result.withheld.find((moment) => moment.anchor.place?.includes("Tobelo"))?.kind, "swarm");
     assert.equal(byPlace("Tobelo")?.kind, undefined);
   });

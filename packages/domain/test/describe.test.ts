@@ -15,6 +15,8 @@ import {
   localHistory,
   localLight,
   marineAreas,
+  referenceCity,
+  regionName,
   momentEvents,
   normalizeEmsc,
   normalizeUsgs,
@@ -85,6 +87,32 @@ describe("building blocks", () => {
     assert.match(bahia.sentence, /de Mutuípe, Bahia, Brasil$/);
   });
 
+  it("names the five great quakes of the reference by the city a reader knows", () => {
+    const short = (position: [number, number], magnitude: number) => spaces(describePlace(position, cities, marine, countries, magnitude).short);
+    assert.equal(short([-122.55, 37.75], 7.9), "perto de San Francisco, Estados Unidos");
+    assert.equal(short([-147.34, 60.91], 9.2), "a 142 km de Anchorage, Estados Unidos");
+    assert.equal(short([-72.9, -36.12], 8.8), "no mar, a 80 km de Concepción, Chile");
+    assert.equal(short([142.37, 38.3], 9.1), "no mar, a 131 km de Sendai, Japão");
+    assert.equal(short([95.98, 3.3], 9.1), "no mar, a 95 km de Meulaboh, Indonésia");
+  });
+
+  it("keeps the nearest town in the sentence and weighs cities by population over distance squared", () => {
+    const sf = describePlace([-122.55, 37.75], cities, marine, countries, 7.9);
+    assert.match(spaces(sf.sentence), /9 km a oeste-noroeste de Daly City/);
+    assert.equal(referenceCity(cities, [-122.55, 37.75], 200)!.city[3], "San Francisco");
+    assert.notEqual(referenceCity(cities, [137.271, 37.4874], 200)!.city[3], "Tokyo");
+    assert.equal(spaces(describePlace([-39.533, -13.2411], cities, marine, countries, 4.6).short), "perto de Mutuípe, Brasil");
+  });
+
+  it("names remote seas by the region the sources send, and by the ocean only as a last resort", () => {
+    const remote: [number, number] = [-178.5, -24.5];
+    assert.equal(describePlace(remote, cities, marine, countries, 6.1, "Fiji region").short, "na região de Fiji");
+    assert.equal(describePlace(remote, cities, marine, countries, 6.1, "SOUTH OF FIJI ISLANDS").short, "ao sul das Ilhas Fiji");
+    assert.equal(describePlace(remote, cities, marine, countries, 6.1, "Somewhere Unknown Ridge").short, "no Oceano Pacífico");
+    assert.equal(describePlace(remote, cities, marine, countries, 6.1, "120 km S of Somewhere, Fiji").short, "no Oceano Pacífico");
+    assert.equal(regionName("Pacific-Antarctic Ridge")!.at, "na Dorsal Pacífico-Antártica");
+  });
+
   it("finds the Noto history and light that the first studies quoted", () => {
     const past = localHistory(history, [137.271, 37.4874], 7.5, at("2024-01-01T06:00:00Z"))!;
     assert.equal(new Date(past.last!.time).getUTCFullYear(), 1964);
@@ -125,7 +153,7 @@ describe("building blocks", () => {
 describe("moment descriptions", () => {
   it("tells the Noto story with the numbers from the data", () => {
     const story = full(noto);
-    assert.match(noto.title, /^Tremor de 7,5 e réplicas perto de /);
+    assert.equal(spaces(noto.title), "Tremor de 7,5 e réplicas a 88 km de Toyama, Japão");
     assert.equal(noto.lede, "Segunda-feira, 1 de janeiro de 2024, às 16h10, hora local.");
     assert.match(story, /Um tremor de magnitude 5,8 tinha atingido a mesma área 4 minutos antes\./);
     assert.match(story, /as fontes registraram 99 réplicas de magnitude 4 ou mais\./);
@@ -134,9 +162,9 @@ describe("moment descriptions", () => {
   });
 
   it("tells the Yukon and Molucca Sea stories", () => {
-    const yukon = byPlace("Whitehorse");
-    assert.equal(spaces(yukon.title), "Um tremor raro a 348 km de Whitehorse, Canadá");
-    assert.match(full(yukon), /Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude 5,1 ou mais num raio de 300 km desde 1973, sem contar réplicas\./);
+    const congo = byPlace("Mwene-Ditu");
+    assert.match(spaces(congo.title), /^Um tremor raro /);
+    assert.match(full(congo), /Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude 5,0 ou mais num raio de 300 km desde 1973, sem contar réplicas\./);
     assert.ok(month.every((description) => !/enxame/i.test(description.title)));
   });
 

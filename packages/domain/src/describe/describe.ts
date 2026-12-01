@@ -68,9 +68,18 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
 
   const mag = add("magnitude", "observed", "magnitude", magnitude(anchor.magnitude), observed);
   const depth = anchor.depthKm === null ? null : add("depth", "observed", "de profundidade", kilometers(anchor.depthKm), observed);
-  const place = describePlace(anchor.position, context.cities, context.marine, context.countries);
+  const place = describePlace(anchor.position, context.cities, context.marine, context.countries, anchor.magnitude, anchor.place);
   add("place", "calculated", "lugar", place.sentence, "Cidade de 15 mil habitantes ou mais mais próxima, pelo GeoNames, e mares do Natural Earth.");
   const cityDistance = place.city ? add("cityDistance", "calculated", `até ${place.city.name}`, kilometers(place.city.distanceKm), "Distância do epicentro até a cidade, pela superfície da Terra.") : null;
+  if (place.reference && place.reference.name !== place.city?.name) {
+    add(
+      "referenceDistance",
+      "calculated",
+      `até ${place.reference.name}`,
+      kilometers(place.reference.distanceKm),
+      "Distância do epicentro até a cidade do título. É a cidade que pesa mais quando a população é dividida pelo quadrado da distância, primeiro a até 50, 100 ou 200 km, conforme a magnitude, depois a até 300 km.",
+    );
+  }
 
   const zone = place.city?.timezone ?? null;
   const timeZone = zone ?? "UTC";

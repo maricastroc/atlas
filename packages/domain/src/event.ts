@@ -15,6 +15,8 @@ export interface SeismicEvent {
   members: string[];
   feltReports: number | null;
   tsunamiFlag: boolean | null;
+  significance?: number | null;
+  alertLevel?: string | null;
 }
 
 export const FUSION = { seconds: 60, km: 100, magnitude: 0.5, closeSeconds: 10, closeKm: 40, closeMagnitude: 1 };
@@ -52,6 +54,8 @@ function single(observation: QuakeObservation): SeismicEvent {
     members: [key],
     feltReports: observation.feltReports,
     tsunamiFlag: observation.tsunamiFlag,
+    significance: observation.significance,
+    alertLevel: observation.alertLevel,
   };
 }
 

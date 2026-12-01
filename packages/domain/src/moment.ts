@@ -5,7 +5,7 @@ export type MomentKind = "notable" | "sequence" | "swarm";
 
 export type MomentStage = "candidate" | "confirmed" | "ongoing" | "closed" | "revised" | "retired";
 
-export type MomentReason = "strong" | "rare" | "exposed" | "sequence" | "swarm";
+export type MomentReason = "strong" | "rare" | "exposed" | "significant" | "sequence" | "swarm";
 
 export interface ScoreFactors {
   intensity: number;

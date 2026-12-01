@@ -5,7 +5,7 @@ const KIND: Record<MomentKind, string> = { notable: "Notável", sequence: "Sequ�
 const STAGE: Record<MomentStage, string> = { candidate: "candidato", confirmed: "confirmado", ongoing: "em andamento", closed: "encerrado", revised: "revisado", retired: "retirado" };
 const number = (value: number, digits = 0) => value.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const magnitude = (value: number) => number(value, 1);
-const people = (value: number) => (value >= 1_000_000 ? `${number(value / 1_000_000, 1)} milhões de pessoas` : value >= 1000 ? `${number(Math.round(value / 1000))} mil pessoas` : `${number(value)} pessoas`);
+const people = (value: number) => (value >= 1_000_000 ? `${number(value / 1_000_000, 1)} ${value < 2_000_000 ? "milhão" : "milhões"} de pessoas` : value >= 1000 ? `${number(Math.round(value / 1000))} mil pessoas` : `${number(value)} pessoas`);
 const years = (value: number) => (value >= 10 ? `${number(Math.round(value))} anos` : value >= 1 ? `${number(value, 1)} anos` : `${number(Math.max(1, Math.round(value * 12)))} meses`);
 const instant = (time: number) => `${new Date(time).toISOString().slice(8, 10)}/${new Date(time).toISOString().slice(5, 7)} ${new Date(time).toISOString().slice(11, 16)}`;
 
@@ -13,7 +13,11 @@ function reason(code: MomentReason, moment: Moment): string {
   const e = moment.evidence;
   if (code === "strong") return `forte (magnitude ${magnitude(moment.anchor.magnitude)})`;
   if (code === "rare") return `raro ali (${e.historyCount ? number(e.historyCount) : "nenhum"} de ${magnitude(e.historyMagnitude!)} ou mais a até ${number(HISTORY.radiusKm)} km desde ${new Date(e.historySince!).getUTCFullYear()}, um a cada ${years(e.returnYears!)} ou mais)`;
-  if (code === "exposed") return `perto de gente (${people(e.population!)} a até ${number(e.feltRadiusKm!)} km)`;
+  if (code === "exposed") return `perto de cidade grande (uma de ${people(e.cityPopulation!)} a ${number(e.cityDistanceKm!)} km do foco)`;
+  if (code === "significant") {
+    const parts = [e.significance ? `significância ${number(e.significance)}` : null, e.feltReports ? `${number(e.feltReports)} relatos` : null, e.pagerLevel ? `alerta PAGER ${["amarelo", "laranja", "vermelho"][e.pagerLevel - 1]}` : null];
+    return `significativo para o USGS (${parts.filter(Boolean).join(", ")})`;
+  }
   if (code === "sequence") return `sequência (${number(e.aftershocks!)} réplicas de ${number(CLUSTERING.countFloor, Number.isInteger(CLUSTERING.countFloor) ? 0 : 1)} ou mais${e.smallerAftershocks ? ` e ${number(e.smallerAftershocks)} menores` : ""}, a maior de ${magnitude(e.largestOther!)})`;
   return `enxame (${number(e.peers!)} tremores de ${magnitude(e.peerFloor!)} ou mais em ${number(Math.max(1, Math.round(e.burstHours!)))} h, quando o esperado era ${number(e.expected!, 2)})`;
 }

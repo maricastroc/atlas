@@ -1,5 +1,5 @@
 import { CLUSTERING, clusterEvents, dominance, poissonTail, type Cluster, type Quake } from "./cluster.ts";
-import { exposedPopulation, feltRadiusKm, type CityIndex } from "./context.ts";
+import { largestCity, type CityIndex } from "./context.ts";
 import { confirmed, distanceKm, fuseObservations, type SeismicEvent } from "./event.ts";
 import { historyUntil, localHistory, parentOf, type HistoryCatalog } from "./history.ts";
 import type { Moment, MomentKind, MomentReason, MomentStage, ScoreFactors } from "./moment.ts";
@@ -13,10 +13,15 @@ export const RULES = {
   strongMagnitude: 6,
   rareYears: 5,
   rareMagnitude: 4,
-  rareAloneMagnitude: 4.8,
-  rarePopulation: 20_000,
   exposedMagnitude: 4.5,
-  exposedPopulation: 500_000,
+  bigCity: 500_000,
+  nearKm: [
+    { from: 6, km: 200 },
+    { from: 5, km: 100 },
+    { from: 0, km: 50 },
+  ],
+  significance: 600,
+  pagerAlerts: ["yellow", "orange", "red"],
   sequenceMagnitude: 5,
   sequenceAftershocks: 5,
   sequenceDominance: 0.5,
@@ -46,11 +51,18 @@ interface Assessment {
   evidence: Record<string, number>;
 }
 
+export const nearKm = (magnitude: number) => RULES.nearKm.find((band) => magnitude >= band.from)!.km;
+
+const pagerLevel = (event: SeismicEvent) => RULES.pagerAlerts.indexOf(event.alertLevel ?? "") + 1;
+
+export const significant = (event: SeismicEvent) => (event.significance ?? 0) > RULES.significance || pagerLevel(event) > 0;
+
 export function assess(event: SeismicEvent, firstTime: number, context: DetectionContext, aftershock = false): Assessment {
   const local = localHistory(context.history, event.position, event.magnitude, historyUntil(context.history, firstTime));
   const returnYears = local ? local.returnYears : 0;
-  const radius = feltRadiusKm(event.magnitude);
-  const { population } = exposedPopulation(context.cities, event.position, event.depthKm, radius);
+  const near = nearKm(event.magnitude);
+  const city = largestCity(context.cities, event.position, event.depthKm, near);
+  const population = city ? city.city[2] : 0;
   const factors: ScoreFactors = {
     intensity: clamp((event.magnitude - 3.5) / 4),
     localRarity: aftershock ? 0 : clamp(Math.log10(returnYears / 0.1) / Math.log10(500)),
@@ -64,8 +76,11 @@ export function assess(event: SeismicEvent, firstTime: number, context: Detectio
     evidence: {
       magnitude: event.magnitude,
       ...(local ? { returnYears: Math.round(returnYears * 10) / 10, historyCount: local.count, historyMagnitude: local.magnitude, historySince: local.since } : {}),
-      feltRadiusKm: Math.round(radius),
-      population,
+      nearKm: near,
+      ...(city ? { cityPopulation: population, cityDistanceKm: Math.round(city.distanceKm) } : {}),
+      ...(event.significance != null ? { significance: event.significance } : {}),
+      ...(event.feltReports ? { feltReports: event.feltReports } : {}),
+      ...(pagerLevel(event) > 0 ? { pagerLevel: pagerLevel(event) } : {}),
     },
   };
 }
@@ -73,14 +88,9 @@ export function assess(event: SeismicEvent, firstTime: number, context: Detectio
 export function notableReasons(event: SeismicEvent, evidence: Record<string, number>): MomentReason[] {
   const reasons: MomentReason[] = [];
   if (event.magnitude >= RULES.strongMagnitude) reasons.push("strong");
-  if (
-    evidence.returnYears! >= RULES.rareYears &&
-    event.magnitude >= RULES.rareMagnitude &&
-    (event.magnitude >= RULES.rareAloneMagnitude || evidence.population! >= RULES.rarePopulation)
-  ) {
-    reasons.push("rare");
-  }
-  if (event.magnitude >= RULES.exposedMagnitude && evidence.population! >= RULES.exposedPopulation) reasons.push("exposed");
+  if (evidence.returnYears! >= RULES.rareYears && event.magnitude >= RULES.rareMagnitude && evidence.cityPopulation !== undefined) reasons.push("rare");
+  if (event.magnitude >= RULES.exposedMagnitude && (evidence.cityPopulation ?? 0) >= RULES.bigCity) reasons.push("exposed");
+  if (significant(event)) reasons.push("significant");
   return reasons;
 }
 
@@ -210,8 +220,9 @@ export function detect(observations: readonly QuakeObservation[], context: Detec
   const withheld: Moment[] = [];
   const grouped = new Set<string>();
   const windowFrom = context.windowFrom ?? events.reduce((first, event) => Math.min(first, event.time), Infinity);
+  const worth = (event: SeismicEvent) => event.magnitude >= RULES.rareMagnitude || significant(event);
   const inherited = (main: SeismicEvent, members: readonly SeismicEvent[]) => {
-    if (main.magnitude < RULES.rareMagnitude) return false;
+    if (!worth(main)) return false;
     const parent = parentOf(context.history, main, windowFrom, context.knownMains);
     if (!parent) return false;
     const assessment = assess(main, members[0]!.time, context, true);
@@ -234,13 +245,13 @@ export function detect(observations: readonly QuakeObservation[], context: Detec
       }
       withheld.push(found);
     }
-    if (cluster.main.magnitude < RULES.rareMagnitude) continue;
+    if (!worth(cluster.main)) continue;
     const assessment = assess(cluster.main, cluster.events[0]!.time, context);
     const reasons = notableReasons(cluster.main, assessment.evidence);
     if (reasons.length > 0) moments.push(moment("notable", reasons, cluster.main, cluster.events, assessment, verdict.kind ? {} : verdict.evidence, context.now));
   }
   for (const event of events) {
-    if (grouped.has(event.id) || event.magnitude < RULES.rareMagnitude || inherited(event, [event])) continue;
+    if (grouped.has(event.id) || !worth(event) || inherited(event, [event])) continue;
     const assessment = assess(event, event.time, context);
     const reasons = notableReasons(event, assessment.evidence);
     if (reasons.length > 0) moments.push(moment("notable", reasons, event, [event], assessment, {}, context.now));
@@ -253,7 +264,7 @@ export function selectForFeed(moments: readonly Moment[]): Set<string> {
   const selected = new Set<string>();
   const byDay = new Map<string, Moment[]>();
   for (const candidate of moments) {
-    if (candidate.score < RULES.minScore && !candidate.reasons.includes("strong")) continue;
+    if (candidate.score < RULES.minScore && !candidate.reasons.includes("strong") && !candidate.reasons.includes("significant")) continue;
     const key = `${new Date(candidate.anchor.time).toISOString().slice(0, 10)}:${candidate.kind}`;
     const list = byDay.get(key);
     if (list) list.push(candidate);
