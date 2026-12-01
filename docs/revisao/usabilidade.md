@@ -30,6 +30,7 @@ A consolidação também achou e corrigiu um defeito: as marcas gravavam profund
 | Hora | 6,1 | 7,8 |
 
 - **Letras:** nenhum texto abaixo de 12 px em Agora, no momento, no Arquivo, na Prancha e no celular. O título continua em duas linhas e o cartão cabe em 1280 × 720.
+- **Uma regressão corrigida:** com 12 px, os treze anos do eixo das décadas se encostavam numa tela de 390 px. No celular, eles passaram a aparecer de 20 em 20 ([captura](capturas-onda-3/usabilidade/depois-decadas-celular.jpg)).
 - **Safari**, sonda de 10 s: Agora a 59,8 quadros por segundo (p95 de 17 ms) e Arquivo a 58,6 (p95 de 17 ms). O quadro mais longo do Arquivo, 225 ms, é o da abertura, como antes (189 ms no R12).
 - **Arif Wala:** o tremor de 2013 no Paquistão passa a ser "Um grande terremoto e suas réplicas a 146 km de Khuzdar", com o número de distância "até Washuk". A lista de revisão dos 30 dias não muda.
 
