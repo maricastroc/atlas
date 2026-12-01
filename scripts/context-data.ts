@@ -13,6 +13,7 @@ const PB2002 = "https://raw.githubusercontent.com/fraxen/tectonicplates/339b0c56
 const HISTORY_END = "2026-11-28";
 const CITIES_RETRIEVED = "2026-11-30";
 const NOT_A_CITY = new Set(["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"]);
+const MISPLACED = new Map([["11250625", "Arif Wala, a copy of Arifwala (1184370) placed in Balochistan, where no city has that population"]]);
 
 const downloads: Record<string, string> = {
   "cities15000.zip": "https://download.geonames.org/export/dump/cities15000.zip",
@@ -62,7 +63,7 @@ async function cities() {
   for (const line of table.split("\n")) {
     const c = line.split("\t");
     const population = Number(c[14]);
-    if (!(population > 0)) continue;
+    if (!(population > 0) || MISPLACED.has(c[0]!)) continue;
     if (NOT_A_CITY.has(c[7]!)) {
       left.set(c[7]!, (left.get(c[7]!) ?? 0) + 1);
       continue;
@@ -81,6 +82,7 @@ async function cities() {
       retrieved: CITIES_RETRIEVED,
       built: new Date().toISOString().slice(0, 10),
       left: `Without ${[...NOT_A_CITY].join(", ")}: sections of a city, historical, abandoned or destroyed places.`,
+      misplaced: Object.fromEntries(MISPLACED),
       columns: ["lon", "lat", "population", "name", "country", "timezone", "state"],
       cities: rows,
     },
