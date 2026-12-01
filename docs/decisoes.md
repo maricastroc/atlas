@@ -257,3 +257,35 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 - **Hipótese testada:** a linha escura no meridiano de 180° vinha das camadas do deck.gl. Medição: capturas com a noite desligada e com o deck.gl inteiro desligado. A linha continuou nas duas, e sumiu só com o fundo puro. Desligar o contorno da água também não resolveu.
 - **Decisão:** a causa está no MapLibre ao desenhar as imagens da NASA no antimeridiano. Pelo tempo fechado da investigação, a correção fica para a onda 3, junto com o resto de R12.
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.1, réplicas e sequências
+
+### D37. Réplicas pela janela clássica, com o raio da ruptura e contadas a partir de 4
+
+- **Decisão:** o agrupamento usa a janela de Gardner e Knopoff sem encadeamento, do maior tremor para o menor. A partir de M7,5, o raio das réplicas cresce até o comprimento de ruptura de Wells e Coppersmith (1994). Os tremores anteriores ficam em até 14 dias e na distância clássica. Uma sequência exige 5 réplicas de magnitude 4 ou mais, e o texto conta a partir de 4 (4,5 e 6,5 no Arquivo, conforme o catálogo). Um notável leva o grupo inteiro, e nenhuma réplica vira momento à parte.
+- **Por quê:** o encadeamento juntava anos de atividade (N1), e as contagens a partir de 2,5 mediam a densidade das redes locais, não o tremor (N2). No mês de teste, 151 das 156 réplicas do Panamá só vinham do EMSC.
+- **Medido:**
+  - Raio cheio da ruptura contra metade: em Sumatra 2004 a atividade segue alta até 850 km. Em Tōhoku e no Chile 2010, volta ao normal depois de 400 km, e o raio cheio inclui uns 6% de tremores comuns.
+  - No Arquivo, nenhum dos 1.717 tremores de 7 ou mais fica sem momento.
+  - Na lista de 30 dias, os momentos publicáveis vão de 41 para 36.
+- **Detalhes:** ficha 4.5 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.2, raridade e histórico
+
+### D38. Raridade e histórico numa busca só, sem réplicas e com margem
+
+- **Decisão:** a raridade da pontuação, a frase de histórico e o motivo da lista de revisão vêm da mesma busca no catálogo histórico do USGS. Ela conta só tremores principais, separados pelo agrupamento da D37, de magnitude igual ou maior, a até 300 km, nos anos em que o catálogo é completo para a magnitude, até uma hora antes do momento. Um tremor é raro quando o limite inferior de 90% do período de retorno passa de 5 anos. Abaixo de 4,5, a comparação é com 4,5, e a taxa desce por Gutenberg e Richter. A grade de frequência separada sai do repositório.
+- **Por quê:** a raridade e o histórico eram duas contas sobre o mesmo catálogo e se contradiziam (R7). Tual saía raro, um a cada 9,7 anos, com um 6,7 na mesma área em 2025. Sem nenhum tremor por perto, o número vinha só de uma suposição fixa, como os 429 anos de Watson Lake.
+- **Medido:**
+  - Raio de 200 km contra 300 km nos casos de referência: com 200 km, as contagens de 6 ou mais caem para 0 a 3 e o limite vira quase só margem. A dorsal Pacífico-Antártica tem 1 principal a até 200 km e 8 a até 300 km.
+  - Tirar as réplicas leva 1,1 s para os 296.933 tremores do catálogo. Perto de Hasaki, 70 tremores de 6,1 ou mais viram 32 sequências.
+  - Na lista de 30 dias, os momentos publicáveis vão de 36 para 29. No Arquivo, de 15.690 para 13.530, sem nenhum tremor de 7 ou mais fora de um momento.
+- **Detalhes:** ficha 4.6 em [como-funciona.md](como-funciona.md).
+
+### D39. Réplicas de terremotos fora da vista do ao vivo, pelo catálogo já carregado
+
+- **Decisão:** antes de classificar um grupo do ao vivo, a detecção procura um terremoto maior em cuja janela de réplicas (D37) o principal do grupo caia, entre os principais do catálogo histórico anteriores aos 37 dias e os principais dos momentos congelados. Se achar, o grupo é uma réplica: nunca sequência, enxame ou "raro", e só vira momento pela relevância própria, com o texto dizendo de qual terremoto é réplica.
+- **Por quê:** a detecção só vê 37 dias, e tira os tremores dos momentos congelados. Uma réplica de um terremoto fora dessa vista virava momento próprio, contra a regra da D37. No mês de teste, eram 8 dos 29 momentos, como o 6,7 de Yelizovo, réplica do 8,8 da Kamchatka em 2025.
+- **Como ficou simples:** usa o catálogo e o agrupamento que a D38 já carrega, e a lista de momentos congelados que a detecção já lê. Nenhum dado novo, nenhuma consulta nova.
+- **Medido:** 5 das 8 réplicas ficam por relevância própria (4 fortes e Tsunagi, pela gente perto). Ruteng, Panamá e Puerto Madero saem. Os momentos publicáveis vão de 29 para 26, e os enxames suspensos de 10 para 5.
+- **Detalhes:** ficha 4.5 em [como-funciona.md](como-funciona.md).
