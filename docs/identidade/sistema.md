@@ -95,7 +95,7 @@ Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
 - **Estação Espacial:** só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome. Fora de Agora, a órbita de agora não tem relação com o que se vê (D44).
 - **Luzes:** Black Marble de 2016, em tom de sódio, com núcleo mais branco nas áreas mais intensas e um halo curto.
 - **Tremores:** anel fino, núcleo e um halo leve. Abaixo de magnitude 2,5, sem o anel.
-- **Arquivo:** um anel por tremor, com tamanho e brilho pela magnitude. O raio vai de 2,2 px (6,5) a 18 px (9,5), e a linha de 45% a 100%. Os maiores ficam por baixo, com preenchimento leve, para não cobrir os menores. Um contorno escuro deixa os menores visíveis sobre terra clara (D45).
+- **Arquivo:** o globo mostra só o que o título descreve, e a lista leva os mesmos numerais no globo (D46). Um anel por tremor, com tamanho e brilho pela magnitude. O raio vai de 2,2 px (6,5) a 18 px (9,5), e a linha de 45% a 100%. Os maiores ficam por baixo, com preenchimento leve, para não cobrir os menores. Um contorno escuro deixa os menores visíveis sobre terra clara (D45).
 
 **Prancha**
 - Terra e mar em papel, relevo em cinza, litoral em tinta, fronteiras tracejadas e gratícula a cada 15°.
@@ -109,6 +109,7 @@ A passagem de um tratamento para o outro mistura todos os valores ao vivo, no me
 - **Abertura:** sobre a linha do anoitecer, calculada pela posição do Sol (99° a leste do ponto subsolar, 34° N), a 6.600 km, inclinada 45° e olhando para o lado da noite. É onde as cidades estão acendendo.
 - **Momento:** perto e em ângulo, de 760 a 3.300 km, inclinada de 50° a 56°, com o horizonte no quadro. Cada momento escolhe para onde olha.
 - **Prancha:** hemisfério inteiro centrado no acontecimento, a 19.000 km, sem inclinação, norte para cima.
+- **Arquivo:** hemisfério inteiro no centro que mostra mais itens da lista, a 21.000 km, ou a 42.000 km no celular, sem inclinação. Vira quando a lista muda e quando alguém seleciona um item, nunca só com o cursor (D46).
 - **Parada:** depois de 9 s sem toque, deriva lenta de 0,32° por segundo em torno do ponto central.
 - Qualquer toque no globo interrompe a câmera dirigida.
 

@@ -371,3 +371,20 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Aprovado:** com capturas comparativas da interface real, em [revisao/usabilidade.md](revisao/usabilidade.md).
 - **Medido:** no pior caso, dia sobre deserto, o pior contraste de cada grupo de texto passou de 2,7 a 4,7:1 para 5,7 a 11:1. Nenhum texto abaixo de 12 px. Safari a 59,8 quadros por segundo em Agora e 58,6 no Arquivo.
 - **Corrigido de passagem:** as marcas do Arquivo gravavam profundidade e escondiam pedaços umas das outras. É a próxima hipótese para os anéis quebrados da reconstituição.
+
+## 2026-12-01 · Revisão da fase 1, onda 3: o Arquivo (R13)
+
+### D46. O Arquivo abre onde a lista está, e a lista e o globo mostram a mesma coisa
+
+- **Decisão:**
+  - **Abertura.** O globo abre no centro que mostra mais itens da lista, com peso maior para os primeiros, e vira de novo quando a lista muda. No modo lugar, fica onde a pessoa tocou.
+  - **Numerais.** Os da lista aparecem no globo e chegam em ordem, de I a XII. Quando dois ficam a menos de 34 px, o de baixo na lista mostra só o anel.
+  - **Cursor e foco.** Destacam o item e o anel, sem mover a câmera.
+  - **Localizar e abrir.** Clique, toque ou Enter localiza: destaca e vira o globo. "Ver o momento" abre. Esc limpa.
+  - **O que o globo mostra.** Só o que o título descreve. O eixo das décadas destaca os resultados e apaga o resto.
+  - **Celular.** O globo fica mais distante no Arquivo.
+- **Por quê:** o Arquivo abria onde Agora estava. Às 17h50 UTC, era a África, sem nenhum dos doze da lista à vista e sem numerais no globo. Em "Neste dia", a lista tinha um tremor e o globo, 3.680.
+- **Recusado:** girar a câmera ao passar o cursor, que move o globo sem querer. O botão "Ver no globo" em cada linha, que no celular cobria a data. O resto do catálogo como contexto apagado no globo, que quase não aparecia de dia e pedia explicação.
+- **Movimento reduzido:** voos instantâneos e numerais sem sequência.
+- **Medido:** Safari a 60 quadros por segundo no Arquivo e 59,9 em Agora.
+- **Detalhes:** [revisao/r13-arquivo.md](revisao/r13-arquivo.md).
