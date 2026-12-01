@@ -43,6 +43,15 @@ type Theme = "vigilia" | "prancha";
 
 const STATION_DAYS = 14;
 const THEME_SWAP_MS = 760;
+const PLATE_TILES_MS = 1200;
+
+function tilesLoaded(engine: GlobeEngine, limitMs: number): Promise<void> {
+  const start = performance.now();
+  return new Promise((resolve) => {
+    const check = () => (engine.settled?.() !== false || performance.now() - start >= limitMs ? resolve() : requestAnimationFrame(check));
+    check();
+  });
+}
 
 function heroPose(time: number): CameraPose {
   const [lon] = solarState(time).subsolar;
@@ -393,8 +402,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     setScene("prancha");
     clearWaves();
     clearTimers();
+    await a.director.fly({ to: platePose(page), padding: paddingFor("prancha"), time: page.moment.anchor.time, seconds: seconds(2.4), lift: 0 });
+    if (!current(ticket)) return;
+    await tilesLoaded(a.engine, PLATE_TILES_MS);
+    if (!current(ticket)) return;
     later(() => setTheme("prancha"), reduced.current ? 0 : THEME_SWAP_MS);
-    void a.director.fly({ to: platePose(page), padding: paddingFor("prancha"), time: page.moment.anchor.time, seconds: seconds(2.4), lift: 0 });
     await a.director.morph(1, seconds(1.6));
     if (!current(ticket)) return;
     setVeil(false);

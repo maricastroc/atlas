@@ -91,7 +91,7 @@ export function atlasStyle(look: Look): StyleSpecification {
           "raster-brightness-max": look.relief.brightnessMax,
           "raster-brightness-min": look.relief.brightnessMin,
           "raster-hue-rotate": 8,
-          "raster-fade-duration": 0,
+          "raster-fade-duration": 300,
         },
       },
       ...(look.day
