@@ -432,3 +432,12 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Prancha (escolha sua):** a câmera chega ao enquadramento, o globo espera os ladrilhos por até 1,2 s e só então mistura as cores. O relevo do papel aparece em 300 ms quando chega atrasado, porque, sem cache, os ladrilhos levam de 3 a 5 s.
 - **Hora no mar:** sem cidade de referência perto, a tela mostra a hora em UTC, como a descrição já fazia, e não chama de hora local.
 - **Detalhes:** [revisao/defeitos.md](revisao/defeitos.md).
+
+## 2026-12-01 · Revisão da fase 1: coletor parado (R19, parte da coleta)
+
+### D50. A coleta atrasada é dita para quem mantém o motor e para quem olha a tela
+
+- **Decisão:** um endereço da coleta está atrasado quando a última busca bem-sucedida passou de três intervalos dele, com um mínimo de 15 minutos. O motor expõe isso em `GET /health` (200 ou 503) e no fim de `pnpm engine status`, que sai com código 1 quando há atraso. Na tela, com os registros atrasados, o relógio troca o "● Agora" por "Últimos registros há N", também quando há um momento atual.
+- **Por quê:** o coletor ficou 29 horas parado sem aviso, e a tela continuava dizendo "Agora".
+- **Fica do R19:** o `verify` das revisões e das capturas, o `report` só de leitura e o `rebuild` sem tocar nos momentos.
+- **Detalhes:** [revisao/r19-coleta.md](revisao/r19-coleta.md).

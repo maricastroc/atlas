@@ -19,7 +19,7 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | Comando | O que faz |
 |---|---|
 | `pnpm engine collect --once` | Busca cada endereço uma vez e sai |
-| `pnpm engine status` | Quantos eventos, revisões e capturas há, e a última busca de cada endereço |
+| `pnpm engine status` | Quantos eventos, revisões e capturas há, a última busca de cada endereço e, no fim, se a coleta está em dia. Com algum endereço atrasado, lista os atrasados e sai com código 1 (D50) |
 | `pnpm engine replay` | Refaz o catálogo só a partir das capturas gravadas, sem banco, e mostra a assinatura. Aceita `--from=AAAA-MM-DD` e `--to=AAAA-MM-DD` |
 | `pnpm engine verify` | Compara o banco com o replay das capturas em três partes: catálogo, lista de capturas e lista de revisões. Sai com erro se alguma for diferente |
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
@@ -126,6 +126,7 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 | Leitura | O que traz |
 |---|---|
+| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50) |
 | `GET /now?month=M&day=D` | Tremores de magnitude 2,5 ou mais das últimas 27 horas, já juntando as fontes; os momentos atuais (tremor principal nas últimas 24 horas, ou sequência com tremor nas últimas 48 horas); o resumo das últimas 24 horas exatas (`day`: quantos, quantos de 4,5 ou mais e onde foi o maior); a hora da última busca bem-sucedida no USGS ou no EMSC (`collectedAt`); e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
 | `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota. Pode ficar em cache por uma hora, com `etag` pela versão do Arquivo |
