@@ -7,6 +7,7 @@ export interface ArchiveBuffer {
   positions: Float32Array;
   radii: Float32Array;
   weights?: Float32Array;
+  outline?: number;
 }
 
 export interface EngineData {

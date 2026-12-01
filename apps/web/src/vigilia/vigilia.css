@@ -405,6 +405,7 @@
 @media (max-width: 760px) {
   .vigilia .card .facts {
     display: grid;
+    grid-template-columns: 1fr;
   }
 
   .vigilia .card .facts li:not(:first-child) {
@@ -528,4 +529,71 @@
 .vigilia .arquivo-open:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: 6px;
+}
+
+@media (max-height: 500px) and (min-width: 761px) {
+  .vigilia[data-scene="agora"] .rail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    top: calc(var(--edge) - 12px);
+    left: auto;
+    right: calc(var(--edge) + 240px);
+    width: auto;
+  }
+
+  .vigilia .rail-title,
+  .vigilia .rail .rail-text {
+    display: none;
+  }
+
+  .vigilia .rail ol {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .vigilia .rail .rail-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+  }
+
+  .vigilia .rail-open {
+    margin: 0 0 0 12px;
+  }
+}
+
+@media (max-height: 500px) {
+  .vigilia .card {
+    max-height: calc(100vh - 116px - var(--edge) - 56px);
+  }
+}
+
+@media (max-height: 500px) and (min-width: 761px) {
+  .vigilia .card {
+    width: min(62vw, 600px);
+  }
+}
+
+.vigilia .rail-short {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 500px) and (min-width: 761px) {
+  .vigilia .rail-short {
+    display: inline;
+    margin-left: 8px;
+    font-family: var(--f-label);
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
 }

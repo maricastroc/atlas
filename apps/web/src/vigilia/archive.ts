@@ -1,8 +1,15 @@
 import { angularDistance, DEG, EARTH_RADIUS_KM, type CameraPose, type LonLat } from "@atlas/core";
 import { PLACE_RADIUS_KM, type ArchiveMode, type ArchivePoint, type MomentSummary } from "./data";
 
-export function archivePose(center: LonLat, narrow: boolean): CameraPose {
-  return { lon: center[0], lat: Math.max(-30, Math.min(40, center[1])), rangeKm: narrow ? 42000 : 21000, heading: 0, tilt: 0 };
+const HALF_FOV = Math.tan((36.87 / 2) * DEG);
+
+export function rangeForDiameter(diameterPx: number, viewportHeight: number): number {
+  const angle = Math.atan((diameterPx / viewportHeight) * HALF_FOV);
+  return EARTH_RADIUS_KM / Math.sin(angle) - EARTH_RADIUS_KM;
+}
+
+export function archivePose(center: LonLat, rangeKm = 21000): CameraPose {
+  return { lon: center[0], lat: Math.max(-30, Math.min(40, center[1])), rangeKm, heading: 0, tilt: 0 };
 }
 
 export function listCenter(items: MomentSummary[]): LonLat {
@@ -32,7 +39,7 @@ export function inMode(mode: ArchiveMode, point: ArchivePoint): boolean {
   return angularDistance([mode.lon, mode.lat], [point.lon, point.lat]) * DEG * EARTH_RADIUS_KM <= PLACE_RADIUS_KM;
 }
 
-export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode) {
+export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode, scale = 1) {
   const shown = points.filter((point) => inMode(mode, point)).sort((a, b) => b.magnitude - a.magnitude);
   const positions = new Float32Array(shown.length * 3);
   const radii = new Float32Array(shown.length);
@@ -41,8 +48,8 @@ export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode) {
     const above = Math.max(0, point.magnitude - 6.5);
     positions[i * 3] = point.lon;
     positions[i * 3 + 1] = point.lat;
-    radii[i] = 2.2 + 3 * above ** 1.5;
-    weights[i] = Math.min(1, above / 2.5);
+    radii[i] = (2.2 + 3 * above ** 1.5) * scale;
+    weights[i] = Math.min(1, above / 2.5) * (scale < 1 ? 0.6 : 1);
   });
-  return { positions, radii, weights };
+  return { positions, radii, weights, outline: scale < 1 ? 2 : 3 };
 }

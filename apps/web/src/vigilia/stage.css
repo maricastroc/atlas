@@ -1051,3 +1051,40 @@
     animation: none;
   }
 }
+
+.stage .luz-head[data-flip="true"] .luz-flag {
+  left: auto;
+  right: -1px;
+  padding: 0 7px 0 0;
+  border-left: 0;
+  border-right: 1px solid var(--accent);
+}
+
+.stage .chrome {
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+@media (max-width: 400px) {
+  .stage .hora-utc {
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 500px) {
+  .stage .card {
+    bottom: 116px;
+    gap: 8px;
+  }
+
+  .stage .card .lede {
+    display: none;
+  }
+
+  .stage .card .title {
+    font-size: 26px;
+  }
+
+  .stage .luz-caption {
+    display: none;
+  }
+}

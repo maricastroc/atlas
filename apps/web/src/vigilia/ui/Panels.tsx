@@ -65,6 +65,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
           <li className="rail-archive">
             <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia, ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
               <span className="rail-numeral" aria-hidden>∗</span>
+              <span className="rail-short" aria-hidden>Neste dia</span>
               <span className="rail-text">
                 <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()} · magnitude {magnitude(onThisDay.magnitude)}</span>
                 <span className="rail-name">{onThisDay.title}</span>

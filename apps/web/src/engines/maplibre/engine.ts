@@ -393,7 +393,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             stroked: true,
             getLineColor: ARCHIVE.halo,
             lineWidthUnits: "pixels",
-            getLineWidth: ARCHIVE.haloWidth,
+            getLineWidth: archive.outline ?? ARCHIVE.haloWidth,
             parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
           }),
         archive &&

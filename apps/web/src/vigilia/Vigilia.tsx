@@ -34,7 +34,7 @@ import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
 import { readArchiveList, readArchivePoints, readMoment, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
-import { archiveBuffer, archivePose, inMode, listCenter } from "./archive";
+import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter } from "./archive";
 import { DecadeAxis } from "./ui/DecadeAxis";
 import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet } from "./ui/Panels";
 
@@ -60,10 +60,28 @@ const platePose = (page: MomentPage): CameraPose => ({ lon: page.moment.anchor.p
 
 const ownEvents = (page: MomentPage, realNow: number) => page.archive || realNow - page.moment.anchor.time >= DAY;
 
+const ARCHIVE_TOP = 72;
+const archivePanelHeight = (h: number) => 120 + 0.46 * h;
+
+function archiveRange(): number {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (w >= 760) return 21000;
+  return rangeForDiameter(Math.min(w - 40, h - ARCHIVE_TOP - archivePanelHeight(h) - 24), h);
+}
+
+function archiveScale(): number {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (w >= 760) return 1;
+  return Math.max(0.45, Math.min(1, Math.min(w - 40, h - ARCHIVE_TOP - archivePanelHeight(h) - 24) / 560));
+}
+
 function paddingFor(scene: Scene): Padding {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  if (w < 760) return { left: 0, top: 0, right: 0, bottom: h * (scene === "prancha" ? 0.5 : scene === "arquivo" ? 0.5 : 0.34) };
+  if (w < 760 && scene === "arquivo") return { left: 0, top: ARCHIVE_TOP, right: 0, bottom: archivePanelHeight(h) + 12 };
+  if (w < 760) return { left: 0, top: 0, right: 0, bottom: h * (scene === "prancha" ? 0.5 : 0.34) };
   if (scene === "prancha") return { left: 0, top: 30, right: Math.min(w * 0.44, 640), bottom: 110 };
   if (scene === "replay") return { left: w * 0.2, top: 0, right: 0, bottom: 100 };
   if (scene === "arquivo") return { left: Math.min(560, w * 0.4) + Math.min(44, Math.max(20, w * 0.028)) + 24, top: 0, right: 0, bottom: 110 };
@@ -157,6 +175,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [archivePoints, setArchivePoints] = useState<ArchivePoint[]>([]);
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const [viewport, setViewport] = useState(0);
   const pickedRef = useRef<string | null>(null);
   const archiveMatch = useMemo(() => (archiveMode.mode === "top" ? null : (point: ArchivePoint) => inMode(archiveMode, point)), [archiveMode]);
   const framed = useRef("");
@@ -324,7 +343,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       framed.current = known.map((item) => item.id).join(",");
       const center: LonLat = known.length ? listCenter(known) : [a.engine.getCamera().lon, 12];
       const live = a.clock.isLive();
-      const arrived = await a.director.fly({ to: archivePose(center, window.innerWidth < 760), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
+      const arrived = await a.director.fly({ to: archivePose(center, archiveRange()), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
       if (arrived && current(ticket)) a.clock.goLive();
     },
     [leavePlate],
@@ -528,7 +547,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
           if (point && node.dataset.rank !== undefined) shown.push({ node, point });
           if (point) {
-            node.style.transform = `translate3d(${point[0].toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
+            const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 8.4 + 24 : 0;
+            const x = size && point[0] + size > window.innerWidth - 8 ? point[0] - size : point[0];
+            node.style.transform = `translate3d(${x.toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
             if (node.dataset.on !== "true") {
               node.dataset.on = "true";
               if (node instanceof HTMLButtonElement) node.tabIndex = 0;
@@ -672,7 +693,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       if (!a || ids === framed.current || archiveMode.mode === "place" || !items.length) return;
       framed.current = ids;
       const live = a.clock.isLive();
-      void a.director.fly({ to: archivePose(listCenter(items), window.innerWidth < 760), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined }).then((arrived) => {
+      void a.director.fly({ to: archivePose(listCenter(items), archiveRange()), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined }).then((arrived) => {
         if (arrived) a.clock.goLive();
       });
     });
@@ -693,8 +714,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   }, [scene, archiveMagnitude]);
 
   useEffect(() => {
-    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints, archiveMode));
-  }, [scene, archivePoints, archiveMode]);
+    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints, archiveMode, archiveScale()));
+  }, [scene, archivePoints, archiveMode, viewport]);
 
   useEffect(() => {
     pickedRef.current = pickedId;
@@ -703,7 +724,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   const pick = useCallback((item: MomentSummary) => {
     setPicked(item.id);
-    void api.current?.director.fly({ to: archivePose(item.position, window.innerWidth < 760), padding: paddingFor("arquivo"), lift: 0, seconds: reduced.current ? 0.001 : undefined });
+    void api.current?.director.fly({ to: archivePose(item.position, archiveRange()), padding: paddingFor("arquivo"), lift: 0, seconds: reduced.current ? 0.001 : undefined });
   }, []);
 
   const scrub = useCallback((time: number) => {
@@ -720,6 +741,27 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     },
     [openMoment],
   );
+
+  useEffect(() => {
+    let timer = 0;
+    const onResize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setViewport((value) => value + 1);
+        const a = api.current;
+        const now = sceneRef.current;
+        if (!a || now === "replay") return;
+        const camera = a.engine.getCamera();
+        const to = now === "arquivo" ? archivePose([camera.lon, camera.lat], archiveRange()) : camera;
+        void a.director.fly({ to, padding: paddingFor(now), lift: 0, seconds: reduced.current ? 0.001 : 0.5 });
+      }, 200);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

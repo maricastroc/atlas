@@ -1,7 +1,7 @@
 "use client";
 
 import { sunElevationAt, type LonLat } from "@atlas/core";
-import { memo, useEffect, useImperativeHandle, useMemo, useRef, type KeyboardEvent, type PointerEvent, type Ref } from "react";
+import { memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import { lightColor } from "../../identity/light";
 import type { Basis } from "@atlas/domain";
 
@@ -43,11 +43,35 @@ interface Props {
 }
 
 const SAMPLES = 108;
+const CHAR = { data: 7.3, label: 9.6 };
+const GAP = 10;
+
+function shownLabels(ticks: AxisTick[], now: number | null, nowLabel: string, min: number, span: number, width: number): Set<number> {
+  const shown = new Set<number>();
+  if (!width) return new Set(ticks.map((tick) => tick.time));
+  const taken: [number, number][] = [];
+  const fits = (center: number, size: number) => center - size / 2 >= -GAP && center + size / 2 <= width + GAP && taken.every(([a, b]) => center + size / 2 + GAP <= a || center - size / 2 - GAP >= b);
+  if (now !== null) {
+    const center = ((now - min) / span) * width;
+    const size = nowLabel.length * CHAR.label;
+    taken.push([center - size / 2, center + size / 2]);
+  }
+  for (const tick of ticks) {
+    if (!tick.label) continue;
+    const center = ((tick.time - min) / span) * width;
+    const size = tick.label.length * CHAR.data;
+    if (!fits(center, size)) continue;
+    taken.push([center - size / 2, center + size / 2]);
+    shown.add(tick.time);
+  }
+  return shown;
+}
 
 export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const width = useRef(0);
+  const [trackWidth, setTrackWidth] = useState(0);
   const current = useRef(min);
   const dragging = useRef(false);
   const span = max - min;
@@ -69,6 +93,9 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
     if (!node) return;
     const f = Math.min(1, Math.max(0, (current.current - min) / span));
     node.style.transform = `translate3d(${(f * width.current).toFixed(1)}px, 0, 0)`;
+    const label = node.querySelector<HTMLElement>(".luz-flag");
+    const flip = label ? f * width.current + label.offsetWidth > width.current + 8 : false;
+    if (node.dataset.flip !== String(flip)) node.dataset.flip = String(flip);
   };
 
   useImperativeHandle(handle, () => ({
@@ -84,11 +111,14 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
     if (!node) return;
     const observer = new ResizeObserver(([entry]) => {
       width.current = entry!.contentRect.width;
+      setTrackWidth(Math.round(entry!.contentRect.width));
       moveHead();
     });
     observer.observe(node);
     return () => observer.disconnect();
   });
+
+  const labeled = useMemo(() => shownLabels(ticks, now !== null && now <= max ? now : null, nowLabel, min, span, trackWidth), [ticks, now, max, nowLabel, min, span, trackWidth]);
 
   const timeAt = (clientX: number) => {
     const rect = trackRef.current!.getBoundingClientRect();
@@ -150,7 +180,7 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
         <div className="luz-ticks" aria-hidden>
           {ticks.map((tick) => (
             <span key={tick.time} className={tick.label ? "tick tick-major" : "tick"} style={{ left: percent(tick.time) }}>
-              {tick.label && <em>{tick.label}</em>}
+              {tick.label && labeled.has(tick.time) && <em>{tick.label}</em>}
             </span>
           ))}
           {now !== null && now <= max && (
