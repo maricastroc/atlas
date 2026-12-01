@@ -404,3 +404,18 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Por quê:** em 360 px o nome encostava no relógio. A hora, os nomes das ondas e os minutos da reconstituição saíam da tela. Deitado, o cartão perdia os números e os botões. No Arquivo, o globo ficava atrás do cabeçalho e os anéis formavam manchas brancas.
 - **Medido:** nenhum texto fora da tela em 390 e 360 px. Safari a 60 e 59 quadros por segundo.
 - **Detalhes:** [revisao/r17-celular.md](revisao/r17-celular.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: a primeira impressão em Agora (R14)
+
+### D48. Agora fala do presente, e o globo abre nele
+
+- **Decisão:**
+  - **A manchete é sempre atual.** É o momento atual mais relevante: tremor principal nas últimas 24 horas, ou sequência e enxame com tremor nas últimas 48 horas, conferido a cada pedido. O "Neste dia" fica só na coluna ao lado.
+  - **Dia calmo.** Sem momento atual e com as fontes em dia, a manchete é "N tremores registrados nas últimas 24 horas", com o critério e as fontes na linha de cima, o lugar do maior e a contagem dos de 4,5 ou mais na mesma janela.
+  - **Fontes atrasadas.** Se a última busca bem-sucedida no USGS ou no EMSC passou de 15 minutos, a tela diz que os registros estão atrasados, e não que o dia está calmo.
+  - **Câmera.** Abre no acontecimento em destaque uma vez, quando os dados chegam, se a pessoa ainda não mexeu no globo. Atualizações nunca movem a câmera. Sem momento atual, a abertura continua na linha do anoitecer. Isso fecha a decisão 7.
+  - **Textos.** "Abrir o arquivo" vira "Os maiores desde 1900" ("Arquivo" no celular). A legenda do eixo diz "Tremores de magnitude 3,5 ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem", e o corte do eixo passou de 3,6 para 3,5.
+- **Por quê:** avaliada por quem nunca ouviu falar do Atlas, a tela abria com um terremoto de 1928 como manchete e "Nenhum momento nas últimas 24 horas" ao lado. Enquanto isso, uma sequência de 7,4 seguia ativa no Mar de Bering, fora da janela de 24 horas porque tinha começado 40 horas antes. O globo olhava para a Europa à noite.
+- **Medido:** a janela do dia calmo é testada nas bordas. No Chrome do projeto, Agora e Arquivo a 60 quadros por segundo.
+- **Fica para o R19:** o coletor ficou 29 horas parado sem ninguém saber. O aviso a quem mantém o motor e a marca de fonte atrasada também no cartão de um momento entram no R19.
+- **Detalhes:** [revisao/r14-primeira-impressao.md](revisao/r14-primeira-impressao.md).

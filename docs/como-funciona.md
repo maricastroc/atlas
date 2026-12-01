@@ -184,7 +184,7 @@ Exemplo: em novembro, a rede regional do Alasca registrou um 4,5 (`aka2026vpcige
 **O método.** Reconciliação por identidade: o momento antigo cujo tremor principal está no grupo novo continua sendo ele. Se nenhum tiver o tremor principal no grupo, vale o que tem mais observações em comum. Momentos que ficam sem par são retirados, e a retirada aponta para quem ficou com os tremores. Momentos parados há 3 dias congelam.
 
 **Como funciona.**
-1. **Estágios.** Candidato (uma fonte só, preliminar), confirmado, em andamento (grupo com tremor nas últimas 48 h), encerrado, revisado (mudou depois de encerrado) e retirado.
+1. **Estágios.** Candidato (uma fonte só, preliminar), confirmado, em andamento (grupo com tremor nas últimas 48 h), encerrado, revisado (mudou depois de encerrado) e retirado. O estágio é gravado quando a detecção roda. Agora confere as 48 h de novo a cada pedido, com o último tremor do grupo, para uma sequência não continuar "em andamento" só porque a detecção parou (D48).
 2. **Congelamento.** Um momento encerrado, revisado ou retirado, sem tremor novo há mais de 3 dias, congela. O grupo e o tipo não mudam mais. Seus tremores saem da detecção, então não podem ser reagrupados.
 3. **Revisão de um congelado.** Se a fonte revisa o tremor principal, o momento acompanha a magnitude, a posição e a profundidade, e passa a revisado.
 4. **Janela.** A detecção olha os últimos 37 dias e também todos os tremores dos momentos que ainda não congelaram, mesmo mais antigos. Assim uma sequência longa não perde o tremor principal quando ele sai da janela. Um grupo novo que começa nos 2 primeiros dias da janela, sem par entre os momentos guardados, é ignorado, porque é a ponta de algo que começou antes.

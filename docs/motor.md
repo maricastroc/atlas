@@ -124,7 +124,7 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 | Leitura | O que traz |
 |---|---|
-| `GET /now?month=M&day=D` | Tremores das últimas 27 horas, já juntando as fontes; os momentos do destaque das últimas 24 horas; e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
+| `GET /now?month=M&day=D` | Tremores de magnitude 2,5 ou mais das últimas 27 horas, já juntando as fontes; os momentos atuais (tremor principal nas últimas 24 horas, ou sequência com tremor nas últimas 48 horas); o resumo das últimas 24 horas exatas (`day`: quantos, quantos de 4,5 ou mais e onde foi o maior); a hora da última busca bem-sucedida no USGS ou no EMSC (`collectedAt`); e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
 | `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota. Pode ficar em cache por uma hora, com `etag` pela versão do Arquivo |
 | `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km) |

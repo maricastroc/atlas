@@ -106,7 +106,7 @@ A passagem de um tratamento para o outro mistura todos os valores ao vivo, no me
 
 ## Câmera
 
-- **Abertura:** sobre a linha do anoitecer, calculada pela posição do Sol (99° a leste do ponto subsolar, 34° N), a 6.600 km, inclinada 45° e olhando para o lado da noite. É onde as cidades estão acendendo.
+- **Abertura:** sobre o acontecimento em destaque quando há um momento atual, a 9.000 km e inclinada 30°. A câmera vai até ele uma vez, quando os dados chegam, e as atualizações não a movem (D48). Sem momento atual, sobre a linha do anoitecer, calculada pela posição do Sol (99° a leste do ponto subsolar, 34° N), a 6.600 km, inclinada 45° e olhando para o lado da noite. É onde as cidades estão acendendo.
 - **Momento:** perto e em ângulo, de 760 a 3.300 km, inclinada de 50° a 56°, com o horizonte no quadro. Cada momento escolhe para onde olha.
 - **Prancha:** hemisfério inteiro centrado no acontecimento, a 19.000 km, sem inclinação, norte para cima.
 - **Arquivo:** hemisfério inteiro no centro que mostra mais itens da lista, a 21.000 km, ou a 42.000 km no celular, sem inclinação. Vira quando a lista muda e quando alguém seleciona um item, nunca só com o cursor (D46).
