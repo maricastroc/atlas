@@ -5,9 +5,9 @@ Gerado pelo motor em 2026-11-30 12:00 UTC. Origem dos dados: 30 dias de USGS e E
 ## Em números
 
 - 17.972 terremotos depois de juntar as duas fontes.
-- 41 momentos publicáveis: 23 notáveis e 18 sequências.
-- 37 entrariam no feed, 1,2 por dia. A quantidade é resultado dos critérios, não um alvo.
-- 9 enxames candidatos, fora da publicação enquanto o método é revisto. Estão na lista à parte.
+- 32 momentos publicáveis: 27 notáveis e 5 sequências.
+- 32 entrariam no feed, 1,1 por dia. A quantidade é resultado dos critérios, não um alvo.
+- 5 enxames candidatos, fora da publicação enquanto o método é revisto. Estão na lista à parte.
 
 ## Como ler
 
@@ -21,47 +21,38 @@ Gerado pelo motor em 2026-11-30 12:00 UTC. Origem dos dados: 30 dias de USGS e E
 
 | Quando | Tipo | Mag. | Lugar | Por que foi detectado | Nota | Feed | Estágio |
 |---|---|---|---|---|---|---|---|
-| 30/11 03:07 | Sequência | 7,4 | 295 km ESE of Attu Station, Alaska | sequência (37 réplicas, a maior de 6,0); forte (magnitude 7,4); raro ali (um assim a cada 34 anos na região) | 0,28 | sim | em andamento |
-| 28/11 20:13 | Notável | 5,1 | 53 km SSW of Watson Lake, Canada | raro ali (um assim a cada 429 anos na região) | 0,12 | sim | encerrado |
-| 28/11 17:30 | Sequência | 5,0 | 5 km SW of Manhattan Beach, CA | sequência (23 réplicas, a maior de 4,5); perto de gente (8,6 milhões de pessoas a até 51 km) | 0,20 | sim | em andamento |
-| 28/11 13:15 | Notável | 6,7 | 62 km NNW of Yelizovo, Russia | forte (magnitude 6,7); raro ali (um assim a cada 8,5 anos na região) | 0,40 | sim | encerrado |
-| 25/11 01:38 | Notável | 5,9 | Balleny Islands region | raro ali (um assim a cada 6,4 anos na região) | 0,14 | sim | encerrado |
-| 24/11 11:51 | Sequência | 5,2 | 93 km WSW of Puerto Madero, Mexico | sequência (38 réplicas, a maior de 4,6) | 0,05 | não | em andamento |
-| 24/11 11:06 | Notável | 6,4 | Mauritius - Reunion region | forte (magnitude 6,4); raro ali (um assim a cada 7,5 anos na região) | 0,17 | sim | encerrado |
-| 23/11 02:40 | Notável | 6,5 | Vanuatu region | forte (magnitude 6,5); raro ali (um assim a cada 27 anos na região) | 0,21 | sim | encerrado |
-| 21/11 10:45 | Notável | 5,9 | 238 km SW of Yanglong, China | raro ali (um assim a cada 9,0 anos na região) | 0,15 | sim | encerrado |
-| 21/11 09:42 | Sequência | 6,8 | 105 km NE of Lospalos, Timor Leste | sequência (5 réplicas, a maior de 5,4); forte (magnitude 6,8); raro ali (um assim a cada 9,0 anos na região) | 0,45 | sim | encerrado |
-| 21/11 00:09 | Notável | 6,7 | 7 km ENE of Carhuamayo, Peru | forte (magnitude 6,7); raro ali (um assim a cada 28 anos na região); perto de gente (12,2 milhões de pessoas a até 355 km) | 0,75 | sim | encerrado |
-| 19/11 18:09 | Sequência | 5,1 | 99 km WSW of Illapel, Chile | sequência (34 réplicas, a maior de 4,7) | 0,04 | não | em andamento |
-| 18/11 19:14 | Notável | 6,0 | Pacific-Antarctic Ridge | forte (magnitude 6,0); raro ali (um assim a cada 18 anos na região) | 0,17 | sim | encerrado |
-| 18/11 17:22 | Sequência | 5,3 | 4 km N of Tsunagi, Japan | sequência (32 réplicas, a maior de 4,4); perto de gente (2,7 milhões de pessoas a até 71 km) | 0,20 | não | em andamento |
-| 18/11 06:07 | Sequência | 5,9 | 85 km WNW of San Juan, Peru | sequência (7 réplicas, a maior de 5,8) | 0,24 | sim | encerrado |
-| 18/11 05:25 | Notável | 5,2 | Galapagos Triple Junction region | raro ali (um assim a cada 12 anos na região) | 0,11 | sim | encerrado |
-| 18/11 04:41 | Sequência | 5,8 | 42 km NNE of Ruteng, Indonesia | sequência (182 réplicas, a maior de 5,1) | 0,21 | sim | em andamento |
-| 16/11 21:11 | Notável | 6,6 | 147 km WSW of Tual, Indonesia | forte (magnitude 6,6); raro ali (um assim a cada 9,7 anos na região) | 0,36 | sim | encerrado |
-| 15/11 13:41 | Sequência | 5,5 | 9 km E of Union, Philippines | sequência (12 réplicas, a maior de 4,6) | 0,12 | sim | em andamento |
-| 15/11 05:15 | Sequência | 5,5 | Fiji region | sequência (5 réplicas, a maior de 4,6) | 0,06 | sim | encerrado |
-| 14/11 06:52 | Notável | 5,2 | State of Yap, Federated States of Micronesia | raro ali (um assim a cada 10 anos na região) | 0,11 | sim | encerrado |
-| 14/11 03:45 | Notável | 4,2 | 1 km WSW of Amalner, India | raro ali (um assim a cada 54 anos na região) | 0,09 | sim | encerrado |
-| 13/11 01:12 | Notável | 5,0 | 85 km W of Mwene-Ditu, Democratic Republic of the Congo | raro ali (um assim a cada 47 anos na região) | 0,11 | sim | encerrado |
-| 12/11 22:04 | Notável | 5,8 | 148 km NW of Kavieng, Papua New Guinea | raro ali (um assim a cada 9,7 anos na região) | 0,14 | sim | encerrado |
-| 12/11 09:04 | Notável | 4,3 | MADHYA PRADESH, INDIA | raro ali (um assim a cada 23 anos na região) | 0,07 | sim | candidato |
-| 10/11 14:54 | Sequência | 5,5 | 40 km S of Puerto San José, Guatemala | sequência (37 réplicas, a maior de 4,8) | 0,10 | sim | em andamento |
-| 09/11 09:48 | Sequência | 5,4 | 159 km E of Masohi, Indonesia | sequência (18 réplicas, a maior de 4,8) | 0,07 | não | encerrado |
-| 09/11 04:52 | Sequência | 5,7 | 106 km ENE of Hasaki, Japan | sequência (5 réplicas, a maior de 5,5) | 0,12 | sim | em andamento |
-| 09/11 03:34 | Sequência | 6,4 | 30 km WSW of Lata, Solomon Islands | sequência (6 réplicas, a maior de 5,2); forte (magnitude 6,4) | 0,14 | sim | encerrado |
-| 07/11 23:17 | Notável | 5,8 | central Mid-Atlantic Ridge | raro ali (um assim a cada 5,7 anos na região) | 0,13 | sim | encerrado |
-| 07/11 16:04 | Notável | 5,5 | 9 km E of Shinshiro, Japan | perto de gente (9,8 milhões de pessoas a até 89 km) | 0,25 | sim | encerrado |
-| 07/11 15:22 | Notável | 4,9 | 73 km NNW of Khorixas, Namibia | raro ali (um assim a cada 10 anos na região) | 0,09 | sim | encerrado |
-| 06/11 10:39 | Notável | 6,1 | 144 km SE of Hasaki, Japan | forte (magnitude 6,1); perto de gente (844 mil pessoas a até 178 km) | 0,29 | sim | encerrado |
-| 05/11 17:21 | Sequência | 6,1 | Fiji region | sequência (5 réplicas, a maior de 4,5); forte (magnitude 6,1) | 0,11 | sim | encerrado |
-| 05/11 09:22 | Notável | 5,1 | 19 km NNW of Masumbwe, Tanzania | raro ali (um assim a cada 21 anos na região) | 0,22 | sim | encerrado |
-| 03/11 21:34 | Sequência | 5,2 | 99 km ESE of Kyzyl-Eshme, Kyrgyzstan | sequência (49 réplicas, a maior de 4,6) | 0,06 | sim | encerrado |
-| 03/11 18:27 | Notável | 4,9 | 9 km N of Delta, B.C., MX | perto de gente (1,3 milhões de pessoas a até 44 km) | 0,14 | sim | encerrado |
-| 03/11 09:13 | Notável | 5,4 | 15 km NW of Chaparral, Colombia | perto de gente (532 mil pessoas a até 79 km) | 0,21 | sim | encerrado |
-| 01/11 11:47 | Sequência | 6,0 | 164 km NW of Port-Olry, Vanuatu | sequência (18 réplicas, a maior de 5,4); forte (magnitude 6,0) | 0,09 | sim | encerrado |
-| 31/10 22:15 | Notável | 6,0 | 64 km SSE of Shima, Japan | forte (magnitude 6,0) | 0,12 | sim | encerrado |
-| 31/10 15:50 | Sequência | 5,2 | 5 km W of Oria Arriba, Panama | sequência (408 réplicas, a maior de 4,8) | 0,08 | sim | em andamento |
+| 30/11 03:07 | Sequência | 7,4 | 295 km ESE of Attu Station, Alaska | sequência (33 réplicas de 4 ou mais e 4 menores, a maior de 6,0); forte (magnitude 7,4); significativo para o USGS (significância 847, 12 relatos) | 0,25 | sim | em andamento |
+| 28/11 17:30 | Notável | 5,0 | 5 km SW of Manhattan Beach, CA | perto de cidade grande (uma de 3,8 milhões de pessoas a 32 km do foco); significativo para o USGS (significância 946, 28.961 relatos) | 0,18 | sim | encerrado |
+| 28/11 13:15 | Notável | 6,7 | 62 km NNW of Yelizovo, Russia | forte (magnitude 6,7); significativo para o USGS (significância 691); réplica do 8,8 de 29/07/2025 | 0,07 | sim | encerrado |
+| 24/11 16:37 | Notável | 4,2 | 10 km WSW of Point MacKenzie, Alaska | significativo para o USGS (significância 637, 891 relatos); réplica do 6,0 de 27/11/2025 | 0,03 | sim | encerrado |
+| 24/11 11:06 | Notável | 6,4 | Mauritius - Reunion region | forte (magnitude 6,4); significativo para o USGS (significância 630) | 0,17 | sim | encerrado |
+| 23/11 02:40 | Notável | 6,5 | Vanuatu region | forte (magnitude 6,5); significativo para o USGS (significância 650) | 0,19 | sim | encerrado |
+| 22/11 09:08 | Notável | 5,0 | 52 km SE of Ürümqi, China | perto de cidade grande (uma de 4,1 milhões de pessoas a 53 km do foco) | 0,19 | sim | encerrado |
+| 21/11 10:45 | Notável | 5,9 | 238 km SW of Yanglong, China | significativo para o USGS (significância 650, alerta PAGER amarelo) | 0,14 | sim | encerrado |
+| 21/11 09:42 | Notável | 6,8 | 105 km NE of Lospalos, Timor Leste | forte (magnitude 6,8); significativo para o USGS (significância 726, 41 relatos) | 0,19 | sim | encerrado |
+| 21/11 00:09 | Notável | 6,7 | 7 km ENE of Carhuamayo, Peru | forte (magnitude 6,7); raro ali (4 de 6,7 ou mais a até 300 km desde 1973, um a cada 6,7 anos ou mais); significativo para o USGS (significância 775, 150 relatos) | 0,43 | sim | encerrado |
+| 20/11 06:49 | Notável | 5,0 | 10 km NW of Pinnacles, CA | significativo para o USGS (significância 1.002, 3.780 relatos) | 0,12 | sim | encerrado |
+| 18/11 19:14 | Notável | 6,0 | Pacific-Antarctic Ridge | forte (magnitude 6,0) | 0,14 | sim | encerrado |
+| 18/11 17:22 | Notável | 5,3 | 4 km N of Tsunagi, Japan | perto de cidade grande (uma de 739 mil pessoas a 63 km do foco); réplica do 6,8 de 28/07/2026 | 0,10 | sim | encerrado |
+| 18/11 06:07 | Sequência | 5,9 | 85 km WNW of San Juan, Peru | sequência (7 réplicas de 4 ou mais, a maior de 5,8) | 0,13 | sim | encerrado |
+| 18/11 00:48 | Notável | 5,3 | 16 km ESE of Comandău, Romania | significativo para o USGS (significância 619, 424 relatos) | 0,09 | sim | encerrado |
+| 16/11 21:11 | Notável | 6,6 | 147 km WSW of Tual, Indonesia | forte (magnitude 6,6); significativo para o USGS (significância 674, 10 relatos); réplica do 6,7 de 14/07/2025 | 0,12 | sim | encerrado |
+| 13/11 01:12 | Notável | 5,0 | 85 km W of Mwene-Ditu, Democratic Republic of the Congo | raro ali (nenhum de 5,0 ou mais a até 300 km desde 1973, um a cada 23 anos ou mais) | 0,21 | sim | encerrado |
+| 12/11 20:03 | Notável | 4,9 | 41 km N of Weining, China | perto de cidade grande (uma de 788 mil pessoas a 49 km do foco) | 0,13 | sim | encerrado |
+| 10/11 22:15 | Notável | 4,5 | 20 km SE of Gaoyou, China | perto de cidade grande (uma de 4,6 milhões de pessoas a 31 km do foco) | 0,15 | sim | encerrado |
+| 09/11 09:48 | Sequência | 5,4 | 159 km E of Masohi, Indonesia | sequência (8 réplicas de 4 ou mais e 7 menores, a maior de 4,8) | 0,06 | sim | encerrado |
+| 09/11 03:34 | Sequência | 6,4 | 30 km WSW of Lata, Solomon Islands | sequência (6 réplicas de 4 ou mais, a maior de 5,2); forte (magnitude 6,4); significativo para o USGS (significância 631, 2 relatos) | 0,13 | sim | encerrado |
+| 07/11 16:04 | Notável | 5,5 | 9 km E of Shinshiro, Japan | perto de cidade grande (uma de 2,3 milhões de pessoas a 81 km do foco) | 0,20 | sim | encerrado |
+| 06/11 10:39 | Notável | 6,1 | 144 km SE of Hasaki, Japan | forte (magnitude 6,1); perto de cidade grande (uma de 980 mil pessoas a 197 km do foco) | 0,29 | sim | encerrado |
+| 05/11 17:21 | Notável | 6,1 | Fiji region | forte (magnitude 6,1); réplica do 6,2 de 10/02/2026 | 0,06 | sim | encerrado |
+| 05/11 09:22 | Notável | 5,1 | 19 km NNW of Masumbwe, Tanzania | raro ali (4 de 5,1 ou mais a até 300 km desde 1973, um a cada 6,7 anos ou mais) | 0,21 | sim | encerrado |
+| 03/11 21:34 | Sequência | 5,2 | 99 km ESE of Kyzyl-Eshme, Kyrgyzstan | sequência (6 réplicas de 4 ou mais e 29 menores, a maior de 4,6) | 0,06 | sim | encerrado |
+| 03/11 20:19 | Notável | 4,7 | 43 km ENE of Shihezi, China | perto de cidade grande (uma de 573 mil pessoas a 45 km do foco) | 0,10 | sim | encerrado |
+| 03/11 18:27 | Notável | 4,9 | 9 km N of Delta, B.C., MX | perto de cidade grande (uma de 1,0 milhão de pessoas a 37 km do foco) | 0,13 | sim | encerrado |
+| 03/11 10:56 | Notável | 4,5 | 4 km N of Xunchang, China | perto de cidade grande (uma de 836 mil pessoas a 32 km do foco); réplica do 5,2 de 28/06/2026 | 0,06 | sim | encerrado |
+| 03/11 09:13 | Notável | 5,4 | 15 km NW of Chaparral, Colombia | perto de cidade grande (uma de 530 mil pessoas a 85 km do foco) | 0,19 | sim | encerrado |
+| 01/11 11:47 | Notável | 6,0 | 164 km NW of Port-Olry, Vanuatu | forte (magnitude 6,0); réplica do 6,8 de 24/10/2026 | 0,06 | sim | encerrado |
+| 31/10 22:15 | Notável | 6,0 | 64 km SSE of Shima, Japan | forte (magnitude 6,0) | 0,11 | sim | encerrado |
 
 ## Enxames candidatos, não publicados
 
@@ -69,12 +60,8 @@ A detecção de enxames está suspensa até o método ser revisto (R8 no diagnó
 
 | Quando | Tipo | Mag. | Lugar | Por que foi detectado | Nota | Feed | Estágio |
 |---|---|---|---|---|---|---|---|
-| 29/11 01:30 | Enxame | 5,4 | 170 km NW of Tobelo, Indonesia | enxame (6 tremores de 4,4 ou mais em 8 h, quando o esperado era 0,31) | 0,04 | não | em andamento |
-| 29/11 00:59 | Enxame | 4,3 | OFFSHORE OAXACA, MEXICO | enxame (25 tremores de 3,4 ou mais em 167 h, quando o esperado era 3,34) | 0,01 | não | candidato |
-| 28/11 17:10 | Enxame | 5,5 | 189 km N of Hicks Bay, New Zealand | enxame (8 tremores de 4,5 ou mais em 92 h, quando o esperado era 0,37) | 0,08 | não | em andamento |
-| 28/11 02:25 | Enxame | 5,2 | 93 km W of San Antonio de los Cobres, Argentina | enxame (6 tremores de 4,2 ou mais em 69 h, quando o esperado era 0,42) | 0,05 | não | em andamento |
-| 25/11 20:17 | Enxame | 4,0 | NEAR THE WEST COAST OF YEMEN | enxame (6 tremores de 3,0 ou mais em 45 h, quando o esperado era 0,30) | 0,01 | não | candidato |
-| 22/11 10:36 | Enxame | 4,0 | GULF OF CALIFORNIA | enxame (8 tremores de 3,0 ou mais em 23 h, quando o esperado era 0,29) | 0,01 | não | candidato |
-| 19/11 02:11 | Enxame | 4,9 | 36 km NNE of Kilimatinde, Tanzania | enxame (7 tremores de 3,9 ou mais em 18 h, quando o esperado era 0,02) | 0,08 | não | encerrado |
-| 18/11 22:06 | Enxame | 4,8 | 11 km SSW of Santa Gertrudis Miramar, Mexico | enxame (23 tremores de 3,8 ou mais em 157 h, quando o esperado era 1,65) | 0,03 | não | em andamento |
-| 02/11 15:35 | Enxame | 4,7 | 187 km ENE of Nagqu, China | enxame (6 tremores de 3,7 ou mais em 9 h, quando o esperado era 0,05) | 0,04 | não | encerrado |
+| 29/11 01:30 | Enxame | 5,4 | 170 km NW of Tobelo, Indonesia | enxame (5 tremores de 4,4 ou mais em 8 h, quando o esperado era 0,10) | 0,05 | não | em andamento |
+| 28/11 17:10 | Enxame | 5,5 | 189 km N of Hicks Bay, New Zealand | enxame (8 tremores de 4,5 ou mais em 92 h, quando o esperado era 0,48) | 0,07 | não | em andamento |
+| 25/11 20:17 | Enxame | 4,0 | NEAR THE WEST COAST OF YEMEN | enxame (6 tremores de 3,0 ou mais em 45 h, quando o esperado era 0,49) | 0,01 | não | candidato |
+| 22/11 10:36 | Enxame | 4,0 | GULF OF CALIFORNIA | enxame (5 tremores de 3,0 ou mais em 23 h, quando o esperado era 0,26) | 0,01 | não | candidato |
+| 19/11 02:11 | Enxame | 4,9 | 36 km NNE of Kilimatinde, Tanzania | enxame (7 tremores de 3,9 ou mais em 18 h, quando o esperado era 0,03) | 0,08 | não | encerrado |

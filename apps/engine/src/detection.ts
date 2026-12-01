@@ -30,14 +30,12 @@ import {
   type PlateData,
   type QuakeObservation,
   type SeismicEvent,
-  type SeismicityGrid,
 } from "@atlas/domain";
 import { loadMomentIds, loadMoments, loadObservations, loadObservationsByKeys, saveMoments, transaction, type Db, type StoredMoment } from "./db.ts";
 
 const DAY = 86_400_000;
 
 export interface ContextData {
-  grid: SeismicityGrid;
   cities: CityIndex;
   marine: MarineArea[];
   countries: Country[];
@@ -47,7 +45,6 @@ export interface ContextData {
 }
 
 const CONTEXT_FILES = [
-  ["usgs", "seismicity-m45-1973-2026.json"],
   ["geonames", "cities15000.json"],
   ["naturalearth", "marine-areas.json.gz"],
   ["naturalearth", "countries.json.gz"],
@@ -60,9 +57,8 @@ export async function loadContextData(fixturesDir: string): Promise<ContextData>
   const hash = createHash("sha256");
   for (const bytes of raw) hash.update(bytes);
   const json = (bytes: Buffer, gzip: boolean) => JSON.parse((gzip ? gunzipSync(bytes) : bytes).toString("utf8"));
-  const [grid, cities, marine, countries, plates, history] = raw.map((bytes, i) => json(bytes, CONTEXT_FILES[i]![1].endsWith(".gz")));
+  const [cities, marine, countries, plates, history] = raw.map((bytes, i) => json(bytes, CONTEXT_FILES[i]![1].endsWith(".gz")));
   return {
-    grid: grid as SeismicityGrid,
     cities: indexCities((cities as { cities: City[] }).cities),
     marine: marineAreas(marine),
     countries: (countries as { countries: Country[] }).countries,
@@ -137,7 +133,7 @@ export const summarize = (moment: Moment, description: MomentDescription, inFeed
 export const pageEvents = (events: readonly SeismicEvent[]): MomentPage["events"] => events.map(({ id, time, position, depthKm, magnitude, sources }) => ({ id, time, position, depthKm, magnitude, sources }));
 
 export function detectIn(observations: readonly QuakeObservation[], data: ContextData, now: number) {
-  const result = detect(observations, { grid: data.grid, cities: data.cities, now });
+  const result = detect(observations, { history: data.history, cities: data.cities, now });
   return { events: result.events.length, moments: result.moments, withheld: result.withheld, retired: [] as Moment[], feed: selectForFeed(result.moments) };
 }
 
@@ -169,7 +165,8 @@ export async function planDetection(db: Db, data: ContextData, now: number): Pro
     loadObservationsByKeys(db, [...frozenKeys]),
   ]);
   const observations = unique([...windowed, ...carried]).filter((observation) => !frozenKeys.has(observationKey(observation)));
-  const result = detect(observations, { grid: data.grid, cities: data.cities, now });
+  const knownMains = frozen.map(({ moment }) => ({ time: moment.anchor.time, magnitude: moment.anchor.magnitude, position: moment.anchor.position }));
+  const result = detect(observations, { history: data.history, cities: data.cities, now, windowFrom: since, knownMains });
   const previous = active.map((row) => row.moment);
   const known = new Set(previous.map((moment) => moment.id));
   const reserved = new Set(allIds.filter((id) => !known.has(id)));
@@ -186,7 +183,7 @@ export async function planDetection(db: Db, data: ContextData, now: number): Pro
     const before = byId.get(moment.id) ?? null;
     const inFeed = moment.stage !== "retired" && feed.has(moment.id);
     const fresh = events !== null && (always || !isCurrent(data, moment, before?.description ?? null));
-    const description = fresh ? describeWith(data, moment, momentEvents(moment, events), CLUSTERING.minMagnitude) : (before?.description ?? null);
+    const description = fresh ? describeWith(data, moment, momentEvents(moment, events), CLUSTERING.countFloor) : (before?.description ?? null);
     if (before && before.inFeed === inFeed && canonical(before.moment) === canonical(moment) && canonical(before.description) === canonical(description)) return;
     rows.push({ moment, inFeed, description });
   };

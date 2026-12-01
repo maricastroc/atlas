@@ -1,6 +1,7 @@
-import { clusterEvents, dominance, poissonTail, type Cluster } from "./cluster.ts";
-import { annualRate, exposedPopulation, feltRadiusKm, type CityIndex, type SeismicityGrid } from "./context.ts";
-import { confirmed, fuseObservations, type SeismicEvent } from "./event.ts";
+import { CLUSTERING, clusterEvents, dominance, poissonTail, type Cluster, type Quake } from "./cluster.ts";
+import { largestCity, type CityIndex } from "./context.ts";
+import { confirmed, distanceKm, fuseObservations, type SeismicEvent } from "./event.ts";
+import { historyUntil, localHistory, parentOf, type HistoryCatalog } from "./history.ts";
 import type { Moment, MomentKind, MomentReason, MomentStage, ScoreFactors } from "./moment.ts";
 import type { QuakeObservation } from "./observation.ts";
 
@@ -12,10 +13,15 @@ export const RULES = {
   strongMagnitude: 6,
   rareYears: 5,
   rareMagnitude: 4,
-  rareAloneMagnitude: 4.8,
-  rarePopulation: 20_000,
   exposedMagnitude: 4.5,
-  exposedPopulation: 500_000,
+  bigCity: 500_000,
+  nearKm: [
+    { from: 6, km: 200 },
+    { from: 5, km: 100 },
+    { from: 0, km: 50 },
+  ],
+  significance: 600,
+  pagerAlerts: ["yellow", "orange", "red"],
   sequenceMagnitude: 5,
   sequenceAftershocks: 5,
   sequenceDominance: 0.5,
@@ -32,9 +38,11 @@ export const RULES = {
 };
 
 export interface DetectionContext {
-  grid: SeismicityGrid;
+  history: HistoryCatalog;
   cities: CityIndex;
   now: number;
+  windowFrom?: number;
+  knownMains?: readonly Quake[];
 }
 
 interface Assessment {
@@ -43,14 +51,21 @@ interface Assessment {
   evidence: Record<string, number>;
 }
 
-export function assess(event: SeismicEvent, context: DetectionContext): Assessment {
-  const rate = annualRate(context.grid, event.position, event.magnitude);
-  const returnYears = 1 / rate;
-  const radius = feltRadiusKm(event.magnitude);
-  const { population } = exposedPopulation(context.cities, event.position, event.depthKm, radius);
+export const nearKm = (magnitude: number) => RULES.nearKm.find((band) => magnitude >= band.from)!.km;
+
+const pagerLevel = (event: SeismicEvent) => RULES.pagerAlerts.indexOf(event.alertLevel ?? "") + 1;
+
+export const significant = (event: SeismicEvent) => (event.significance ?? 0) > RULES.significance || pagerLevel(event) > 0;
+
+export function assess(event: SeismicEvent, firstTime: number, context: DetectionContext, aftershock = false): Assessment {
+  const local = localHistory(context.history, event.position, event.magnitude, historyUntil(context.history, firstTime));
+  const returnYears = local ? local.returnYears : 0;
+  const near = nearKm(event.magnitude);
+  const city = largestCity(context.cities, event.position, event.depthKm, near);
+  const population = city ? city.city[2] : 0;
   const factors: ScoreFactors = {
     intensity: clamp((event.magnitude - 3.5) / 4),
-    localRarity: clamp(Math.log10(returnYears / 0.1) / Math.log10(500)),
+    localRarity: aftershock ? 0 : clamp(Math.log10(returnYears / 0.1) / Math.log10(500)),
     exposure: clamp(Math.log10(Math.max(population, 1) / 10_000) / 3),
     confidence: confirmed(event) ? 1 : 0.8,
   };
@@ -60,9 +75,12 @@ export function assess(event: SeismicEvent, context: DetectionContext): Assessme
     score: Math.round(score * 1000) / 1000,
     evidence: {
       magnitude: event.magnitude,
-      returnYears: Math.round(returnYears * 100) / 100,
-      feltRadiusKm: Math.round(radius),
-      population,
+      ...(local ? { returnYears: Math.round(returnYears * 10) / 10, historyCount: local.count, historyMagnitude: local.magnitude, historySince: local.since } : {}),
+      nearKm: near,
+      ...(city ? { cityPopulation: population, cityDistanceKm: Math.round(city.distanceKm) } : {}),
+      ...(event.significance != null ? { significance: event.significance } : {}),
+      ...(event.feltReports ? { feltReports: event.feltReports } : {}),
+      ...(pagerLevel(event) > 0 ? { pagerLevel: pagerLevel(event) } : {}),
     },
   };
 }
@@ -70,14 +88,9 @@ export function assess(event: SeismicEvent, context: DetectionContext): Assessme
 export function notableReasons(event: SeismicEvent, evidence: Record<string, number>): MomentReason[] {
   const reasons: MomentReason[] = [];
   if (event.magnitude >= RULES.strongMagnitude) reasons.push("strong");
-  if (
-    evidence.returnYears! >= RULES.rareYears &&
-    event.magnitude >= RULES.rareMagnitude &&
-    (event.magnitude >= RULES.rareAloneMagnitude || evidence.population! >= RULES.rarePopulation)
-  ) {
-    reasons.push("rare");
-  }
-  if (event.magnitude >= RULES.exposedMagnitude && evidence.population! >= RULES.exposedPopulation) reasons.push("exposed");
+  if (evidence.returnYears! >= RULES.rareYears && event.magnitude >= RULES.rareMagnitude && evidence.cityPopulation !== undefined) reasons.push("rare");
+  if (event.magnitude >= RULES.exposedMagnitude && (evidence.cityPopulation ?? 0) >= RULES.bigCity) reasons.push("exposed");
+  if (significant(event)) reasons.push("significant");
   return reasons;
 }
 
@@ -121,13 +134,15 @@ function strongestBurst(peers: readonly SeismicEvent[], ratePerYear: number): Bu
 export function classifyCluster(cluster: Cluster, context: DetectionContext): ClusterVerdict {
   const { main, events } = cluster;
   const gap = dominance(cluster);
-  const aftershocks = events.filter((event) => event.time > main.time);
+  const aftershocks = events.filter((event) => event.time > main.time && event.magnitude >= CLUSTERING.countFloor);
+  const smaller = events.filter((event) => event.time > main.time && event.magnitude < CLUSTERING.countFloor).length;
   const first = events[0]!.time;
   const last = events[events.length - 1]!.time;
   const largestOther = events.filter((event) => event !== main).reduce((best, event) => Math.max(best, event.magnitude), -Infinity);
   const evidence: Record<string, number> = {
     events: events.length,
     aftershocks: aftershocks.length,
+    smallerAftershocks: smaller,
     dominance: Math.round(gap * 100) / 100,
     largestOther,
     durationHours: Math.round(((last - first) / HOUR) * 10) / 10,
@@ -138,7 +153,8 @@ export function classifyCluster(cluster: Cluster, context: DetectionContext): Cl
   if (main.magnitude >= RULES.swarmMagnitude && gap < RULES.sequenceDominance) {
     const floor = main.magnitude - RULES.swarmPeerRange;
     const peers = events.filter((event) => event.magnitude >= floor);
-    const burst = strongestBurst(peers, annualRate(context.grid, main.position, floor));
+    const background = localHistory(context.history, main.position, floor, historyUntil(context.history, events[0]!.time));
+    const burst = background ? strongestBurst(peers, background.rate) : null;
     if (burst && burst.probability < RULES.swarmProbability) {
       const members = events.filter((event) => event.time >= burst.from);
       const anchor = members.reduce((best, event) => (event.magnitude > best.magnitude ? event : best));
@@ -203,23 +219,40 @@ export function detect(observations: readonly QuakeObservation[], context: Detec
   const moments: Moment[] = [];
   const withheld: Moment[] = [];
   const grouped = new Set<string>();
+  const windowFrom = context.windowFrom ?? events.reduce((first, event) => Math.min(first, event.time), Infinity);
+  const worth = (event: SeismicEvent) => event.magnitude >= RULES.rareMagnitude || significant(event);
+  const inherited = (main: SeismicEvent, members: readonly SeismicEvent[]) => {
+    if (!worth(main)) return false;
+    const parent = parentOf(context.history, main, windowFrom, context.knownMains);
+    if (!parent) return false;
+    const assessment = assess(main, members[0]!.time, context, true);
+    const reasons = notableReasons(main, assessment.evidence).filter((reason) => reason !== "rare");
+    const evidence = { parentMagnitude: parent.magnitude, parentTime: parent.time, parentDistanceKm: Math.round(distanceKm(parent.position, main.position)) };
+    if (reasons.length > 0) moments.push(moment("notable", reasons, main, members, assessment, evidence, context.now));
+    return true;
+  };
   for (const cluster of clusterEvents(events)) {
+    for (const event of cluster.events) grouped.add(event.id);
+    if (inherited(cluster.main, cluster.events)) continue;
     const verdict = classifyCluster(cluster, context);
-    if (!verdict.kind) continue;
-    const assessment = assess(verdict.anchor, context);
-    const reasons: MomentReason[] = [verdict.kind, ...notableReasons(verdict.anchor, assessment.evidence)];
-    const found = moment(verdict.kind, reasons, verdict.anchor, verdict.members, assessment, verdict.evidence, context.now);
-    if (verdict.kind === "swarm" && !RULES.publishSwarms) {
+    if (verdict.kind) {
+      const assessment = assess(verdict.anchor, verdict.members[0]!.time, context);
+      const reasons: MomentReason[] = [verdict.kind, ...notableReasons(verdict.anchor, assessment.evidence)];
+      const found = moment(verdict.kind, reasons, verdict.anchor, verdict.members, assessment, verdict.evidence, context.now);
+      if (verdict.kind === "sequence" || RULES.publishSwarms) {
+        moments.push(found);
+        continue;
+      }
       withheld.push(found);
-      for (const event of verdict.members) if (event !== verdict.anchor) grouped.add(event.id);
-      continue;
     }
-    moments.push(found);
-    for (const event of verdict.members) grouped.add(event.id);
+    if (!worth(cluster.main)) continue;
+    const assessment = assess(cluster.main, cluster.events[0]!.time, context);
+    const reasons = notableReasons(cluster.main, assessment.evidence);
+    if (reasons.length > 0) moments.push(moment("notable", reasons, cluster.main, cluster.events, assessment, verdict.kind ? {} : verdict.evidence, context.now));
   }
   for (const event of events) {
-    if (grouped.has(event.id) || event.magnitude < RULES.rareMagnitude) continue;
-    const assessment = assess(event, context);
+    if (grouped.has(event.id) || !worth(event) || inherited(event, [event])) continue;
+    const assessment = assess(event, event.time, context);
     const reasons = notableReasons(event, assessment.evidence);
     if (reasons.length > 0) moments.push(moment("notable", reasons, event, [event], assessment, {}, context.now));
   }
@@ -231,7 +264,7 @@ export function selectForFeed(moments: readonly Moment[]): Set<string> {
   const selected = new Set<string>();
   const byDay = new Map<string, Moment[]>();
   for (const candidate of moments) {
-    if (candidate.score < RULES.minScore && !candidate.reasons.includes("strong")) continue;
+    if (candidate.score < RULES.minScore && !candidate.reasons.includes("strong") && !candidate.reasons.includes("significant")) continue;
     const key = `${new Date(candidate.anchor.time).toISOString().slice(0, 10)}:${candidate.kind}`;
     const list = byDay.get(key);
     if (list) list.push(candidate);

@@ -257,3 +257,71 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 - **Hipótese testada:** a linha escura no meridiano de 180° vinha das camadas do deck.gl. Medição: capturas com a noite desligada e com o deck.gl inteiro desligado. A linha continuou nas duas, e sumiu só com o fundo puro. Desligar o contorno da água também não resolveu.
 - **Decisão:** a causa está no MapLibre ao desenhar as imagens da NASA no antimeridiano. Pelo tempo fechado da investigação, a correção fica para a onda 3, junto com o resto de R12.
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.1, réplicas e sequências
+
+### D37. Réplicas pela janela clássica, com o raio da ruptura e contadas a partir de 4
+
+- **Decisão:** o agrupamento usa a janela de Gardner e Knopoff sem encadeamento, do maior tremor para o menor. A partir de M7,5, o raio das réplicas cresce até o comprimento de ruptura de Wells e Coppersmith (1994). Os tremores anteriores ficam em até 14 dias e na distância clássica. Uma sequência exige 5 réplicas de magnitude 4 ou mais, e o texto conta a partir de 4 (4,5 e 6,5 no Arquivo, conforme o catálogo). Um notável leva o grupo inteiro, e nenhuma réplica vira momento à parte.
+- **Por quê:** o encadeamento juntava anos de atividade (N1), e as contagens a partir de 2,5 mediam a densidade das redes locais, não o tremor (N2). No mês de teste, 151 das 156 réplicas do Panamá só vinham do EMSC.
+- **Medido:**
+  - Raio cheio da ruptura contra metade: em Sumatra 2004 a atividade segue alta até 850 km. Em Tōhoku e no Chile 2010, volta ao normal depois de 400 km, e o raio cheio inclui uns 6% de tremores comuns.
+  - No Arquivo, nenhum dos 1.717 tremores de 7 ou mais fica sem momento.
+  - Na lista de 30 dias, os momentos publicáveis vão de 41 para 36.
+- **Detalhes:** ficha 4.5 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.2, raridade e histórico
+
+### D38. Raridade e histórico numa busca só, sem réplicas e com margem
+
+- **Decisão:** a raridade da pontuação, a frase de histórico e o motivo da lista de revisão vêm da mesma busca no catálogo histórico do USGS. Ela conta só tremores principais, separados pelo agrupamento da D37, de magnitude igual ou maior, a até 300 km, nos anos em que o catálogo é completo para a magnitude, até uma hora antes do momento. Um tremor é raro quando o limite inferior de 90% do período de retorno passa de 5 anos. Abaixo de 4,5, a comparação é com 4,5, e a taxa desce por Gutenberg e Richter. A grade de frequência separada sai do repositório.
+- **Por quê:** a raridade e o histórico eram duas contas sobre o mesmo catálogo e se contradiziam (R7). Tual saía raro, um a cada 9,7 anos, com um 6,7 na mesma área em 2025. Sem nenhum tremor por perto, o número vinha só de uma suposição fixa, como os 429 anos de Watson Lake.
+- **Medido:**
+  - Raio de 200 km contra 300 km nos casos de referência: com 200 km, as contagens de 6 ou mais caem para 0 a 3 e o limite vira quase só margem. A dorsal Pacífico-Antártica tem 1 principal a até 200 km e 8 a até 300 km.
+  - Tirar as réplicas leva 1,1 s para os 296.933 tremores do catálogo. Perto de Hasaki, 70 tremores de 6,1 ou mais viram 32 sequências.
+  - Na lista de 30 dias, os momentos publicáveis vão de 36 para 29. No Arquivo, de 15.690 para 13.530, sem nenhum tremor de 7 ou mais fora de um momento.
+- **Detalhes:** ficha 4.6 em [como-funciona.md](como-funciona.md).
+
+### D39. Réplicas de terremotos fora da vista do ao vivo, pelo catálogo já carregado
+
+- **Decisão:** antes de classificar um grupo do ao vivo, a detecção procura um terremoto maior em cuja janela de réplicas (D37) o principal do grupo caia, entre os principais do catálogo histórico anteriores aos 37 dias e os principais dos momentos congelados. Se achar, o grupo é uma réplica: nunca sequência, enxame ou "raro", e só vira momento pela relevância própria, com o texto dizendo de qual terremoto é réplica.
+- **Por quê:** a detecção só vê 37 dias, e tira os tremores dos momentos congelados. Uma réplica de um terremoto fora dessa vista virava momento próprio, contra a regra da D37. No mês de teste, eram 8 dos 29 momentos, como o 6,7 de Yelizovo, réplica do 8,8 da Kamchatka em 2025.
+- **Como ficou simples:** usa o catálogo e o agrupamento que a D38 já carrega, e a lista de momentos congelados que a detecção já lê. Nenhum dado novo, nenhuma consulta nova.
+- **Medido:** 5 das 8 réplicas ficam por relevância própria (4 fortes e Tsunagi, pela gente perto). Ruteng, Panamá e Puerto Madero saem. Os momentos publicáveis vão de 29 para 26, e os enxames suspensos de 10 para 5.
+- **Detalhes:** ficha 4.5 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.3, relevância
+
+### D40. Relevância pelo impacto que o USGS observa e pela maior cidade perto do foco
+
+- **Decisão:** um tremor também vira momento quando o USGS o chama de significativo (significância acima de 600) ou dá alerta PAGER amarelo ou mais. A soma da população no raio de percepção sai. No lugar dela entra a maior cidade a até 50, 100 ou 200 km do foco, conforme a magnitude: "perto de cidade grande" com 500 mil habitantes ou mais, e "raro" só se houver alguma cidade a essa distância. A população segue só por dentro, como pedia a decisão B do plano, que estava em aberto e segue a recomendação.
+- **Por quê:** os critérios deixavam de fora tremores sentidos por muita gente e deixavam entrar raros onde ninguém mora (R6). A soma no raio inflava com bairros e zerava com a profundidade (N3).
+- **Conferido:** o corte de 600 e a fórmula da significância, em earthquake.usgs.gov/earthquakes/browse/significant.php, em 01/12/2026.
+- **Medido:**
+  - Os 14 tremores do mês com 500 relatos ou mais são americanos. Uma regra própria de relatos só pegaria tremores americanos, 9 deles pequenos, da região de Los Angeles. Por isso o corte é o do USGS.
+  - Com o raio de percepção antigo, Ürümqi ficava de fora por 3 km. Com cidade grande de 1 milhão, saíam Tsunagi e Chaparral.
+  - Na lista de 30 dias, os momentos vão de 26 para 32, 1,1 por dia, e o teto diário não é atingido. Entram quatro dos cinco esquecidos do diagnóstico. Lea Hill fica de fora, com significância 489.
+- **Detalhes:** ficha 4.7 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.4, lugar
+
+### D41. Título pela cidade de referência, mar pela região da fonte
+
+- **Decisão:** o título usa a cidade que pesa mais quando a população é dividida pelo quadrado da distância, buscada primeiro até 50, 100 ou 200 km, conforme a magnitude, e depois até 300 km, no país do epicentro quando ele está em terra. No mar, sem cidade até 300 km, usa a região que o USGS ou o EMSC mandam, traduzida por uma tabela das regiões que apareceram, e o nome do oceano só em último caso. A frase do texto continua com a cidade mais próxima.
+- **Por quê:** a cidade mais próxima dava bairros e cidades pequenas no lugar das que o leitor conhece, e o mar longe de cidades dava "no Oceano Pacífico" para Tōhoku (R1, R2).
+- **Medido:** a maior cidade da faixa escolhia San Jose para São Francisco 1906. População ÷ distância escolhia Tóquio para Noto. Com o quadrado da distância e a faixa por magnitude, os cinco casos de referência saem certos. No Arquivo, os títulos com "Oceano" vão de 3.189 para 2.022.
+- **Fica para depois:** a região Flinn-Engdahl calculada pelas coordenadas, para o Arquivo. Exige um arquivo novo, a tabela de 1995, e por isso fica para a sua decisão.
+- **Detalhes:** ficha 4.8 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.5, placas
+
+### D42. Placas na forma reduzida, com o interior de volta por três condições medidas
+
+- **Decisão:** a frase de placas continua só para tremores a menos de 70 km de profundidade. Perto de uma fronteira, a até 150 km, vale o tipo do trecho mais próximo, e a subducção ganha quando está a até 25 km a mais. "No interior da placa" volta só a mais de 300 km de qualquer fronteira, com menos de 20 tremores principais de 4,5 ou mais a até 300 km desde 2000, e nenhum de 7 ou mais desde 1900.
+- **Por quê:** a forma reduzida da onda 1 tirou os erros dos tremores profundos (N4). Faltava saber quando o "interior" é verdade sem chamar de interior faixas largas de colisão, e conferir os tipos com casos conhecidos.
+- **Medido:**
+  - A distância sozinha não serve: o Tian Shan fica a 1.476 km de uma fronteira do PB2002, mais que o Congo e a Índia central.
+  - A atividade separa: de 0 a 14 tremores em 12 interiores, de 62 a 520 em 10 lugares de faixas de colisão. A Mongólia, com 13, sai pela condição do 7 ou mais.
+  - A subducção sem limite trocava a falha de Mendocino por uma fossa a 59 km. Com 25 km, mudam 15 dos 329 tremores rasos do mês, quase todos empates.
+- **Fica como limite:** o tipo vem do modelo, e erra na Turquia em 2023 e no sul da China.
+- **Detalhes:** ficha 4.9 em [como-funciona.md](como-funciona.md).

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -123,8 +123,25 @@ async function plates() {
   });
 }
 
+async function yearly(year: number): Promise<string> {
+  const path = join(catalog, `m45-${year}.csv`);
+  if (existsSync(path)) return path;
+  await mkdir(catalog, { recursive: true });
+  const end = year === Number(HISTORY_END.slice(0, 4)) ? HISTORY_END : `${year + 1}-01-01`;
+  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=${year}-01-01&endtime=${end}&minmagnitude=4.5&eventtype=earthquake&orderby=time-asc`;
+  const response = await fetch(url, { headers: { "user-agent": userAgent } });
+  if (response.status !== 200) throw new Error(`m45-${year}.csv: HTTP ${response.status}. Not retrying.`);
+  const body = await response.text();
+  if (body.trim().split("\n").length > 19_990) throw new Error(`m45-${year}.csv: the query limit was reached`);
+  await writeFile(path, body);
+  console.log(`downloaded m45-${year}.csv`);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  return path;
+}
+
 async function history() {
-  const files = [await cached("m65-1900-1972.csv"), ...(await readdir(catalog)).filter((name) => /^m45-\d{4}\.csv$/.test(name)).sort().map((name) => join(catalog, name))];
+  const files = [await cached("m65-1900-1972.csv")];
+  for (let year = 1973; year <= Number(HISTORY_END.slice(0, 4)); year++) files.push(await yearly(year));
   const rows: number[] = [];
   for (const file of files) {
     const lines = (await readFile(file, "utf8")).trim().split("\n");
