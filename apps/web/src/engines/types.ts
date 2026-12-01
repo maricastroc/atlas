@@ -3,6 +3,8 @@ import type { Look } from "./maplibre/looks";
 
 export type EngineName = "maplibre";
 
+export const MARK_LIFT_M = 2000;
+
 export interface ArchiveBuffer {
   positions: Float32Array;
   radii: Float32Array;

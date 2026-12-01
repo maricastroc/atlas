@@ -2,7 +2,9 @@ import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { graticule, type Look } from "./looks";
 
 const font = ["Noto Sans Regular"];
-const gibs = (layer: string) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`;
+export const GIBS = (layer: string, z: number | string, y: number | string, x: number | string) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`;
+
+const gibs = (layer: string) => `gibs://${layer}/{z}/{y}/{x}`;
 
 type Paint = Record<string, Record<string, unknown>>;
 

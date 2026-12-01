@@ -2,16 +2,16 @@ import { lonLatToUnit, quakeRadiusPx, smallCircle, type CameraPose, type LonLat,
 import { TripsLayer } from "@deck.gl/geo-layers";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
-import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import { addProtocol, Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PALETTE, PULSE_MAX_AGE, PULSE_PERIOD_MS, quakeOpacity } from "../palette";
-import { webglInfo, type ArchiveBuffer, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
+import { MARK_LIFT_M, webglInfo, type ArchiveBuffer, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
 import { cameraToPose, lightPositionForSun, poseToCamera } from "./camera";
 import { AtmosphereLayer } from "./atmosphere-layer";
 import { NightLayer } from "./night-layer";
 import { TrailLinesLayer } from "./trail-lines-layer";
 import { vigilia } from "./looks";
-import { applyLook, atlasStyle, FIRST_LABEL_LAYER, lookPaint } from "./style";
+import { applyLook, atlasStyle, FIRST_LABEL_LAYER, GIBS, lookPaint } from "./style";
 
 const STATION_TRAIL_POINTS = 13;
 
@@ -65,9 +65,32 @@ function archiveAttributes(archive: ArchiveBuffer, rgb: readonly [number, number
   return { length: shape.length, attributes: { ...shape.attributes, getFillColor: { value: fill, size: 4, normalized: true }, getLineColor: { value: line, size: 4, normalized: true } } };
 }
 
+let gibsReady = false;
+
+function registerGibs() {
+  if (gibsReady) return;
+  gibsReady = true;
+  addProtocol("gibs", async (params, abort) => {
+    const [layer, z, y, x] = params.url.slice("gibs://".length).split("/") as [string, string, string, string];
+    const response = await fetch(GIBS(layer, z, y, x), { signal: abort.signal });
+    if (!response.ok) throw new Error(`GIBS ${response.status}`);
+    const bitmap = await createImageBitmap(await response.blob());
+    const zoom = Number(z);
+    if (Number(x) !== 2 ** zoom - 1 || zoom < 4) return { data: bitmap };
+    const edge = 2 ** Math.max(0, zoom - 5) + 1;
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    context.drawImage(bitmap, bitmap.width - edge - 1, 0, 1, bitmap.height, bitmap.width - edge, 0, edge, bitmap.height);
+    bitmap.close();
+    return { data: await createImageBitmap(canvas) };
+  });
+}
+
 export const createEngine: CreateEngine = async (container, data, options) => {
   const debug = new Set(new URLSearchParams(location.search).get("debug")?.split(",") ?? []);
   setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+  registerGibs();
   const glStats = debug.has("glstats") ? installGlStats() : null;
   let statFrames = 0;
   let look = options.look ?? vigilia;
@@ -182,7 +205,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     ];
   }
 
-  const depth = { depthCompare: debug.has("noDepth") ? ("always" as const) : ("less-equal" as const) };
+  const depth = { depthCompare: debug.has("noDepth") ? ("always" as const) : ("less-equal" as const), depthWriteEnabled: false };
 
   function classicMarks(phase: number, recent: QuakeDatum[]) {
     return [
@@ -224,7 +247,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         ? new PathLayer<{ path: LonLat[] }>({
             id,
             data: dashes(smallCircle(wave.origin, degrees, 360), on, off),
-            getPath: (d) => d.path as never,
+            getPath: (d) => d.path.map((point) => [point[0], point[1], MARK_LIFT_M]) as never,
             getColor: [...(look.wave ?? look.quake), Math.round(alpha * wave.strength)],
             getWidth: width,
             widthUnits: "pixels",
@@ -236,7 +259,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-halos",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius * 2.1,
         radiusUnits: "pixels",
         getFillColor: (d) => [...look.quake, Math.round(26 * d.opacity)],
@@ -246,7 +269,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-rings",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius,
         radiusUnits: "pixels",
         filled: false,
@@ -260,7 +283,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-cores",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => Math.max(1.1, d.radius * 0.2),
         radiusUnits: "pixels",
         getFillColor: (d) => [...look.quake, Math.round(255 * Math.min(1, d.opacity * 1.4))],
@@ -270,7 +293,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       !debug.has("noPulse") && new ScatterplotLayer<QuakeDatum>({
         id: "quake-pulses",
         data: recent,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius * (1.2 + 2.6 * phase),
         radiusUnits: "pixels",
         filled: false,
@@ -287,7 +310,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         new ScatterplotLayer<{ position: LonLat; reached: number }>({
           id: "seismic-stations",
           data: scene.stations,
-          getPosition: (d) => d.position,
+          getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
           getRadius: (d) => 2 + 1.1 * d.reached,
           radiusUnits: "pixels",
           stroked: true,

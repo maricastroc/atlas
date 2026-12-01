@@ -1,4 +1,5 @@
 import { angularDistance, DEG, EARTH_RADIUS_KM, type CameraPose, type LonLat } from "@atlas/core";
+import { MARK_LIFT_M } from "../engines/types";
 import { PLACE_RADIUS_KM, type ArchiveMode, type ArchivePoint, type MomentSummary } from "./data";
 
 const HALF_FOV = Math.tan((36.87 / 2) * DEG);
@@ -48,6 +49,7 @@ export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode, scale =
     const above = Math.max(0, point.magnitude - 6.5);
     positions[i * 3] = point.lon;
     positions[i * 3 + 1] = point.lat;
+    positions[i * 3 + 2] = MARK_LIFT_M;
     radii[i] = (2.2 + 3 * above ** 1.5) * scale;
     const weight = Math.min(1, above / 2.5);
     weights[i] = scale < 1 ? 0.25 + 0.6 * weight : weight;
