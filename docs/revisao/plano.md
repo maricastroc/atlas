@@ -5,7 +5,7 @@
 ## Andamento
 
 - **Onda 1:** feita em 30/11, seguindo por padrão a recomendação A (placas na forma reduzida). A decisão B fica para o processo 2.3. Fichas dos processos em [../como-funciona.md](../como-funciona.md), decisões D32 a D36 em [../decisoes.md](../decisoes.md), capturas em [capturas-onda-1](capturas-onda-1/). Ficaram de fora: a emenda em 180° (D36), a escolha da faixa azul (captura 08) e a sonda no Safari.
-- **Onda 2:** processo 2.1, réplicas e sequências, feito em 01/12. Ficha 4.5 em [../como-funciona.md](../como-funciona.md) e decisão D37. Processo 2.2, raridade e histórico numa busca só, feito em 01/12. Ficha 4.6 e decisão D38. Aprovado, com a correção das réplicas de tremores fora da vista do ao vivo (ficha 4.5, decisão D39). Processo 2.3, relevância, feito em 01/12, com a decisão B seguindo a recomendação. Ficha 4.7 e decisão D40. Aprovado. Processo 2.4, lugar e distâncias, feito em 01/12. Ficha 4.8 e decisão D41. Espera a sua leitura antes do processo 2.5.
+- **Onda 2:** processo 2.1, réplicas e sequências, feito em 01/12. Ficha 4.5 em [../como-funciona.md](../como-funciona.md) e decisão D37. Processo 2.2, raridade e histórico numa busca só, feito em 01/12. Ficha 4.6 e decisão D38. Aprovado, com a correção das réplicas de tremores fora da vista do ao vivo (ficha 4.5, decisão D39). Processo 2.3, relevância, feito em 01/12, com a decisão B seguindo a recomendação. Ficha 4.7 e decisão D40. Aprovado. Processo 2.4, lugar e distâncias, feito em 01/12. Ficha 4.8 e decisão D41. Aprovado. Processo 2.5, placas, feito em 01/12. Ficha 4.9 e decisão D42. Com ele a onda 2 termina, e espera a sua leitura antes da onda 3.
 
 ## Veredito
 

@@ -70,7 +70,7 @@ Tudo nesta tabela é calculado pelo Atlas, de forma determinística, a partir da
 | Raridade e histórico do lugar | Calculado | `packages/domain/src/history.ts` | Revisto no processo 2.2 (4.6) |
 | Destaque e pontuação | Calculado | `packages/domain/src/detect.ts` | Revisto no processo 2.3 (4.7) |
 | Lugar e distâncias | Calculado | `describe/place.ts`, `regions.ts`, `geodata.ts` | Revisto no processo 2.4 (4.8) |
-| Contexto de placas, só tremores rasos | Calculado | `describe/plates.ts` | Forma reduzida na onda 1, validação no processo 2.5 (5.5) |
+| Contexto de placas, só tremores rasos | Calculado | `describe/plates.ts` | Revisto no processo 2.5 (4.9) |
 | Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts` | Etapa 5 (5.6) |
 | Posição da Estação Espacial | Calculado | `packages/core/src/orbit.ts` | Sem mudança (5.7) |
 | Arquivo | Calculado | `apps/engine/src/archive.ts` | Revisto na onda 1 (5.8) |
@@ -94,6 +94,7 @@ Cada processo tem um número de versão em `packages/domain/src/versions.ts`. O 
 | Texto | 4 | Histórico sem réplicas, com a contagem e o último tremor. Sem "o mais forte desde" |
 | Texto | 5 | Uma réplica de terremoto anterior diz de qual, e conta os tremores seguintes sem chamá-los de réplicas dela |
 | Texto | 6 | Título com a cidade de referência, a região da fonte no mar longe de cidades, e o oceano só em último caso |
+| Texto | 7 | "No interior da placa" de volta sob três condições. Subducção preferida nos empates perto das fossas. A dorsal forma "crosta nova" |
 
 A versão 1 de cada processo é a descrita no diagnóstico.
 
@@ -576,7 +577,6 @@ Exemplo, São Francisco, 18/04/1906, M7,9, no mar a 9 km de Daly City. A faixa d
 - **Do outro lado da baía.** Noto 2024 sai "a 88 km de Toyama", do outro lado da baía de Toyama. Kanazawa, a capital da província, é um pouco maior, mas fica a 114 km e pesa dois terços do que pesa Toyama.
 - **Nome do GeoNames.** Os nomes vêm como no GeoNames, com cerca de 50 trocados à mão (Tóquio, Pequim). Golmud, na China, sai "Guōlèmùdé".
 - **Fronteiras.** O país vem dos polígonos de escala 1:50 milhões do Natural Earth. Perto de uma fronteira, o país pode sair trocado.
-- **Montagem mais lenta.** A busca da cidade de referência faz a montagem do Arquivo passar de 21 s para 46 s.
 
 **A validação.**
 
@@ -607,6 +607,77 @@ Resultado:
 
 **O código.** `describePlace`, `referenceCity`, `regionName` e `PLACE` em `packages/domain/src/describe/place.ts`; a tabela de regiões em `packages/domain/src/describe/regions.ts`; o fato da distância até a cidade do título em `packages/domain/src/describe/describe.ts`.
 
+### 4.9 Contexto de placas
+
+Revisto no processo 2.5 da onda 2, em 01/12/2026.
+
+**A pergunta.** Por que aqui? É a parte do texto que liga o tremor ao movimento das placas. Na versão 1, ela errava em tremores profundos: um 6,5 a 598 km sob Vanuatu saía "numa dorsal oceânica", e tremores a 125 e 175 km sob os Andes saíam "no interior da placa" (N4). A onda 1 deixou a frase só para tremores rasos e tirou o "interior". Este processo valida os tipos de fronteira e mede quando o "interior" pode voltar.
+
+**Os dados.** O modelo de placas PB2002 (Bird, 2003): 52 placas e os trechos de fronteira, cada um com uma classe que vem do movimento relativo das duas placas. E o catálogo histórico já sem réplicas (4.6).
+
+**O método.** A frase só aparece para tremores rasos, a menos de 70 km de profundidade.
+1. **Perto de uma fronteira,** a até 150 km: o tipo do trecho mais próximo. Se houver uma subducção até 25 km mais longe que esse trecho, vale a subducção.
+2. **No interior,** só quando valem as três condições:
+   - nenhuma fronteira a até 300 km;
+   - menos de 20 tremores principais de 4,5 ou mais a até 300 km desde 2000;
+   - nenhum de 7 ou mais a até 300 km desde 1900.
+   O texto diz a placa e a distância até a fronteira mais próxima, arredondada para centenas de quilômetros.
+3. Nos outros casos, nenhuma frase.
+
+**Como funciona.**
+1. O motor procura os trechos do PB2002 a até 150 km do epicentro e guarda o mais próximo, e também a subducção mais próxima.
+2. Se a subducção estiver a até 25 km a mais que o trecho mais próximo, ela vence. Perto das fossas, o modelo tem trechos curtos de outros tipos colados à fossa.
+3. Sem fronteira a até 150 km, o motor conta, na mesma busca do processo 2.2, os tremores principais de 4,5 ou mais desde 2000 e os de 7 ou mais desde 1900 a até 300 km, e mede a distância até o trecho de fronteira mais próximo.
+4. Se o lugar passar nas três condições, o texto diz "no interior da placa".
+
+Exemplo, Bahia, 30/08/2020, M4,6, a 10 km de profundidade. Não há fronteira a até 150 km, e a mais próxima, a dorsal entre as placas Africana e Sul-Americana, fica a 1.887 km. Há 1 tremor principal de 4,5 ou mais a até 300 km desde 2000, e nenhum de 7 ou mais desde 1900. O texto diz: "O epicentro fica no interior da placa Sul-Americana, a cerca de 1.900 km da fronteira de placas mais próxima."
+
+Exemplo, Ürümqi, 22/11/2026, M5,0. A fronteira mais próxima do PB2002 fica a 1.476 km, mais longe que a do Congo. Mas há 106 tremores principais de 4,5 ou mais a até 300 km desde 2000: é a cordilheira do Tian Shan, uma faixa larga de deformação. Não há frase.
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Profundidade | Menos de 70 km | A partir daí, quase todos os tremores acontecem dentro da placa que afundou no manto. A fronteira da superfície não os explica (onda 1) |
+| Fronteira perto | Até 150 km | O valor da onda 1. Os casos de referência ficam a até 137 km do seu trecho (Tōhoku) |
+| Preferência pela subducção | Até 25 km a mais | Medido: no mar do Peru, a "fenda" do modelo fica a 42 km e a fossa a 45 km. Sem limite, a falha de Mendocino, a 13 km, perdia para uma fossa a 59 km. Com 25 km, mudam 15 dos 329 tremores rasos do mês, quase todos empates em junções |
+| Interior: distância | Mais de 300 km de qualquer fronteira | Medido: a distância sozinha não separa interior de faixa de colisão. O Tian Shan fica a 1.476 km de uma fronteira, mais que o Congo (763 km) e a Índia central (717 km). A distância só evita chamar de interior um lugar logo depois dos 150 km |
+| Interior: atividade | Menos de 20 tremores principais de 4,5 ou mais desde 2000, a até 300 km | Medido em 12 interiores conhecidos (de 0 a 14) e 10 lugares em faixas de colisão do Tibete, do Tian Shan, do Irã e da China (de 62 a 520). É a mesma busca da raridade |
+| Interior: grandes tremores | Nenhum de 7 ou mais desde 1900, a até 300 km | Separa a Mongólia, quieta hoje (13 tremores desde 2000) mas com um 8,3 em 1905. Nenhum dos 12 interiores tem um 7 |
+
+**Os limites.**
+- **O tipo vem do modelo.** A classe de cada trecho sai do movimento relativo das placas no PB2002, e nem sempre bate com a falha que rompeu. Na Turquia, em 2023, o modelo diz que as placas da Anatólia e Arábica se aproximam ali. O terremoto foi um deslizamento lateral na Falha da Anatólia Oriental.
+- **Placas pequenas na China.** As fronteiras da placa do Yangtzé são do modelo, numa região de deformação espalhada. Os tremores de Xunchang e Weining saem "numa fenda", e a deformação ali é de compressão e deslizamento.
+- **Arquivo sem profundidade.** O catálogo histórico não traz a profundidade, então nenhum momento do Arquivo tem frase de placas. Isso já era assim desde a onda 1.
+- **Intermediários e profundos sem explicação.** Abaixo de 70 km, o texto diz só a classe de profundidade. A explicação pela placa que afunda fica para a ficha "Profundidade".
+- **A atividade usa o catálogo inteiro,** até 28/11/2026, porque o interior é uma propriedade do lugar, e não do momento.
+- **Mudança de nome.** A dorsal agora "forma crosta nova", e não "fundo de mar novo", porque na Islândia a dorsal está em terra.
+
+**A validação.**
+
+Casos de referência:
+
+| Caso | Esperado | Obtido |
+|---|---|---|
+| Vanuatu, 23/11/2026, M6,5 a 598 km | Nenhuma fronteira de superfície | Sem frase de placas, só "um tremor profundo" |
+| Argentina, a 175 km | Nenhum "interior" | Sem frase de placas, pela regra dos 70 km. O grupo da Argentina não está mais entre os momentos do mês, mas Carhuamayo, a 125 km, confirma: só "profundidade intermediária" |
+| Islândia, Reykjanes 2023 | Dorsal entre as placas Euroasiática e Norte-Americana | Dorsal, a 5 km |
+| San Andreas, Pinnacles 2026 | Deslizamento lateral entre as placas do Pacífico e Norte-Americana | Igual, a 12 km |
+| Tibete, Yanglong 2026 | Nem fronteira nem interior | Sem frase: dezenas de tremores principais de 4,5 ou mais desde 2000 na região |
+| Bahia, 2020 | Interior da placa Sul-Americana | Igual, a cerca de 1.900 km da fronteira |
+
+Testes (`packages/domain/test/describe.test.ts`):
+- Islândia, San Andreas e a fossa do Peru com o tipo certo;
+- interior para a Bahia e o Congo, e nenhum interior para o Tibete, o Tian Shan e a Mongólia;
+- nenhuma frase de placas a partir de 70 km, e "no interior da placa" só sem fronteira a até 150 km.
+
+Resultado no banco local:
+- **Os momentos:** 22 dos 41 momentos têm o tipo de fronteira, 4 têm "no interior da placa" (Tanzânia, Namíbia, Congo e Índia central) e 15 não têm frase.
+- **No mês de teste,** San Juan, no Peru, passou de "numa fenda" para "numa zona de subducção".
+- A lista de momentos não muda.
+
+**O código.** `tectonicSetting`, `plateInterior`, `nearestBoundaryKm`, `INTERIOR`, `SUBDUCTION_MARGIN_KM` e os textos em `packages/domain/src/describe/plates.ts`; o parágrafo em `packages/domain/src/describe/describe.ts`.
+
 ## 5. Processos no estado atual
 
 Estes processos ainda não passaram pela revisão um a um. A descrição é do que roda hoje.
@@ -629,9 +700,7 @@ Revisto no processo 2.4. Ver 4.8.
 
 ### 5.5 Contexto de placas
 
-Desde a onda 1, só para tremores rasos, a menos de 70 km de profundidade, e só quando há uma fronteira do PB2002 a até 150 km. O texto diz o tipo do trecho (dorsal, falha transformante, subducção e outros). A partir de 70 km, o texto diz só a classe de profundidade, porque quase todos esses tremores acontecem dentro da placa que afundou no manto, e a fronteira da superfície não os explica. A frase "no interior da placa" saiu.
-
-**O que falta (processo 2.5).** Validar com casos conhecidos e medir a que distância de uma fronteira a frase "no interior da placa" pode voltar sem chamar de interior faixas largas de colisão, como o Tibete.
+Revisto no processo 2.5. Ver 4.9.
 
 ### 5.6 Ondas P e S na reconstituição
 

@@ -111,7 +111,7 @@ O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados 
 | Onde fica: no título, a cidade de referência, a de maior população dividida pelo quadrado da distância, a até 50, 100 ou 200 km e depois até 300 km; no mar longe de cidades, a região que a fonte manda, traduzida, ou o mar; na frase, a cidade mais próxima no mesmo país | Calculado | GeoNames, países e mares do Natural Earth, região Flinn-Engdahl das fontes |
 | Data com o ano e hora local, ou UTC no mar longe de cidades | Calculado | Fuso da cidade de referência |
 | Quantos tremores de magnitude igual ou maior houve num raio de 300 km, sem contar réplicas, e o último, ou que não houve nenhum, só nos anos em que o catálogo é completo. É a mesma busca da raridade | Calculado | Catálogo do USGS: magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026 |
-| Fronteira de placas mais próxima e o tipo dela, só para tremores a menos de 70 km de profundidade | Calculado | Modelo PB2002 (Bird, 2003) |
+| Fronteira de placas mais próxima e o tipo dela, só para tremores a menos de 70 km de profundidade, com a subducção preferida nos empates; ou "no interior da placa", longe de fronteiras, num lugar quieto e sem tremor de 7 ou mais desde 1900 | Calculado | Modelo PB2002 (Bird, 2003) e catálogo histórico do USGS |
 
 Os dados ficam em `fixtures/geonames`, `fixtures/naturalearth`, `fixtures/pb2002` e `fixtures/usgs/history.json.gz`, e são refeitos por `node scripts/context-data.ts`.
 
@@ -148,4 +148,5 @@ Num momento, a magnitude, o lugar e as contagens são observados. A frequência 
 - **Regiões só no ao vivo.** O catálogo histórico não tem nome de lugar, então tremores do Arquivo longe de cidades ficam com o nome do oceano. Regiões novas, fora da tabela de tradução, também. Detalhes em [como-funciona.md](como-funciona.md), 4.8.
 - **Sem agendador.** O ritmo é um temporizador dentro do processo. O `pg-boss`, previsto no plano, entra quando houver tarefa de verdade.
 - **Relatos quase só dos Estados Unidos.** A significância do USGS depende dos relatos abaixo de M6,3, e o formulário é pouco usado fora dos Estados Unidos. A cidade grande compensa em parte. Detalhes em [como-funciona.md](como-funciona.md), 4.7.
+- **Tipo de fronteira do modelo.** O tipo vem do movimento relativo das placas no PB2002 e pode não bater com a falha que rompeu, como na Turquia em 2023. Detalhes em [como-funciona.md](como-funciona.md), 4.9.
 - **Fontes.** USGS: domínio público. EMSC: CC BY 4.0, exige crédito. Conferido em 30/11/2026.

@@ -312,3 +312,16 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** a maior cidade da faixa escolhia San Jose para São Francisco 1906. População ÷ distância escolhia Tóquio para Noto. Com o quadrado da distância e a faixa por magnitude, os cinco casos de referência saem certos. No Arquivo, os títulos com "Oceano" vão de 3.189 para 2.022.
 - **Fica para depois:** a região Flinn-Engdahl calculada pelas coordenadas, para o Arquivo. Exige um arquivo novo, a tabela de 1995, e por isso fica para a sua decisão.
 - **Detalhes:** ficha 4.8 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.5, placas
+
+### D42. Placas na forma reduzida, com o interior de volta por três condições medidas
+
+- **Decisão:** a frase de placas continua só para tremores a menos de 70 km de profundidade. Perto de uma fronteira, a até 150 km, vale o tipo do trecho mais próximo, e a subducção ganha quando está a até 25 km a mais. "No interior da placa" volta só a mais de 300 km de qualquer fronteira, com menos de 20 tremores principais de 4,5 ou mais a até 300 km desde 2000, e nenhum de 7 ou mais desde 1900.
+- **Por quê:** a forma reduzida da onda 1 tirou os erros dos tremores profundos (N4). Faltava saber quando o "interior" é verdade sem chamar de interior faixas largas de colisão, e conferir os tipos com casos conhecidos.
+- **Medido:**
+  - A distância sozinha não serve: o Tian Shan fica a 1.476 km de uma fronteira do PB2002, mais que o Congo e a Índia central.
+  - A atividade separa: de 0 a 14 tremores em 12 interiores, de 62 a 520 em 10 lugares de faixas de colisão. A Mongólia, com 13, sai pela condição do 7 ou mais.
+  - A subducção sem limite trocava a falha de Mendocino por uma fossa a 59 km. Com 25 km, mudam 15 dos 329 tremores rasos do mês, quase todos empates.
+- **Fica como limite:** o tipo vem do modelo, e erra na Turquia em 2023 e no sul da China.
+- **Detalhes:** ficha 4.9 em [como-funciona.md](como-funciona.md).
