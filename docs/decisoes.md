@@ -388,3 +388,19 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Movimento reduzido:** voos instantâneos e numerais sem sequência.
 - **Medido:** Safari a 60 quadros por segundo no Arquivo e 59,9 em Agora.
 - **Detalhes:** [revisao/r13-arquivo.md](revisao/r13-arquivo.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: celular (R17)
+
+### D47. Nada sai da tela nem se sobrepõe no celular, e o Arquivo cabe acima do painel
+
+- **Decisão:**
+  - **Rótulos nas bordas.** A hora do eixo e os nomes das ondas viram para o lado de dentro quando sairiam da tela. As horas do eixo que encostariam em "AGORA" ou na borda perdem o rótulo, e a marca continua.
+  - **Relógio.** Fica em 12 px abaixo de 400 px de largura.
+  - **Telas baixas (até 500 px).** O título fica menor, a abertura sai e o cartão ganha a altura e a largura que precisa. Na horizontal, a fileira compacta de momentos vai para a linha do cabeçalho.
+  - **Fileira compacta.** O chip "∗" passa a dizer "Neste dia".
+  - **Arquivo no celular.** O globo é dimensionado para caber entre o relógio e o painel, e os anéis diminuem na mesma proporção, até 45%, com brilho menor.
+  - **Área segura.** A interface fica dentro da área segura do aparelho.
+  - **Giro do aparelho.** Ao girar, o globo volta ao enquadramento da cena.
+- **Por quê:** em 360 px o nome encostava no relógio. A hora, os nomes das ondas e os minutos da reconstituição saíam da tela. Deitado, o cartão perdia os números e os botões. No Arquivo, o globo ficava atrás do cabeçalho e os anéis formavam manchas brancas.
+- **Medido:** nenhum texto fora da tela em 390 e 360 px. Safari a 60 e 59 quadros por segundo.
+- **Detalhes:** [revisao/r17-celular.md](revisao/r17-celular.md).
