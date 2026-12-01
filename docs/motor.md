@@ -31,6 +31,8 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `pnpm engine migrate` | Só aplica as migrações |
 | `pnpm db:down` | Desliga o banco. Os dados ficam no volume `atlas-db` |
 
+**Leituras que resistem a uma queda do banco.** As leituras (`select`) tentam de novo até 4 vezes, com espera de 0,5, 1 e 1,5 s, quando a conexão cai ou o Postgres está em recuperação. As escritas nunca são repetidas (D49).
+
 **Um escritor por vez.** `collect`, `detect`, `backfill` e `rebuild` seguram uma trava no Postgres (`pg_try_advisory_lock`). Se um deles estiver rodando, os outros avisam e saem. `archive` tem a sua própria trava. `report`, `verify`, `status` e `serve` só leem.
 
 **Versão do Node.** Fixada em `.nvmrc`. Os nomes de países, a formatação de números e os fusos históricos vêm do ICU do Node, e o texto gravado guarda a versão usada.

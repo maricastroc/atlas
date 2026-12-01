@@ -419,3 +419,15 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** a janela do dia calmo é testada nas bordas. No Chrome do projeto, Agora e Arquivo a 60 quadros por segundo.
 - **Fica para o R19:** o coletor ficou 29 horas parado sem ninguém saber. O aviso a quem mantém o motor e a marca de fonte atrasada também no cartão de um momento entram no R19.
 - **Detalhes:** [revisao/r14-primeira-impressao.md](revisao/r14-primeira-impressao.md).
+
+## 2026-12-01 · Revisão da fase 1: defeitos de antes da publicação
+
+### D49. Marcas acima da superfície, emenda consertada na imagem e leituras que resistem a uma queda do banco
+
+- **Decisão:**
+  - **Marcas.** As marcas dos tremores, os anéis das ondas e as marcas do Arquivo não gravam profundidade e ficam 2 km acima da superfície do globo.
+  - **Emenda.** A camada do dia passa por um protocolo próprio que cobre a faixa escura no fim dos ladrilhos que terminam em 180°.
+  - **Banco.** No motor, as leituras tentam de novo até 4 vezes quando a conexão cai ou o banco está em recuperação. As escritas nunca são repetidas.
+- **Por quê:** os anéis quebrados vinham das marcas escondendo umas às outras e disputando profundidade com a superfície. A emenda vem das próprias imagens da NASA, com uma faixa sem dado que dobra de largura a cada zoom. A queda do motor vinha de um reinício de 4 s do Postgres.
+- **Fica para decidir:** os retângulos da Prancha, que aparecem durante a transição enquanto os ladrilhos do papel chegam.
+- **Detalhes:** [revisao/defeitos.md](revisao/defeitos.md).
