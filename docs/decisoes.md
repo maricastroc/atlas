@@ -439,5 +439,5 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 
 - **Decisão:** um endereço da coleta está atrasado quando a última busca bem-sucedida passou de três intervalos dele, com um mínimo de 15 minutos. O motor expõe isso em `GET /health` (200 ou 503) e no fim de `pnpm engine status`, que sai com código 1 quando há atraso. Na tela, com os registros atrasados, o relógio troca o "● Agora" por "Últimos registros há N", também quando há um momento atual.
 - **Por quê:** o coletor ficou 29 horas parado sem aviso, e a tela continuava dizendo "Agora".
-- **Fica do R19:** o `verify` das revisões e das capturas, o `report` só de leitura e o `rebuild` sem tocar nos momentos.
+- **O resto do R19** (`verify` das revisões e capturas, `report` só de leitura, `rebuild` sem tocar nos momentos e a trava de um escritor por vez) já estava feito num commit anterior desta revisão (`d2d991b`) e foi conferido no banco local. O R19 está completo.
 - **Detalhes:** [revisao/r19-coleta.md](revisao/r19-coleta.md).

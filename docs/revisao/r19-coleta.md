@@ -37,14 +37,18 @@ COLLECTION LATE
 
 ![Relógio com registros atrasados](capturas-onda-3/defeitos/comparar-relogio-atrasado.jpg)
 
-## O que fica do R19
+## O resto do R19
 
-Os outros pontos do R19 no diagnóstico continuam para depois:
-- o `verify` conferir também as revisões e a lista de capturas;
-- o `report` só ler;
-- o `rebuild` sem tocar nos momentos.
+Os outros pontos do R19 já estavam feitos num commit anterior desta revisão (`d2d991b`), mas o plano ainda os dava como pendentes. Conferi no código e no banco local em 01/12/2026:
 
-A trava de um escritor por vez já existe.
+| Ponto do diagnóstico | Situação |
+|---|---|
+| `verify` só conferia o catálogo | Confere o catálogo, as capturas e as revisões. No banco local, os três batem: 21.126 eventos, 38 capturas e 21.150 revisões |
+| `report` gravava momentos | Usa a detecção planejada, que só lê momentos. A única escrita possível é criar as tabelas, se faltarem |
+| `rebuild` apagava os momentos | Apaga só as observações, as revisões e as capturas, e mantém os momentos; a próxima detecção os reconcilia |
+| Dois comandos de escrita ao mesmo tempo | Cada um segura uma trava no Postgres (`pg_try_advisory_lock`); o segundo avisa e sai |
+
+Com isso, o R19 está completo.
 
 ## Medido
 
