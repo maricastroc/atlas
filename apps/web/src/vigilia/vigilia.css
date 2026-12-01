@@ -13,7 +13,7 @@
   border-radius: 999px;
   font-family: var(--f-label);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--fg-soft);
@@ -35,7 +35,7 @@
   left: var(--edge);
   top: 112px;
   bottom: 140px;
-  width: min(420px, 34vw);
+  width: min(560px, 40vw);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -52,15 +52,10 @@
 }
 
 .arquivo-modes,
-.arquivo-filters > div {
+.arquivo-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-}
-
-.arquivo-filters {
-  display: grid;
   gap: 6px;
 }
 
@@ -97,7 +92,7 @@
 .arquivo-note {
   margin: 0;
   font-family: var(--f-label);
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--fg-soft);
 }
 
@@ -170,7 +165,7 @@
   transform: translateX(-50%);
   font-family: var(--f-data);
   font-style: normal;
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--fg-soft);
 }
 
@@ -203,7 +198,7 @@
   left: 6px;
   top: -4px;
   font-family: var(--f-data);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent);
 }
 
@@ -318,6 +313,10 @@
 
 .vigilia .arquivo-list {
   scrollbar-color: var(--rule-strong) transparent;
+}
+
+.vigilia .arquivo-list .rail-item {
+  padding: 14px 0;
 }
 
 @media (max-height: 760px) {

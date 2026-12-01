@@ -1,5 +1,5 @@
 import type { LonLat, Quake } from "@atlas/core";
-import type { ArchivePoint, MomentKind, MomentPage, MomentSummary, NowResponse } from "@atlas/domain";
+import type { ArchivePoint, MomentPage, MomentSummary, NowResponse } from "@atlas/domain";
 
 export type { ArchivePoint, LiveEvent, MomentPage, MomentSummary, NowResponse as NowData } from "@atlas/domain";
 
@@ -18,9 +18,8 @@ export const readNow = (month: number, day: number) => read<NowResponse>(`now?mo
 export const readMoment = (id: string) => read<MomentPage>(`moments/${encodeURIComponent(id)}`);
 export const readArchivePoints = (minMagnitude: number) => read<{ points: ArchivePoint[] }>(`archive/points?minmag=${minMagnitude}`);
 
-export function readArchiveList(mode: ArchiveMode, minMagnitude: number, kind: MomentKind | null) {
+export function readArchiveList(mode: ArchiveMode, minMagnitude: number) {
   const query = new URLSearchParams({ mode: mode.mode, minmag: String(minMagnitude), limit: "12" });
-  if (kind) query.set("kind", kind);
   if (mode.mode === "year") query.set("year", String(mode.year));
   if (mode.mode === "day") {
     query.set("month", String(mode.month));

@@ -32,8 +32,9 @@ export function Highlights({ facts }: { facts: Fact[] }) {
         <li key={fact.id}>
           <b>{fact.display}</b>
           <span>
-            <BasisMark basis={fact.basis} />
+            <BasisMark basis={fact.basis} hidden />
             {fact.label}
+            <em className="basis-name"> · {BASIS[fact.basis].toLowerCase()}</em>
           </span>
         </li>
       ))}
@@ -156,8 +157,6 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
 }
 
 const MAGNITUDES = [6.5, 7, 7.5, 8];
-const KINDS: (MomentKind | null)[] = [null, "notable", "sequence"];
-const KIND_FILTER: Record<string, string> = { all: "Todos", notable: "Notáveis", sequence: "Sequências", swarm: "Enxames" };
 
 export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
   const floor = minMagnitude.toLocaleString("pt-BR");
@@ -170,25 +169,21 @@ export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
 export function ArchivePanel({
   mode,
   minMagnitude,
-  kind,
   items,
   loading,
   failed,
   onMode,
   onMagnitude,
-  onKind,
   onOpen,
   onClose,
 }: {
   mode: ArchiveMode;
   minMagnitude: number;
-  kind: MomentKind | null;
   items: MomentSummary[];
   loading: boolean;
   failed: boolean;
   onMode: (mode: ArchiveMode) => void;
   onMagnitude: (value: number) => void;
-  onKind: (value: MomentKind | null) => void;
   onOpen: (moment: MomentSummary) => void;
   onClose: () => void;
 }) {
@@ -209,21 +204,12 @@ export function ArchivePanel({
         </button>
         <span className="arquivo-hint">{mode.mode === "place" ? "Toque em outro ponto do globo para mudar o lugar." : "Toque no globo para ver um lugar. Toque no eixo para ver um ano."}</span>
       </div>
-      <div className="arquivo-filters">
-        <div role="group" aria-label="Magnitude mínima">
-          {MAGNITUDES.map((value) => (
-            <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
-              {value.toLocaleString("pt-BR")}+
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label="Tipo de momento">
-          {KINDS.map((value) => (
-            <button key={value ?? "all"} type="button" className="chip" aria-pressed={kind === value} onClick={() => onKind(value)}>
-              {KIND_FILTER[value ?? "all"]}
-            </button>
-          ))}
-        </div>
+      <div className="arquivo-filters" role="group" aria-label="Magnitude mínima">
+        {MAGNITUDES.map((value) => (
+          <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
+            {value.toLocaleString("pt-BR")}+
+          </button>
+        ))}
       </div>
       <ol className="arquivo-list" data-loading={loading}>
         {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}

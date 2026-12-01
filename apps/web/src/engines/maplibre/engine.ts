@@ -5,7 +5,7 @@ import { MapLibreOverlay } from "@deck.gl/maplibre";
 import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PALETTE, PULSE_MAX_AGE, PULSE_PERIOD_MS, quakeOpacity } from "../palette";
-import { webglInfo, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
+import { webglInfo, type ArchiveBuffer, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
 import { cameraToPose, lightPositionForSun, poseToCamera } from "./camera";
 import { AtmosphereLayer } from "./atmosphere-layer";
 import { NightLayer } from "./night-layer";
@@ -44,6 +44,22 @@ function dashes(points: LonLat[], on: number, off: number): { path: LonLat[] }[]
   const list: { path: LonLat[] }[] = [];
   for (let i = 0; i + on < points.length; i += on + off) list.push({ path: points.slice(i, i + on + 1) });
   return list;
+}
+
+const ARCHIVE = { fill: [8, 36], line: [115, 255], halo: [1, 3, 10, 140] as [number, number, number, number], haloWidth: 3 };
+
+function archiveAttributes(archive: ArchiveBuffer, rgb: readonly [number, number, number] | null) {
+  const length = archive.radii.length;
+  const shape = { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } };
+  if (!rgb || !archive.weights) return { length, attributes: shape };
+  const fill = new Uint8Array(length * 4);
+  const line = new Uint8Array(length * 4);
+  for (let i = 0; i < length; i++) {
+    const weight = archive.weights[i]!;
+    fill.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.fill[0]! + (ARCHIVE.fill[1]! - ARCHIVE.fill[0]!) * weight)], i * 4);
+    line.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.line[0]! + (ARCHIVE.line[1]! - ARCHIVE.line[0]!) * weight)], i * 4);
+  }
+  return { length, attributes: { ...shape, getFillColor: { value: fill, size: 4, normalized: true }, getLineColor: { value: line, size: 4, normalized: true } } };
 }
 
 export const createEngine: CreateEngine = async (container, data, options) => {
@@ -95,9 +111,10 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     : null;
   const heads3 = data.tracks ? new Float32Array(data.tracks.phases.length * 3) : null;
   let quakeBucket = Number.NaN;
-  let archive = data.archive;
+  let archive: ArchiveBuffer | null = data.archive;
   let archiveVersion = 0;
-  let archiveData = archive ? { length: archive.radii.length, attributes: { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } } } : null;
+  let archiveData = archive ? archiveAttributes(archive, refined ? look.station : null) : null;
+  let archiveShape = archive ? archiveAttributes(archive, null) : null;
 
   let firstFrameResolve: (t: number) => void = () => {};
   let readyResolve: (t: number) => void = () => {};
@@ -364,6 +381,19 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         }),
         ...(refined ? refinedMarks(t, phase, recent) : classicMarks(phase, recent)),
         archive &&
+          refined &&
+          new ScatterplotLayer({
+            id: `archive-halo-${archiveVersion}`,
+            data: archiveShape!,
+            radiusUnits: "pixels",
+            filled: false,
+            stroked: true,
+            getLineColor: ARCHIVE.halo,
+            lineWidthUnits: "pixels",
+            getLineWidth: ARCHIVE.haloWidth,
+            parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
+          }),
+        archive &&
           new ScatterplotLayer({
             id: `archive-${archiveVersion}`,
             data: archiveData!,
@@ -373,7 +403,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             getLineColor: [...look.station, 210],
             lineWidthUnits: "pixels",
             getLineWidth: 1,
-            parameters: { depthCompare: "less-equal" },
+            parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
           }),
         ...(stationVisible ? stationLayers : []),
         station &&
@@ -481,7 +511,8 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     },
     setArchive(next) {
       archive = next;
-      archiveData = next ? { length: next.radii.length, attributes: { getPosition: { value: next.positions, size: 3 }, getRadius: { value: next.radii, size: 1 } } } : null;
+      archiveData = next ? archiveAttributes(next, refined ? look.station : null) : null;
+      archiveShape = next ? archiveAttributes(next, null) : null;
       archiveVersion++;
     },
     setOrbit(visible) {

@@ -18,7 +18,6 @@ import {
   type FrameState,
   type LonLat,
 } from "@atlas/core";
-import type { MomentKind } from "@atlas/domain";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
@@ -68,7 +67,8 @@ function paddingFor(scene: Scene): Padding {
   if (w < 760) return { left: 0, top: 0, right: 0, bottom: h * (scene === "prancha" ? 0.5 : scene === "arquivo" ? 0.5 : 0.34) };
   if (scene === "prancha") return { left: 0, top: 30, right: Math.min(w * 0.44, 640), bottom: 110 };
   if (scene === "replay") return { left: w * 0.2, top: 0, right: 0, bottom: 100 };
-  if (scene === "momento" || scene === "arquivo") return { left: w * 0.32, top: 0, right: 0, bottom: 110 };
+  if (scene === "arquivo") return { left: Math.min(560, w * 0.4) + Math.min(44, Math.max(20, w * 0.028)) + 24, top: 0, right: 0, bottom: 110 };
+  if (scene === "momento") return { left: w * 0.32, top: 0, right: 0, bottom: 110 };
   return { left: w * 0.22, top: 0, right: 0, bottom: 40 };
 }
 
@@ -88,14 +88,18 @@ function captionFor(page: MomentPage, seconds: number): string {
 }
 
 function archiveBuffer(points: ArchivePoint[]) {
-  const positions = new Float32Array(points.length * 3);
-  const radii = new Float32Array(points.length);
-  points.forEach((point, i) => {
+  const sorted = [...points].sort((a, b) => b.magnitude - a.magnitude);
+  const positions = new Float32Array(sorted.length * 3);
+  const radii = new Float32Array(sorted.length);
+  const weights = new Float32Array(sorted.length);
+  sorted.forEach((point, i) => {
+    const above = Math.max(0, point.magnitude - 6.5);
     positions[i * 3] = point.lon;
     positions[i * 3 + 1] = point.lat;
-    radii[i] = 2.2 + Math.max(0, point.magnitude - 6.5) * 2.4;
+    radii[i] = 2.2 + 3 * above ** 1.5;
+    weights[i] = Math.min(1, above / 2.5);
   });
-  return { positions, radii };
+  return { positions, radii, weights };
 }
 
 function momentInUrl(): string | null {
@@ -164,7 +168,6 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
-  const [archiveKind, setArchiveKind] = useState<MomentKind | null>(null);
   const [archiveResult, setArchiveResult] = useState<{ key: string; items: MomentSummary[]; failed: boolean }>({ key: "", items: [], failed: false });
   const [origin, setOrigin] = useState<"agora" | "arquivo">("agora");
   const [archivePoints, setArchivePoints] = useState<ArchivePoint[]>([]);
@@ -651,17 +654,17 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     };
   }, [showReplayFrame, showLive, openMoment, openArchive, goHome, initialMoment]);
 
-  const archiveKey = JSON.stringify([archiveMode, archiveMagnitude, archiveKind]);
+  const archiveKey = JSON.stringify([archiveMode, archiveMagnitude]);
   useEffect(() => {
     if (scene !== "arquivo") return;
     let stale = false;
-    readArchiveList(archiveMode, archiveMagnitude, archiveKind).then((result) => {
+    readArchiveList(archiveMode, archiveMagnitude).then((result) => {
       if (!stale) setArchiveResult({ key: archiveKey, items: result?.moments ?? [], failed: result === null });
     });
     return () => {
       stale = true;
     };
-  }, [scene, archiveMode, archiveMagnitude, archiveKind, archiveKey]);
+  }, [scene, archiveMode, archiveMagnitude, archiveKey]);
 
   useEffect(() => {
     if (scene !== "arquivo") return;
@@ -674,10 +677,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     };
   }, [scene, archiveMagnitude]);
 
-  const shownPoints = useMemo(() => (archiveKind ? archivePoints.filter((point) => point.kind === archiveKind) : archivePoints), [archivePoints, archiveKind]);
   useEffect(() => {
-    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(shownPoints));
-  }, [scene, shownPoints]);
+    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints));
+  }, [scene, archivePoints]);
 
   const scrub = useCallback((time: number) => {
     const a = api.current;
@@ -831,13 +833,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             <ArchivePanel
               mode={archiveMode}
               minMagnitude={archiveMagnitude}
-              kind={archiveKind}
               items={archiveResult.items}
               loading={archiveResult.key !== archiveKey}
               failed={archiveResult.key === archiveKey && archiveResult.failed}
               onMode={setArchiveMode}
               onMagnitude={setArchiveMagnitude}
-              onKind={setArchiveKind}
               onOpen={(item) => void openMoment(item.id, "arquivo")}
               onClose={() => void goHome()}
             />
@@ -919,7 +919,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           )}
           {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
           {scene === "arquivo" ? (
-            <DecadeAxis points={shownPoints} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
+            <DecadeAxis points={archivePoints} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
           ) : (
             <LightAxis
               handle={axisRef}
