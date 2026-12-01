@@ -24,7 +24,7 @@ export function Wordmark({ fraction, angle }: { fraction: number; angle: number 
   );
 }
 
-export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive }: { time: number; live: boolean; realNow: number; zoneLabel: string | null; zoneClock: string; onLive: () => void }) {
+export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive, staleSince = null }: { time: number; live: boolean; realNow: number; zoneLabel: string | null; zoneClock: string; onLive: () => void; staleSince?: number | null }) {
   return (
     <section className="hora">
       <span className="hora-utc">
@@ -35,7 +35,9 @@ export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive }: {
           {zoneClock} {zoneLabel}
         </span>
       )}
-      {live ? (
+      {live && staleSince !== null ? (
+        <span className="hora-state hora-stale">Últimos registros {ago(realNow - staleSince)}</span>
+      ) : live ? (
         <span className="hora-state">
           <i aria-hidden /> Agora
         </span>

@@ -943,7 +943,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       {mounted && (
         <div className="chrome" inert={scene === "prancha"}>
           <Wordmark fraction={phase.fraction} angle={phase.angle} />
-          <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? (atSea ? null : "hora local") : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} />
+          <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? (atSea ? null : "hora local") : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} staleSince={stale ? (live?.collectedAt ?? null) : null} />
           {scene === "arquivo" ? (
             <ArchivePanel
               mode={archiveMode}
