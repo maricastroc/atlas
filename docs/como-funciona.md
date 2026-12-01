@@ -30,7 +30,7 @@ Os processos entram neste documento um de cada vez. Cada processo revisto ganha 
   [9] API do motor (127.0.0.1:4310)  ──►  proxy do Next  ──►  tela
 
   Catálogo histórico do USGS (1900 a 31/10/2026) ──► [4] a [8] com o mesmo código
-                                                ──► Arquivo (13.530 momentos)
+                                                ──► Arquivo (12.597 momentos)
   GeoNames, Natural Earth, PB2002               ──► [6] e [8], baixados uma vez
   CelesTrak, Black Marble, GIBS                 ──► só a imagem do globo
 ```
@@ -68,8 +68,8 @@ Tudo nesta tabela é calculado pelo Atlas, de forma determinística, a partir da
 | Texto do momento, gravado com versão | Cada frase leva as bases dos seus fatos | `packages/domain/src/describe/describe.ts` | Revisto na onda 1 (4.4) |
 | Réplicas e sequências | Calculado | `packages/domain/src/cluster.ts`, `detect.ts` | Revisto no processo 2.1 (4.5) |
 | Raridade e histórico do lugar | Calculado | `packages/domain/src/history.ts` | Revisto no processo 2.2 (4.6) |
-| Destaque e pontuação | Calculado | `packages/domain/src/detect.ts` | Onda 2, processo 2.3 (5.3) |
-| Lugar e distâncias | Calculado | `describe/place.ts`, `geodata.ts` | Onda 2, processo 2.4 (5.4) |
+| Destaque e pontuação | Calculado | `packages/domain/src/detect.ts` | Revisto no processo 2.3 (4.7) |
+| Lugar e distâncias | Calculado | `describe/place.ts`, `regions.ts`, `geodata.ts` | Revisto no processo 2.4 (4.8) |
 | Contexto de placas, só tremores rasos | Calculado | `describe/plates.ts` | Forma reduzida na onda 1, validação no processo 2.5 (5.5) |
 | Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts` | Etapa 5 (5.6) |
 | Posição da Estação Espacial | Calculado | `packages/core/src/orbit.ts` | Sem mudança (5.7) |
@@ -87,11 +87,13 @@ Cada processo tem um número de versão em `packages/domain/src/versions.ts`. O 
 | Detecção | 2 | Enxames fora da publicação. Cidades sem bairros na conta de exposição |
 | Detecção | 3 | Sequência exige 5 réplicas de magnitude 4 ou mais. O momento notável leva o grupo inteiro, e nenhuma réplica vira momento à parte |
 | Detecção | 4 | Raridade pela mesma busca do histórico: principais a até 300 km, nos anos completos, com limite de 90%. Fundo dos enxames pela mesma busca |
+| Detecção | 5 | Significativo para o USGS como motivo. Maior cidade a até 50, 100 ou 200 km do foco no lugar da soma da população. Raro só com cidade perto |
 | Ciclo de vida | 2 | Congelamento depois de 3 dias, momentos retirados com referência, ids sem repetição, janela que carrega os momentos em andamento |
 | Texto | 2 | Sem Sol e sem população. Data sempre com o ano. Três nomes de relógio. Placas só para tremores rasos. Histórico com regras de cobertura. Réplicas com a magnitude mínima contada |
 | Texto | 3 | Réplicas contadas a partir de magnitude 4 no ao vivo. Um notável com réplicas também conta as réplicas |
 | Texto | 4 | Histórico sem réplicas, com a contagem e o último tremor. Sem "o mais forte desde" |
 | Texto | 5 | Uma réplica de terremoto anterior diz de qual, e conta os tremores seguintes sem chamá-los de réplicas dela |
+| Texto | 6 | Título com a cidade de referência, a região da fonte no mar longe de cidades, e o oceano só em último caso |
 
 A versão 1 de cada processo é a descrita no diagnóstico.
 
@@ -448,6 +450,163 @@ No Arquivo, os momentos foram de 15.690 para 13.530. As sequências continuam 3.
 
 **O código.** `indexHistory`, `localHistory`, `historyUntil`, `poissonUpper` e `HISTORY` em `packages/domain/src/history.ts`; `assess` e o fundo dos enxames em `packages/domain/src/detect.ts`; o parágrafo do histórico em `packages/domain/src/describe/describe.ts`; o motivo "raro" da lista em `apps/engine/src/report.ts`; o download do catálogo em `scripts/context-data.ts`.
 
+### 4.7 Relevância e destaque
+
+Revisto no processo 2.3 da onda 2, em 01/12/2026.
+
+**A pergunta.** Quais tremores merecem virar momento, e quais entram primeiro no destaque? Um tremor que muita gente sentiu deve entrar, mesmo pequeno. Um tremor raro num lugar onde ninguém mora não precisa entrar. Antes, quatro tremores sentidos por muita gente ficavam de fora (Pinnacles, Point MacKenzie, Vrancea e Ürümqi), e dorsais remotas entravam por serem raras.
+
+**Os dados.**
+- Do USGS, em cada registro: a significância (`sig`), o número de relatos do formulário Did You Feel It? (`felt`) e o alerta PAGER (`alert`). Os três mudam com os dias, e chegam pela consulta de revisões (4.1). O EMSC não manda nenhum deles.
+- Do GeoNames: as cidades de 15 mil habitantes ou mais, sem bairros desde a onda 1.
+- A raridade da ficha 4.6.
+
+**O método.** Um tremor vira momento notável por um ou mais destes motivos:
+1. **forte:** magnitude 6 ou mais, como antes;
+2. **significativo para o USGS:** significância acima de 600, ou alerta PAGER amarelo, laranja ou vermelho;
+3. **perto de cidade grande:** magnitude 4,5 ou mais, com uma cidade de 500 mil habitantes ou mais a até D(M) do foco;
+4. **raro:** pelo limite da ficha 4.6, desde que exista alguma cidade a até D(M) do foco.
+
+D(M) é uma distância por faixa de magnitude: 50 km abaixo de 5, 100 km de 5 a 5,9 e 200 km de 6 em diante. É medida até o foco, o ponto da ruptura em profundidade, e não até o epicentro. A população não aparece no texto. Ela é um sinal interno, como recomendava a decisão B do plano, que estava em aberto e segue aqui a recomendação.
+
+**Como funciona.**
+1. Para o tremor principal de cada grupo, e para cada tremor isolado, o motor calcula D(M) e procura a maior cidade a até essa distância do foco, sem somar cidades.
+2. Lê a significância e o alerta PAGER do registro do USGS, quando existe.
+3. Aplica os quatro motivos. Uma réplica de terremoto anterior (4.5) pode ter todos, menos raro.
+4. A nota é intensidade × (0,3 + 0,7 · raridade) × (0,3 + 0,7 · proximidade) × confiança. A proximidade agora vem da população da maior cidade a até D(M), e não mais da soma no raio de percepção.
+5. O destaque aceita até 4 notáveis e 2 sequências por dia UTC, com nota de pelo menos 0,05. Forte e significativo entram mesmo com nota menor.
+6. Um significativo abaixo de magnitude 4 também é avaliado. Antes, nada abaixo de 4 era.
+
+Exemplo, Ürümqi, China, 22/11/2026, M5,0, a 10 km de profundidade. D(5,0) é 100 km. A maior cidade a até 100 km do foco é Ürümqi, com 4,1 milhões de habitantes, a 53 km. O tremor tem 1 relato e significância 385, então só o sinal da cidade o traz.
+
+Exemplo, Pinnacles, Califórnia, 20/11/2026, M5,0. A maior cidade a até 100 km é Salinas, com 157 mil. Mas o USGS recebeu 3.780 relatos, e a significância é 1.002. Entra como significativo.
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Significância | Acima de 600 | O corte do próprio USGS para a lista de terremotos significativos. Conferido em 01/12/2026 em earthquake.usgs.gov/earthquakes/browse/significant.php: a significância soma o maior entre um termo de magnitude e um de PAGER a um termo de relatos |
+| PAGER | Amarelo ou mais | Na fórmula do USGS, o amarelo pesa 500, abaixo do corte. O Atlas aceita o alerta sozinho, porque ele é a estimativa de impacto do próprio USGS, e não depende de relatos |
+| D(M) | 50, 100 e 200 km | Faixas simples, só para dizer "perto". Não é raio de percepção: estimar onde o tremor é sentido exige uma equação de intensidade (R10), adiada. Com o raio de percepção antigo, de 50 km para M5, Ürümqi ficava de fora por 3 km |
+| Até o foco | Distância em três dimensões | Um tremor profundo fica longe da superfície. Antes, abaixo de certa profundidade, a população caía de uma vez para zero (N3). Agora a distância cresce aos poucos |
+| Cidade grande | 500 mil habitantes | O número de antes, agora para uma cidade só. Medido: com 1 milhão, saíam Tsunagi (Kumamoto, 739 mil) e Chaparral (Ibagué, 530 mil) |
+| Cidade para raro | Qualquer cidade do GeoNames, a até D(M) | A proposta R6 do diagnóstico: raro só onde há gente. O GeoNames só lista cidades de 15 mil ou mais |
+| Piso de magnitude | 4, menos para significativos | Abaixo de 4, só o USGS dizendo que foi significativo justifica um momento |
+
+**Os limites.**
+- **Viés dos relatos.** O formulário do USGS é muito usado nos Estados Unidos. Os 14 tremores do mês com 500 relatos ou mais são todos americanos. Abaixo de M6,3, a significância depende dos relatos e herda esse viés. A cidade grande compensa em parte, só para cidades de 500 mil ou mais.
+- **Números que mudam.** Significância e relatos crescem durante dias. Um tremor pode virar momento horas ou dias depois de acontecer.
+- **Só USGS.** Um tremor só do EMSC entra por força, cidade ou raridade, nunca por significância.
+- **Cidade de hoje.** O GeoNames é de 2026. No Arquivo, um tremor de 1906 é comparado com as cidades de hoje. Isso fica só por dentro, sem aparecer no texto.
+- **População da China.** O GeoNames às vezes dá a população da prefeitura inteira, maior que a da cidade. Yangzhou aparece com 4,6 milhões.
+- **Cidade pequena não conta.** "Alguma cidade" quer dizer 15 mil habitantes ou mais. Watson Lake, a 53 km do tremor do Yukon, não está na lista.
+- **Degraus.** Com faixas, um 4,9 e um 5,0 no mesmo lugar podem ter resultados diferentes.
+- **Teto do dia.** No mês de teste o teto não foi atingido: o máximo foi de 5 momentos num dia, 4 deles notáveis. Num dia mais cheio, a nota decide quem entra no destaque, e um significativo de nota baixa pode ficar fora dele, embora continue momento.
+
+**A validação.**
+
+Casos de referência, os cinco esquecidos do diagnóstico e as dorsais remotas:
+
+| Caso | Esperado | Obtido |
+|---|---|---|
+| Pinnacles, 20/11, M5,0, 3.780 relatos | Entra pelo impacto observado | Significativo, 1.002 |
+| Lea Hill, perto de Seattle, 21/11, M3,4, 2.081 relatos | O diagnóstico o queria | Fica de fora: significância 489, abaixo do corte do USGS. Uma regra própria de 500 relatos o traria, mas só pegaria tremores dos Estados Unidos: são os 14 do mês, 9 deles tremores de 3 a 4,5 na região de Los Angeles |
+| Point MacKenzie, perto de Anchorage, 24/11 e 28/11, M4,2 e 4,0 | Entram | O 4,2 entra como significativo, 637, e é réplica de um 6,0 de 2025. O 4,0 fica no grupo dele |
+| Vrancea, Romênia, 18/11, M5,3 a 126 km de profundidade | Entra | Significativo, 619, com 424 relatos |
+| Ürümqi, 22/11, M5,0 | Entra pela cidade | Perto de cidade grande: 4,1 milhões a 53 km |
+| Dorsais remotas | Saem | Galápagos e Meso-Atlântica já tinham saído no processo 2.2. A Pacífico-Antártica, 6,0, fica só por ser forte, com nota 0,14 |
+
+Testes (`packages/domain/test/detect.test.ts`):
+- as faixas de distância, e a maior cidade até o foco: Los Angeles para Manhattan Beach, nenhuma a 600 km de profundidade, Ürümqi para o tremor de 22/11;
+- Pinnacles, Point MacKenzie e Vrancea entram como significativos, e Ürümqi como perto de cidade grande;
+- Lea Hill, Watson Lake e as ilhas Balleny ficam de fora;
+- todo raro tem uma cidade perto, e todo perto de cidade grande tem uma de 500 mil ou mais;
+- um significativo entra no destaque mesmo com nota abaixo de 0,05.
+
+Na lista de revisão dos 30 dias, os momentos publicáveis foram de 26 para 32, e o destaque de 26 para 32, 1,1 por dia:
+- **Entraram:** Pinnacles, Point MacKenzie e Vrancea, como significativos; Ürümqi, Weining, Gaoyou, Shihezi e Xunchang, perto de cidade grande, todos na China, onde quase não há relatos.
+- **Saíram:** Watson Lake e as ilhas Balleny, raros sem nenhuma cidade perto.
+- **Mudaram de motivo:** Yanglong deixou de ser raro, por não ter cidade perto, e entrou como significativo pelo alerta PAGER amarelo. Carhuamayo perdeu a proximidade, porque Lima fica a 213 km do foco. Os tremores de 6,3 ou mais ganharam "significativo", que nessa faixa vem só da magnitude.
+
+No Arquivo, os momentos foram de 13.530 para 12.597, com 8.927 notáveis em vez de 9.860. O catálogo histórico não tem significância, então lá só contam força, cidade e raridade. Nenhum dos 1.717 tremores de 7 ou mais fica sem momento. A montagem leva 21 s. No banco local, a segunda rodada da detecção não grava nada.
+
+**O código.** `RULES`, `nearKm`, `significant`, `assess`, `notableReasons`, `detect` e `selectForFeed` em `packages/domain/src/detect.ts`; `largestCity` em `packages/domain/src/context.ts`; a significância e o alerta no evento em `packages/domain/src/event.ts`; o motivo na lista em `apps/engine/src/report.ts`.
+
+### 4.8 Lugar e distâncias
+
+Revisto no processo 2.4 da onda 2, em 01/12/2026.
+
+**A pergunta.** Onde foi, em palavras que o leitor reconhece? O título é a primeira coisa que se lê. Antes, ele usava a cidade mais próxima: o terremoto de São Francisco em 1906 saía "perto de Daly City", o do Alasca em 1964 "a 128 km de Eagle River", e Tōhoku 2011 e Sumatra 2004 saíam só "no Oceano Pacífico" e "no Oceano Índico".
+
+**Os dados.**
+- GeoNames: cidades de 15 mil habitantes ou mais, sem bairros, com população e país.
+- Natural Earth: países, e mares e oceanos com nome em português.
+- O nome de região que as fontes mandam: o USGS, para tremores longe de cidades, como "Fiji region"; o EMSC, sempre, pela divisão Flinn-Engdahl. Só existe no ao vivo. O catálogo histórico do Arquivo não traz nome de lugar.
+
+**O método.** O título passa a usar uma **cidade de referência**, e a frase do texto continua com a cidade mais próxima, como detalhe:
+1. a cidade de referência é a que pesa mais quando a população é dividida pelo quadrado da distância;
+2. a busca vai primeiro até 50, 100 ou 200 km, conforme a magnitude, a mesma faixa do processo 2.3, e depois até 300 km;
+3. em terra, só cidades do país do epicentro;
+4. no mar, sem cidade até 300 km, o título usa o nome de região da fonte, traduzido, e só em último caso o nome do mar ou do oceano.
+
+**Como funciona.**
+1. O motor acha o país, pelos polígonos do Natural Earth, ou o mar.
+2. Busca as cidades a até a faixa da magnitude, no mesmo país quando o epicentro está em terra, e escolhe a de maior população dividida pelo quadrado da distância. A distância mínima na conta é 10 km, para uma cidade colada ao epicentro não vencer só por isso.
+3. Se não houver nenhuma na faixa, busca até 300 km.
+4. O título diz "perto de" até 60 km, "a N km de" em terra e "no mar, a N km de" no mar.
+5. Sem cidade até 300 km, no mar, o título usa a região da fonte, se ela estiver na tabela de tradução: "na região de Fiji", "na Dorsal Pacífico-Antártica". Sem tradução, ou no Arquivo, vem o nome do Natural Earth: "no Mar de Coral", "no Oceano Pacífico".
+6. Em terra, sem cidade até 300 km, fica a mais próxima do país até 500 km, como antes: "a 348 km de Whitehorse, Canadá".
+7. A primeira frase do texto continua com a mais próxima, com rumo e distância: "O epicentro fica no Oceano Pacífico, 9 km a oeste-noroeste de Daly City, Estados Unidos."
+
+Exemplo, São Francisco, 18/04/1906, M7,9, no mar a 9 km de Daly City. A faixa de um 7,9 é 200 km. San Jose é a maior cidade da faixa, com 997 mil habitantes, mas fica a 74 km: pesa 997 mil / 74². San Francisco tem 828 mil a 12 km: pesa 828 mil / 12², 31 vezes mais. O título fica "perto de San Francisco, Estados Unidos".
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Peso de cada cidade | População ÷ distância² | Medido nos casos. "A maior cidade da faixa" escolhia San Jose para 1906. População ÷ distância escolhia Tóquio, a 294 km, para Noto, e Salvador para o tremor da Bahia. Com o quadrado, os cinco casos de referência saem certos |
+| Distância mínima na conta | 10 km | Uma cidade pequena a 2 km não deve vencer uma grande a 15 km só pela divisão por um número pequeno |
+| Faixa da busca | 50, 100 e 200 km, depois 300 km | A faixa do processo 2.3, para "perto" querer dizer a mesma coisa nos dois processos. Aberta direto a 300 km, a regra escolhia Tóquio para Noto e Medan para Sumatra |
+| "Perto de" | Até 60 km | O valor de antes |
+| Regiões traduzidas | As 50 que apareceram no mês de teste em tremores de 4,5 ou mais no mar, sem cidade até 300 km | O plano pedia só as que aparecem. Uma região nova cai no nome do oceano até entrar na tabela |
+
+**Os limites.**
+- **Arquivo sem regiões.** O catálogo histórico não tem nome de lugar. Tremores longe de qualquer cidade continuam "no Oceano Pacífico" lá. Calcular a região Flinn-Engdahl pelas coordenadas exigiria um arquivo novo, a tabela da divisão de 1995, que não está no repositório.
+- **Cidade grande longe.** O peso pode escolher uma cidade grande mais longe que uma pequena perto. Carhuamayo, no Peru, a 7 km do epicentro, perde para Lima, a 173 km. O título diz "a 173 km de Lima, Peru", e a frase diz Carhuamayo.
+- **Do outro lado da baía.** Noto 2024 sai "a 88 km de Toyama", do outro lado da baía de Toyama. Kanazawa, a capital da província, é um pouco maior, mas fica a 114 km e pesa dois terços do que pesa Toyama.
+- **Nome do GeoNames.** Os nomes vêm como no GeoNames, com cerca de 50 trocados à mão (Tóquio, Pequim). Golmud, na China, sai "Guōlèmùdé".
+- **Fronteiras.** O país vem dos polígonos de escala 1:50 milhões do Natural Earth. Perto de uma fronteira, o país pode sair trocado.
+- **Montagem mais lenta.** A busca da cidade de referência faz a montagem do Arquivo passar de 21 s para 46 s.
+
+**A validação.**
+
+Casos de referência:
+
+| Caso | Antes | Esperado | Obtido |
+|---|---|---|---|
+| São Francisco, 18/04/1906, M7,9 | perto de Daly City | San Francisco | perto de San Francisco, Estados Unidos |
+| Alasca, 28/03/1964, M9,2 | a 128 km de Eagle River | Anchorage | a 142 km de Anchorage, Estados Unidos |
+| Maule, 27/02/2010, M8,8 | perto de Coelemu | Concepción | no mar, a 80 km de Concepción, Chile |
+| Tōhoku, 11/03/2011, M9,1 | no Oceano Pacífico | Uma cidade da costa | no mar, a 131 km de Sendai, Japão |
+| Sumatra, 26/12/2004, M9,1 | no Oceano Índico | Uma cidade da costa | no mar, a 95 km de Meulaboh, Indonésia |
+
+Meulaboh foi a cidade mais perto do epicentro e uma das mais atingidas pelo tsunami. Banda Aceh, maior, fica fora da faixa de 200 km.
+
+Testes (`packages/domain/test/describe.test.ts`):
+- os cinco casos de referência saem como na tabela;
+- a frase mantém a cidade mais próxima, Daly City em 1906;
+- o peso escolhe San Francisco, e não Tóquio para Noto;
+- o tremor da Bahia continua perto de Mutuípe;
+- a região da fonte vale no mar longe de cidades, em minúsculas ou maiúsculas, e uma região sem tradução, ou um texto com distância, cai no nome do oceano;
+- todo número do título está nos fatos: a distância até a cidade de referência virou um fato.
+
+Resultado:
+- **No Arquivo,** os títulos com "Oceano" vão de 3.189 para 2.022, os só com nome de mar ou golfo de 2.260 para 703, e os com "a N km de" de 1.036 para 5.241.
+- **No ao vivo,** o mês de teste fica com um título só "no Oceano Pacífico". Os remotos passam a ter nome de região: "na região de Fiji", "na região de Maurício e Reunião".
+- A lista de momentos não muda: o processo só mexe no texto.
+
+**O código.** `describePlace`, `referenceCity`, `regionName` e `PLACE` em `packages/domain/src/describe/place.ts`; a tabela de regiões em `packages/domain/src/describe/regions.ts`; o fato da distância até a cidade do título em `packages/domain/src/describe/describe.ts`.
+
 ## 5. Processos no estado atual
 
 Estes processos ainda não passaram pela revisão um a um. A descrição é do que roda hoje.
@@ -462,15 +621,11 @@ Revisto no processo 2.2. Ver 4.6.
 
 ### 5.3 Destaque e pontuação
 
-`notableReasons` (`detect.ts`) dá três motivos a um tremor isolado: forte (M ≥ 6), raro (limite do período de retorno de 5 anos ou mais, ver 4.6) e perto de muita gente (M ≥ 4,5 e 500 mil pessoas no raio). A pontuação é intensidade × (0,3 + 0,7 · raridade) × (0,3 + 0,7 · exposição) × confiança. O destaque aceita até 4 notáveis e 2 sequências por dia UTC, com pontuação de pelo menos 0,05. A exposição usa a soma das cidades no raio, só por dentro, sem aparecer no texto.
-
-**O que falta (processo 2.3).** Motivos por impacto observado (significância, relatos e PAGER), e a troca da soma de população por um sinal interno mais simples, a maior cidade por perto (R6 e decisão B do plano). No mês de teste, depois do processo 2.2 e da correção das réplicas de tremores fora da vista: 26 momentos publicáveis, 26 no destaque, 0,9 por dia.
+Revisto no processo 2.3. Ver 4.7.
 
 ### 5.4 Lugar e distâncias
 
-`describePlace` (`describe/place.ts`) usa a cidade de 15 mil habitantes ou mais mais próxima, no mesmo país do epicentro, com rumo em 16 direções e distância. No mar, o nome do mar ou oceano do Natural Earth. Desde a onda 1, o arquivo de cidades não tem bairros, distritos nem lugares abandonados: Bucareste num raio de 20 km caiu de 3,8 milhões de pessoas para 2 milhões.
-
-**O que falta (processo 2.4).** Cidade de referência pela importância e não só pela proximidade (São Francisco 1906 ainda sai "perto de Parkside"), e nome do lugar no mar pela região Flinn-Engdahl (R1 e R2).
+Revisto no processo 2.4. Ver 4.8.
 
 ### 5.5 Contexto de placas
 
@@ -488,7 +643,7 @@ Desde a onda 1, só para tremores rasos, a menos de 70 km de profundidade, e só
 
 ### 5.8 Arquivo
 
-`pnpm engine archive` roda a detecção sobre o catálogo histórico até o primeiro tremor do ao vivo (31/10/2026). São 13.530 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5.
+`pnpm engine archive` roda a detecção sobre o catálogo histórico até o primeiro tremor do ao vivo (31/10/2026). São 12.597 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5.
 
 ## 6. Adiado
 
@@ -497,7 +652,7 @@ Estes processos existem no código, com os testes rodando, mas não aparecem par
 | Processo | Por que saiu | O que falta para voltar | Onde está |
 |---|---|---|---|
 | Enxames | Dos 3 que entraram no destaque em novembro, um era a atividade normal de uma placa a 175 a 250 km sob a Argentina, e os outros dois não foram conferidos | Só tremores rasos, taxa de fundo sem réplicas e casos conferidos (R8). A detecção continua classificando, e a lista de revisão mostra os candidatos à parte | `classifyCluster`, `strongestBurst` e `RULES.publishSwarms` em `detect.ts` |
-| População e raio de percepção | Inflava com bairros, zerava com a profundidade e usava a população de hoje em 1906 (N3, N6) | Fonte de população com data (GHS-POP) e uma equação de intensidade (R10) | `feltRadiusKm` e `exposedPopulation` em `context.ts` |
+| População e raio de percepção | Inflava com bairros, zerava com a profundidade e usava a população de hoje em 1906 (N3, N6) | Fonte de população com data (GHS-POP) e uma equação de intensidade (R10) | Removidos no processo 2.3. A detecção usa a maior cidade perto do foco, só por dentro (4.7) |
 | Luz no epicentro | A altura do Sol em graus e os minutos até o pôr do Sol não ajudavam quem lê (R4) | Uma regra de quando a luz é o fato mais interessante, como um tremor no amanhecer | `localLight` em `describe/light.ts` |
 | "No interior da placa" | Chamaria de interior regiões de colisão larga | A distância medida no processo 2.5 | `tectonicSetting` em `describe/plates.ts` |
 | Ondas com profundidade | A tabela atual não considera a profundidade | Uma tabela citável, na etapa 5 | `packages/core/src/waves.ts` |
@@ -546,6 +701,9 @@ O método sismológico inteiro é código do Atlas. Foi uma escolha: cada regra 
 - **Enxame:** muitos tremores parecidos, sem um principal.
 - **Período de retorno:** tempo médio entre tremores daquele tamanho ou maiores, naquela área. O Atlas usa o limite inferior, com 90% de confiança.
 - **Tremor principal:** o maior de um grupo. Na conta de raridade, cada sequência entra uma vez, por ele.
+- **Foco ou hipocentro:** o ponto, em profundidade, onde a ruptura começou. O epicentro é o ponto da superfície logo acima.
+- **Significância do USGS:** um número que soma magnitude, alerta PAGER e relatos de quem sentiu. Acima de 600, o USGS chama o tremor de significativo.
+- **PAGER:** o sistema do USGS que estima o impacto de um terremoto e dá um alerta de cor: verde, amarelo, laranja ou vermelho.
 - **Completude do catálogo:** a menor magnitude a partir da qual o catálogo registra todos os tremores. Muda com o lugar e com a época.
 - **Lei de Gutenberg e Richter:** para cada tremor de magnitude M há cerca de dez de magnitude M − 1.
 - **Lei de Båth:** a maior réplica costuma ser cerca de 1,2 ponto menor que o principal.

@@ -87,8 +87,8 @@ Roda a cada 5 minutos enquanto o `collect` está no ar, ou na hora com `pnpm eng
 4. **Agrupamento.** Do maior tremor para o menor, cada tremor sem dono vira principal e fica com os tremores sem dono da sua janela de Gardner e Knopoff (1974): depois, até o tempo e a distância da janela, que a partir de M7,5 cresce até o comprimento da ruptura (Wells e Coppersmith, 1994); antes, até 14 dias e só na distância clássica. Um tremor que entrou num grupo não abre janela própria, então os grupos não se encadeiam. Antes de classificar o grupo, o motor procura um tremor maior, fora da vista da detecção, em cuja janela o principal caia: um principal do catálogo histórico anterior aos 37 dias, ou o principal de um momento congelado. Se houver, o grupo é réplica dele. Não vira sequência, enxame nem "raro", só um notável pela relevância própria, e o texto diz de qual terremoto é réplica.
 5. **Sequência.** O grupo é uma sequência quando o maior tem magnitude 5 ou mais, pelo menos 5 réplicas de magnitude 4 ou mais e fica 0,5 ou mais acima da média dos três seguintes. Um grupo que não é sequência pode virar notável pelo tremor principal, e o momento leva o grupo inteiro. Nenhuma réplica vira momento à parte.
 6. **Enxame, fora da publicação.** O grupo seria um enxame quando nenhum domina e existe uma janela de 1, 3 ou 7 dias com 5 ou mais tremores parecidos, improvável para o lugar. Enquanto o método é revisto, o enxame não é gravado: aparece só numa seção à parte da lista de revisão, e o maior tremor do grupo ainda pode virar notável sozinho.
-7. **Notável.** Um tremor fora de grupo, ou o principal de um grupo que não é sequência, vira momento por três motivos, que podem se somar: forte (magnitude 6 ou mais), raro ali (o limite de 90% do período de retorno passa de 5 anos, contando só tremores principais a até 300 km, nos anos em que o catálogo é completo) ou perto de gente (magnitude 4,5 ou mais com 500 mil pessoas no raio). A população entra só nesta conta e não aparece no texto.
-8. **Nota e destaque.** Intensidade × raridade × exposição × confiança, de 0 a 1. Por dia entram no máximo 4 notáveis e 2 sequências, os de maior nota, acima de 0,05.
+7. **Notável.** Um tremor fora de grupo, ou o principal de um grupo que não é sequência, vira momento por quatro motivos, que podem se somar: forte (magnitude 6 ou mais); significativo para o USGS (significância acima de 600, ou alerta PAGER amarelo ou mais); perto de cidade grande (magnitude 4,5 ou mais e uma cidade de 500 mil habitantes a até 50, 100 ou 200 km do foco, conforme a magnitude); ou raro ali (o limite de 90% do período de retorno passa de 5 anos, contando só tremores principais a até 300 km, nos anos em que o catálogo é completo, e há alguma cidade a até aquela distância). A população entra só nesta conta e não aparece no texto.
+8. **Nota e destaque.** Intensidade × raridade × proximidade × confiança, de 0 a 1. Por dia entram no máximo 4 notáveis e 2 sequências, os de maior nota, acima de 0,05. Forte e significativo entram mesmo com nota menor.
 9. **Ciclo de vida.** A reconciliação mantém o identificador de cada momento, dá identificador novo quando haveria repetição, retira com referência os momentos absorvidos por outro, e congela os parados há 3 dias. Um congelado ainda acompanha a revisão do tremor principal.
 10. **Texto.** O texto de cada momento ativo é gerado de novo e comparado com o gravado. Só o que mudou vai para o banco.
 
@@ -108,7 +108,7 @@ O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados 
 | O que o texto diz | Base | De onde vem |
 |---|---|---|
 | Magnitude, profundidade, réplicas de magnitude 4 ou mais (4,5 ou 6,5 no Arquivo, conforme a época), relatos de quem sentiu, indicador de tsunami | Observado | USGS e EMSC |
-| Onde fica, em relação à cidade de 15 mil habitantes ou mais mais próxima no mesmo país, e o mar | Calculado | GeoNames, países e mares do Natural Earth |
+| Onde fica: no título, a cidade de referência, a de maior população dividida pelo quadrado da distância, a até 50, 100 ou 200 km e depois até 300 km; no mar longe de cidades, a região que a fonte manda, traduzida, ou o mar; na frase, a cidade mais próxima no mesmo país | Calculado | GeoNames, países e mares do Natural Earth, região Flinn-Engdahl das fontes |
 | Data com o ano e hora local, ou UTC no mar longe de cidades | Calculado | Fuso da cidade de referência |
 | Quantos tremores de magnitude igual ou maior houve num raio de 300 km, sem contar réplicas, e o último, ou que não houve nenhum, só nos anos em que o catálogo é completo. É a mesma busca da raridade | Calculado | Catálogo do USGS: magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026 |
 | Fronteira de placas mais próxima e o tipo dela, só para tremores a menos de 70 km de profundidade | Calculado | Modelo PB2002 (Bird, 2003) |
@@ -130,7 +130,7 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 Parâmetros que deveriam ser inteiros são truncados (`limit=12.5` vira 12). Parâmetros que não são números, e ids malformados, recebem 400.
 
-O Arquivo vem da tabela `archive_moment`, preenchida por `pnpm engine archive`. São 13.530 momentos, de 1900 até 31/10/2026, quando começa o ao vivo. Todos estão encerrados. Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no identificador, como `a-201103110546-38n142e`.
+O Arquivo vem da tabela `archive_moment`, preenchida por `pnpm engine archive`. São 12.597 momentos, de 1900 até 31/10/2026, quando começa o ao vivo. Todos estão encerrados. Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no identificador, como `a-201103110546-38n142e`.
 
 ## A base de cada coisa
 
@@ -145,6 +145,7 @@ Num momento, a magnitude, o lugar e as contagens são observados. A frequência 
 - **Réplicas de tremores antigos.** A detecção procura o terremoto anterior no catálogo histórico e nos momentos carregados (67 dias). A partir de 04/01/2027, se o catálogo não for atualizado, um tremor grande entre 28/11/2026 e esses 67 dias fica invisível como pai de réplicas.
 - **Janela sem parâmetros por região.** Um tremor independente que cai na janela de outro maior vira réplica dele, e um tremor disparado longe, como Nias em 2005, também. Detalhes em [como-funciona.md](como-funciona.md), 4.5.
 - **Nomes de cidade como no GeoNames.** Os países saem em português do Brasil. Só cerca de 50 cidades grandes têm o nome brasileiro, numa lista conferida à mão.
-- **Cidade de referência distante ou pouco conhecida.** O tremor do Yukon fica a 348 km de Whitehorse, e São Francisco 1906 sai perto de um bairro. Será revisto no processo 2.4.
+- **Regiões só no ao vivo.** O catálogo histórico não tem nome de lugar, então tremores do Arquivo longe de cidades ficam com o nome do oceano. Regiões novas, fora da tabela de tradução, também. Detalhes em [como-funciona.md](como-funciona.md), 4.8.
 - **Sem agendador.** O ritmo é um temporizador dentro do processo. O `pg-boss`, previsto no plano, entra quando houver tarefa de verdade.
+- **Relatos quase só dos Estados Unidos.** A significância do USGS depende dos relatos abaixo de M6,3, e o formulário é pouco usado fora dos Estados Unidos. A cidade grande compensa em parte. Detalhes em [como-funciona.md](como-funciona.md), 4.7.
 - **Fontes.** USGS: domínio público. EMSC: CC BY 4.0, exige crédito. Conferido em 30/11/2026.

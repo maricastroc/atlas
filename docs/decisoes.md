@@ -289,3 +289,26 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Como ficou simples:** usa o catálogo e o agrupamento que a D38 já carrega, e a lista de momentos congelados que a detecção já lê. Nenhum dado novo, nenhuma consulta nova.
 - **Medido:** 5 das 8 réplicas ficam por relevância própria (4 fortes e Tsunagi, pela gente perto). Ruteng, Panamá e Puerto Madero saem. Os momentos publicáveis vão de 29 para 26, e os enxames suspensos de 10 para 5.
 - **Detalhes:** ficha 4.5 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.3, relevância
+
+### D40. Relevância pelo impacto que o USGS observa e pela maior cidade perto do foco
+
+- **Decisão:** um tremor também vira momento quando o USGS o chama de significativo (significância acima de 600) ou dá alerta PAGER amarelo ou mais. A soma da população no raio de percepção sai. No lugar dela entra a maior cidade a até 50, 100 ou 200 km do foco, conforme a magnitude: "perto de cidade grande" com 500 mil habitantes ou mais, e "raro" só se houver alguma cidade a essa distância. A população segue só por dentro, como pedia a decisão B do plano, que estava em aberto e segue a recomendação.
+- **Por quê:** os critérios deixavam de fora tremores sentidos por muita gente e deixavam entrar raros onde ninguém mora (R6). A soma no raio inflava com bairros e zerava com a profundidade (N3).
+- **Conferido:** o corte de 600 e a fórmula da significância, em earthquake.usgs.gov/earthquakes/browse/significant.php, em 01/12/2026.
+- **Medido:**
+  - Os 14 tremores do mês com 500 relatos ou mais são americanos. Uma regra própria de relatos só pegaria tremores americanos, 9 deles pequenos, da região de Los Angeles. Por isso o corte é o do USGS.
+  - Com o raio de percepção antigo, Ürümqi ficava de fora por 3 km. Com cidade grande de 1 milhão, saíam Tsunagi e Chaparral.
+  - Na lista de 30 dias, os momentos vão de 26 para 32, 1,1 por dia, e o teto diário não é atingido. Entram quatro dos cinco esquecidos do diagnóstico. Lea Hill fica de fora, com significância 489.
+- **Detalhes:** ficha 4.7 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 2: processo 2.4, lugar
+
+### D41. Título pela cidade de referência, mar pela região da fonte
+
+- **Decisão:** o título usa a cidade que pesa mais quando a população é dividida pelo quadrado da distância, buscada primeiro até 50, 100 ou 200 km, conforme a magnitude, e depois até 300 km, no país do epicentro quando ele está em terra. No mar, sem cidade até 300 km, usa a região que o USGS ou o EMSC mandam, traduzida por uma tabela das regiões que apareceram, e o nome do oceano só em último caso. A frase do texto continua com a cidade mais próxima.
+- **Por quê:** a cidade mais próxima dava bairros e cidades pequenas no lugar das que o leitor conhece, e o mar longe de cidades dava "no Oceano Pacífico" para Tōhoku (R1, R2).
+- **Medido:** a maior cidade da faixa escolhia San Jose para São Francisco 1906. População ÷ distância escolhia Tóquio para Noto. Com o quadrado da distância e a faixa por magnitude, os cinco casos de referência saem certos. No Arquivo, os títulos com "Oceano" vão de 3.189 para 2.022.
+- **Fica para depois:** a região Flinn-Engdahl calculada pelas coordenadas, para o Arquivo. Exige um arquivo novo, a tabela de 1995, e por isso fica para a sua decisão.
+- **Detalhes:** ficha 4.8 em [como-funciona.md](como-funciona.md).
