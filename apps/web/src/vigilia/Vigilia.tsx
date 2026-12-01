@@ -26,12 +26,12 @@ import { loadNightLights, loadStation } from "../atlas/data";
 import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
-import { createDirector, REPLAY_END_SECONDS, type Director, type ReplayFrame } from "../estudo/director";
-import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, shortCoordinates, timecode } from "../estudo/format";
-import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "../estudo/ui/Chrome";
-import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "../estudo/ui/LightAxis";
+import { createDirector, REPLAY_END_SECONDS, type Director, type ReplayFrame } from "./director";
+import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, shortCoordinates, timecode } from "./format";
+import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
+import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
 import "../identity/tokens.css";
-import "../estudo/estudo.css";
+import "./stage.css";
 import "./vigilia.css";
 import { readArchiveList, readArchivePoints, readMoment, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
 import { DecadeAxis } from "./ui/DecadeAxis";
@@ -784,7 +784,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const momentZone = (summary: MomentSummary) => summary.timeZone ?? "UTC";
 
   return (
-    <main ref={rootRef} className="estudo vigilia" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-ready={ready} data-replayed={inReplay}>
+    <main ref={rootRef} className="stage vigilia" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-ready={ready} data-replayed={inReplay}>
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
       <div className="pins" inert={scene === "prancha"}>
@@ -841,7 +841,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             />
           ) : inReplay && scene !== "prancha" && selected ? (
             <section className="card card-replay" aria-live="polite">
-              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} timeZone={selected.description.timeZone} />
+              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} country={selected.description.country ?? null} realNow={tick.realNow} timeZone={selected.description.timeZone} />
               <p className="timecode">
                 <span ref={timecodeRef}>{timecode((tick.time - selected.moment.anchor.time) / 1000)}</span>
               </p>
@@ -872,7 +872,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             </section>
           ) : scene === "prancha" ? null : selected ? (
             <section className="card" key={selected.moment.id}>
-              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} timeZone={selected.description.timeZone} />
+              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} country={selected.description.country ?? null} realNow={tick.realNow} timeZone={selected.description.timeZone} />
               <h1 ref={titleRef} tabIndex={-1} className="title" data-long={selected.description.title.length > 40}>
                 {selected.description.title}
               </h1>
@@ -892,11 +892,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             </section>
           ) : lead ? (
             <section className="card" key={lead.id}>
-              <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} place={lead.place} realNow={tick.realNow} timeZone={momentZone(lead)} />
+              <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} country={lead.country ?? null} realNow={tick.realNow} timeZone={momentZone(lead)} />
               <h1 className="title" data-long={lead.title.length > 40}>
                 {lead.title}
               </h1>
               <p className="lede">{lead.lede}</p>
+              <Highlights facts={[{ id: "magnitude", basis: "observed", label: "magnitude", display: magnitude(lead.magnitude), detail: "" }]} />
               <div className="actions">
                 <button type="button" className="action action-main" onClick={() => void openMoment(lead.id, lead.archive ? "arquivo" : "agora")}>
                   Ver o momento
@@ -946,7 +947,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       )}
       <Sheet page={selected} open={scene === "prancha"} realNow={tick.realNow} onClose={() => void closePlate()} />
       {error && (
-        <div className="estudo-error" role="alert">
+        <div className="stage-error" role="alert">
           <p>{error}</p>
           <button type="button" className="action" onClick={() => location.reload()}>
             Recarregar

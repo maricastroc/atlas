@@ -27,13 +27,14 @@ import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import { lookById } from "../engines/maplibre/looks-study";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
-import { createDirector, REPLAY_END_SECONDS, replayPose, type Director, type ReplayFrame } from "./director";
+import { createDirector, REPLAY_END_SECONDS, replayPose, type Director, type ReplayFrame } from "../vigilia/director";
 import "../identity/tokens.css";
-import "./estudo.css";
-import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, shortCoordinates, timecode } from "./format";
+import "../vigilia/stage.css";
+import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, shortCoordinates, timecode } from "../vigilia/format";
 import { HOME_NAME, HOME_ZONE, momentById, MOMENTS, NOW, type Moment } from "./moments";
-import { BasisLegend, Facts, Kicker, Probe, Rail, Readout, Sheet, Wordmark, type ProbeState } from "./ui/Chrome";
-import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
+import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "../vigilia/ui/Chrome";
+import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "../vigilia/ui/LightAxis";
+import { Facts, Kicker, Rail, Sheet } from "./ui/Chrome";
 
 type Scene = "agora" | "momento" | "replay" | "prancha";
 type Theme = "vigilia" | "prancha";
@@ -581,7 +582,7 @@ export default function Estudo() {
   }, [pins]);
 
   return (
-    <main ref={rootRef} className="estudo" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-tipo={tipo} data-ready={ready} data-replayed={inReplay}>
+    <main ref={rootRef} className="stage" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-tipo={tipo} data-ready={ready} data-replayed={inReplay}>
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
       <div className="pins">
@@ -684,7 +685,7 @@ export default function Estudo() {
         />
       </div>
       <Sheet moment={selected} open={scene === "prancha"} plateLine={plateLine} onClose={() => void closePlate()} />
-      {error && <p className="estudo-error">Não foi possível abrir o globo. {error}</p>}
+      {error && <p className="stage-error">Não foi possível abrir o globo. {error}</p>}
     </main>
   );
 }

@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { fuseObservations, SOURCES, type Moment } from "@atlas/domain";
+import { fuseObservations, SOURCES, type Moment, type MomentPage } from "@atlas/domain";
 import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
 import { loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
-import { pageEvents, summarize, type MomentPage } from "./detection.ts";
+import { pageEvents, summarize } from "./detection.ts";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -33,7 +33,7 @@ const visible = (row: StoredMoment) => row.moment.stage !== "retired" && row.des
 export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
   const nowCache = new Map<string, { at: number; body: unknown }>();
 
-  async function livePage(found: StoredMoment, hops = 0): Promise<(MomentPage & { archive: false; replaced?: string }) | null> {
+  async function livePage(found: StoredMoment, hops = 0): Promise<MomentPage | null> {
     if (found.moment.stage === "retired") {
       if (!found.moment.replacedBy || hops > 3) return null;
       const next = await loadMoment(db, found.moment.replacedBy);
@@ -132,7 +132,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         if (/^a-\d{12}/.test(id)) {
           const record = await archiveRecord(db, id);
           if (!record) return send(404, { error: "moment not found" });
-          const page: MomentPage & { archive: true } = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
+          const page: MomentPage = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
           return send(200, page);
         }
         const found = await loadMoment(db, id);

@@ -27,6 +27,8 @@ import {
   type MethodVersions,
   type Moment,
   type MomentDescription,
+  type MomentSummary,
+  type PageEvent,
   type PlateData,
   type QuakeObservation,
   type SeismicEvent,
@@ -91,29 +93,6 @@ export const isCurrent = (data: ContextData, moment: Moment, description: Stored
   description.made.momentRevision === moment.revision &&
   canonical(description.made.methods) === canonical(METHODS);
 
-export interface MomentPage {
-  moment: Moment;
-  inFeed: boolean;
-  description: StoredDescription;
-  events: Pick<SeismicEvent, "id" | "time" | "position" | "depthKm" | "magnitude" | "sources">[];
-}
-
-export interface MomentSummary {
-  id: string;
-  kind: Moment["kind"];
-  stage: Moment["stage"];
-  score: number;
-  inFeed: boolean;
-  archive: boolean;
-  time: number;
-  position: [number, number];
-  magnitude: number;
-  title: string;
-  place: string;
-  lede: string;
-  timeZone: string;
-}
-
 export const summarize = (moment: Moment, description: MomentDescription, inFeed: boolean, archive: boolean): MomentSummary => ({
   id: moment.id,
   kind: moment.kind,
@@ -126,11 +105,12 @@ export const summarize = (moment: Moment, description: MomentDescription, inFeed
   magnitude: moment.anchor.magnitude,
   title: description.title,
   place: description.place,
+  country: description.country ?? null,
   lede: description.lede,
   timeZone: description.timeZone,
 });
 
-export const pageEvents = (events: readonly SeismicEvent[]): MomentPage["events"] => events.map(({ id, time, position, depthKm, magnitude, sources }) => ({ id, time, position, depthKm, magnitude, sources }));
+export const pageEvents = (events: readonly SeismicEvent[]): PageEvent[] => events.map(({ id, time, position, depthKm, magnitude, sources }) => ({ id, time, position, depthKm, magnitude, sources }));
 
 export function detectIn(observations: readonly QuakeObservation[], data: ContextData, now: number) {
   const result = detect(observations, { history: data.history, cities: data.cities, now });

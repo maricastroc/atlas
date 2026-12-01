@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listMoments } from "../../momentos/engine";
 import { Offline, PageFrame } from "../../momentos/Page";
-import { ago, KIND, NUMERALS } from "../../momentos/words";
+import { KIND, NUMERALS } from "../../identity/words";
+import { ago } from "../../vigilia/format";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Atlas, momentos" };

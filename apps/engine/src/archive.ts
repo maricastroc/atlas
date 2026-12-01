@@ -1,4 +1,4 @@
-import { CLUSTERING, detect, METHODS, selectForFeed, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
+import { CLUSTERING, detect, METHODS, selectForFeed, type ArchivePoint, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
 import { transaction, type Db } from "./db.ts";
 import { describeWith, type ContextData, type StoredDescription } from "./detection.ts";
 
@@ -138,16 +138,6 @@ export async function archiveVersion(db: Db): Promise<string | null> {
 export async function liveStart(db: Db): Promise<number | null> {
   const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation");
   return result.rows[0]!.first?.getTime() ?? null;
-}
-
-export interface ArchivePoint {
-  id: string;
-  kind: Moment["kind"];
-  time: number;
-  lon: number;
-  lat: number;
-  magnitude: number;
-  score: number;
 }
 
 export async function archivePoints(db: Db, minMagnitude: number): Promise<ArchivePoint[]> {

@@ -21,7 +21,7 @@ const shot = async (name: string) => {
   console.log(`ok ${name}`);
 };
 const click = (label: string) =>
-  browser.page.evaluate<boolean>(`(() => { const b = [...document.querySelectorAll(".estudo button")].find((n) => n.textContent.trim() === ${JSON.stringify(label)} && n.getAttribute("tabindex") !== "-1"); if (b) b.click(); return !!b; })()`);
+  browser.page.evaluate<boolean>(`(() => { const b = [...document.querySelectorAll(".stage button")].find((n) => n.textContent.trim() === ${JSON.stringify(label)} && n.getAttribute("tabindex") !== "-1"); if (b) b.click(); return !!b; })()`);
 const strip = async (prefix: string, times: number[]) => {
   let elapsed = 0;
   for (const [i, at] of times.entries()) {
@@ -35,10 +35,10 @@ const wants = (name: string) => !only || only.includes(name);
 try {
   await browser.page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
   await browser.page.send("Page.navigate", { url: `${base}/estudo${query}` });
-  await waitFor(() => browser.page.evaluate<boolean>(`document.querySelector(".estudo")?.dataset.ready === "true"`), 90_000);
+  await waitFor(() => browser.page.evaluate<boolean>(`document.querySelector(".stage")?.dataset.ready === "true"`), 90_000);
   await pause(7000);
   if (wants("voo")) await shot("voo-0");
-  const opened = await browser.page.evaluate<boolean>(`(() => { const b = [...document.querySelectorAll(".estudo .rail-item")].find((n) => n.textContent.includes(${JSON.stringify(args.title ?? "Noto")})); if (b) b.click(); return !!b; })()`);
+  const opened = await browser.page.evaluate<boolean>(`(() => { const b = [...document.querySelectorAll(".stage .rail-item")].find((n) => n.textContent.includes(${JSON.stringify(args.title ?? "Noto")})); if (b) b.click(); return !!b; })()`);
   console.log(`open ${moment}: ${opened}`);
   if (wants("voo")) await strip("voo", [900, 1900, 2900, 3900, 5400, 8500]);
   else await pause(8500);
@@ -50,7 +50,7 @@ try {
   else await pause(4200);
   console.log(`back: ${await click("Voltar para a vigília")}`);
   if (wants("volta")) await strip("volta", [800, 4200]);
-  const state = await browser.page.evaluate<string>(`JSON.stringify({ scene: document.querySelector(".estudo").dataset.scene, theme: document.querySelector(".estudo").dataset.atlasTheme })`);
+  const state = await browser.page.evaluate<string>(`JSON.stringify({ scene: document.querySelector(".stage").dataset.scene, theme: document.querySelector(".stage").dataset.atlasTheme })`);
   console.log(state);
 } finally {
   await browser.close();

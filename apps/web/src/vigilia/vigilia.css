@@ -287,8 +287,14 @@
 }
 
 @media (max-height: 720px) {
-  .vigilia .card .facts {
+  .vigilia .card .facts li:not(:first-child) {
     display: none;
+  }
+}
+
+@media (min-width: 761px) {
+  .vigilia .card {
+    width: min(44vw, 720px);
   }
 }
 
@@ -381,19 +387,27 @@
   }
 }
 
-.vigilia .estudo-error {
+.vigilia .stage-error {
   display: grid;
   justify-items: center;
   gap: 14px;
   padding: 0 var(--edge);
 }
 
-.vigilia .estudo-error p {
+.vigilia .stage-error p {
   margin: 0;
   max-width: 34em;
 }
 
 @media (max-width: 760px) {
+  .vigilia .card .facts {
+    display: grid;
+  }
+
+  .vigilia .card .facts li:not(:first-child) {
+    display: none;
+  }
+
   .vigilia[data-scene="agora"] .rail {
     display: flex;
     align-items: center;

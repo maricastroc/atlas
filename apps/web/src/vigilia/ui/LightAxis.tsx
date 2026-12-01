@@ -3,7 +3,7 @@
 import { sunElevationAt, type LonLat } from "@atlas/core";
 import { memo, useEffect, useImperativeHandle, useMemo, useRef, type KeyboardEvent, type PointerEvent, type Ref } from "react";
 import { lightColor } from "../../identity/light";
-import type { Basis } from "../moments";
+import type { Basis } from "@atlas/domain";
 
 export interface AxisMark {
   key: string;

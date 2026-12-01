@@ -1,12 +1,6 @@
 import type { CameraPose, LonLat } from "@atlas/core";
 
-export type Basis = "observed" | "calculated" | "approximate";
-
-export const BASIS_LABEL: Record<Basis, string> = {
-  observed: "Observado",
-  calculated: "Calculado",
-  approximate: "Reconstrução aproximada",
-};
+import type { Basis } from "@atlas/domain";
 
 export interface Fact {
   basis: Basis;

@@ -1,56 +1,7 @@
 import type { LonLat, Quake } from "@atlas/core";
-import type { Moment, MomentDescription, MomentKind, MomentStage } from "@atlas/domain";
+import type { ArchivePoint, MomentKind, MomentPage, MomentSummary, NowResponse } from "@atlas/domain";
 
-export interface MomentSummary {
-  id: string;
-  kind: MomentKind;
-  stage: MomentStage;
-  score: number;
-  inFeed: boolean;
-  archive: boolean;
-  time: number;
-  position: LonLat;
-  magnitude: number;
-  title: string;
-  place: string;
-  lede: string;
-  timeZone?: string;
-}
-
-export interface LiveEvent {
-  id: string;
-  time: number;
-  position: LonLat;
-  depthKm: number | null;
-  magnitude: number;
-  place: string | null;
-}
-
-export interface NowData {
-  now: number;
-  events: LiveEvent[];
-  moments: MomentSummary[];
-  onThisDay: MomentSummary | null;
-}
-
-export interface MomentPage {
-  moment: Moment;
-  inFeed: boolean;
-  archive: boolean;
-  description: MomentDescription;
-  events: { id: string; time: number; position: LonLat; depthKm: number | null; magnitude: number }[];
-  replaced?: string;
-}
-
-export interface ArchivePoint {
-  id: string;
-  kind: MomentKind;
-  time: number;
-  lon: number;
-  lat: number;
-  magnitude: number;
-  score: number;
-}
+export type { ArchivePoint, LiveEvent, MomentPage, MomentSummary, NowResponse as NowData } from "@atlas/domain";
 
 export type ArchiveMode = { mode: "top" } | { mode: "year"; year: number } | { mode: "day"; month: number; day: number } | { mode: "place"; lon: number; lat: number; label: string };
 
@@ -63,7 +14,7 @@ async function read<T>(path: string): Promise<T | null> {
   }
 }
 
-export const readNow = (month: number, day: number) => read<NowData>(`now?month=${month}&day=${day}`);
+export const readNow = (month: number, day: number) => read<NowResponse>(`now?month=${month}&day=${day}`);
 export const readMoment = (id: string) => read<MomentPage>(`moments/${encodeURIComponent(id)}`);
 export const readArchivePoints = (minMagnitude: number) => read<{ points: ArchivePoint[] }>(`archive/points?minmag=${minMagnitude}`);
 

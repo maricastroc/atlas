@@ -6,6 +6,7 @@ import { HISTORY, historyUntil, localHistory, type HistoryCatalog } from "../his
 import type { Moment } from "../moment.ts";
 import { capitalize, clock, duration, kilometers, longDate, magnitude, NBSP, number, times } from "./format.ts";
 import type { Country, MarineArea } from "./geodata.ts";
+import { namedQuake } from "./named.ts";
 import { describePlace } from "./place.ts";
 import { BOUNDARY_KM, BOUNDARY_TEXT, INTERIOR, PLATE_NAMES, plateInterior, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
 
@@ -31,6 +32,7 @@ export interface MomentDescription {
   sheets: string[];
   sources: SourceId[];
   place: string;
+  country: string | null;
   timeZone: string;
 }
 
@@ -44,6 +46,8 @@ export interface DescriptionContext {
 }
 
 const SOURCE_NAME: Record<SourceId, string> = { usgs: "USGS", emsc: "EMSC" };
+
+export const TITLE = { strong: 6, great: 7, nearKm: 60, feltReports: 100, deepKm: 300, rareYears: 5, maxChars: 55 };
 const year = (time: number) => new Date(time).getUTCFullYear();
 const dayMonthYear = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -90,7 +94,6 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     `${capitalize(longDate(anchor.time, timeZone, true))}, às ${clock(anchor.time, timeZone)}${zone ? ", hora local" : " UTC"}`,
     zone ? `Fuso ${zone}, o da cidade de referência.` : "No mar, longe de cidades, não há hora local. A hora vai em UTC, o tempo universal.",
   );
-  const lede = `${when.display}.`;
 
   const paragraphs: Paragraph[] = [];
   const say = (text: string, bases: Basis[]) => paragraphs.push({ text, bases: [...new Set(bases)] });
@@ -175,7 +178,6 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   }
 
   let historyFact: Fact | null = null;
-  let noneBefore = false;
   const local = localHistory(context.history, anchor.position, anchor.magnitude, historyUntil(context.history, moment.openedAt));
   if (local) {
     const radius = add("historyRadius", "calculated", "raio da busca", kilometers(local.radiusKm), "Raio usado na busca no catálogo.");
@@ -194,7 +196,6 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
           ? `Desde ${since.display}, o catálogo do USGS tem um só tremor de magnitude ${compared.display} ou mais num raio de ${radius.display}, sem contar réplicas. Foi em ${lastYear.display}, de magnitude ${lastMag.display}.`
           : `Desde ${since.display}, o catálogo do USGS tem ${count.display}${NBSP}tremores de magnitude ${compared.display} ou mais num raio de ${radius.display}, sem contar réplicas. O último foi em ${lastYear.display}, de magnitude ${lastMag.display}.`;
     } else {
-      noneBefore = true;
       historyFact = add("historyNone", "calculated", `sem tremor de ${compared.display} ou mais num raio de ${radius.display}`, `desde ${since.display}`, detail);
       text = `Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude ${compared.display} ou mais num raio de ${radius.display} desde ${since.display}, sem contar réplicas.`;
     }
@@ -230,12 +231,12 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
       ? add(
           "feltReports",
           "observed",
-          "relatos de quem sentiu",
+          anchor.feltReports === 1 ? "disse ter sentido" : "disseram ter sentido",
           number(anchor.feltReports),
-          "Relatos enviados ao USGS pelo formulário Did You Feel It?. Fora dos Estados Unidos o formulário é pouco usado, então poucos relatos não querem dizer que pouca gente sentiu.",
+          "Respostas ao questionário Did You Feel It?, do USGS. Fora dos Estados Unidos o questionário é pouco usado, então poucas respostas não querem dizer que pouca gente sentiu.",
         )
       : null;
-  if (reports) say(`O USGS recebeu ${reports.display}${NBSP}${anchor.feltReports === 1 ? "relato" : "relatos"} de quem sentiu o tremor.`, ["observed"]);
+  if (reports) say(`No questionário do USGS, ${reports.display}${NBSP}${anchor.feltReports === 1 ? "pessoa disse" : "pessoas disseram"} ter sentido o tremor.`, ["observed"]);
   if (anchor.tsunamiFlag) {
     say(
       "O USGS marcou o tremor com o indicador de tsunami, que liga o registro às informações dos centros de alerta. O indicador não quer dizer que houve tsunami. Os alertas vêm dos centros oficiais de cada região.",
@@ -243,18 +244,92 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     );
   }
 
-  const count = moment.kind === "sequence" ? facts.find((fact) => fact.id === "aftershocks") : moment.kind === "swarm" ? facts.find((fact) => fact.id === "swarmCount") : null;
-  const highlights = [mag, count, historyFact, reports, depth, cityDistance].filter((fact): fact is Fact => Boolean(fact)).slice(0, 4);
+  const fact = (id: string) => facts.find((entry) => entry.id === id) ?? null;
+  const country = place.reference?.country ?? (place.sea ? null : (place.city?.country ?? null));
+  const reference = place.reference;
+  const cityName = reference?.name ?? place.city?.name ?? null;
+  const cityKm = reference?.distanceKm ?? place.city?.distanceKm ?? 0;
+  const where = cityName && (reference || !place.sea)
+    ? cityKm <= TITLE.nearKm
+      ? `perto de ${cityName}`
+      : place.sea
+        ? `ao largo de ${cityName}`
+        : `a ${kilometers(cityKm)} de ${cityName}`
+    : place.short;
+  const size = anchor.magnitude >= TITLE.great ? "grande terremoto" : anchor.magnitude >= TITLE.strong ? "tremor forte" : "tremor";
+  const felt = anchor.feltReports ?? 0;
+  const isFelt = moment.reasons.includes("significant") && felt >= TITLE.feltReports;
+  const pager = (moment.evidence.pagerLevel ?? 0) > 0;
+  const rareInText = moment.reasons.includes("rare") && (!local?.last || year(anchor.time) - year(local.last.time) >= TITLE.rareYears);
+  const named = namedQuake(anchor);
+  if (named) add("name", "observed", "nome", named.name, `Nome dado pelo USGS ao evento ${named.usgsId}: ${named.usgsTitle}.`);
 
-  const title =
-    moment.kind === "sequence"
-      ? `Tremor de ${mag.display} e réplicas ${place.short}`
+  const title = named
+    ? named.name
+    : moment.kind === "sequence"
+      ? `Um ${size} e suas réplicas ${where}`.length <= TITLE.maxChars
+        ? `Um ${size} e suas réplicas ${where}`
+        : `Um ${size} ${where}`
       : moment.kind === "swarm"
-        ? `Enxame de tremores ${place.short}`
-        : moment.reasons.includes("rare") && !moment.reasons.includes("strong") && noneBefore
-          ? `Um tremor raro ${place.short}`
-          : `Tremor de magnitude ${mag.display} ${place.short}`;
+        ? `Um enxame de tremores ${where}`
+        : moment.reasons.includes("strong")
+          ? `Um ${size} ${where}`
+          : isFelt
+            ? `Sentido por ${felt >= 1000 ? "milhares" : "centenas"} de pessoas ${where}`
+            : rareInText
+              ? `Um tremor raro ${where}`
+              : pager
+                ? `Um tremor com alerta de impacto ${where}`
+                : `Um tremor ${where}`;
+
+  const withoutCountry = (text: string) => (country ? text.replace(new RegExp(`, ${country}$`), "") : text);
+  const plate = fact("plates");
+  const robustPlate = plate && /interior da placa|dorsal oceânica|fundo do oceano|subducção/.test(plate.display) ? plate : null;
+  const compactPlate = (text: string) => {
+    if (/interior da placa/.test(text)) return text.replace(/^O epicentro fica no interior/, "Fica no interior");
+    const found = text.match(/fronteira entre a (.+?) e a (.+?), (numa dorsal oceânica|numa falha no fundo do oceano|numa zona de subducção)/);
+    if (!found) return text;
+    const [, a, b, kind] = found;
+    if (kind === "numa dorsal oceânica") return `Fica numa dorsal oceânica, onde a ${a} e a ${b} se afastam.`;
+    if (kind === "numa zona de subducção") return `Fica numa zona de subducção, entre a ${a} e a ${b}.`;
+    return `Fica numa falha no fundo do oceano, onde a ${a} e a ${b} deslizam lado a lado.`;
+  };
+  const historySince = fact("historySince");
+  const historyMagnitude = fact("historyMagnitude");
+  const historyLast = fact("historyLastYear");
+  const aftershockCount = fact("aftershocks");
+  const largestAfter = fact("largestAftershock");
+  const depthText = depth ? `O tremor ocorreu a ${depth.display} de profundidade.` : "";
+  const openings: [boolean, () => string, Fact | null][] = [
+    [Boolean(named) && moment.kind !== "sequence", () => `O epicentro ficou ${place.sea && reference ? "no mar, " : ""}${where}.`, null],
+    [inherited, () => `É uma réplica do terremoto de magnitude ${fact("parentMagnitude")!.display} de ${fact("parentDate")!.display}, cujo epicentro ficou a ${fact("parentDistance")!.display}.`, null],
+    [
+      moment.kind === "sequence" && aftershockCount !== null,
+      () => `${ongoing ? "Até agora, foram registradas" : "Foram registradas"} ${aftershockCount!.display}${NBSP}réplicas de magnitude ${fact("countFloor")!.display} ou mais.${largestAfter ? ` A maior teve magnitude ${largestAfter.display}.` : ""}`,
+      aftershockCount,
+    ],
+    [
+      rareInText && historySince !== null && historyMagnitude !== null,
+      () =>
+        historyLast
+          ? `Sem contar réplicas, o último tremor de magnitude ${historyMagnitude!.display} ou mais num raio de ${fact("historyRadius")!.display} tinha sido em ${historyLast.display}.`
+          : `Sem contar réplicas, foi o primeiro tremor de magnitude ${historyMagnitude!.display} ou mais num raio de ${fact("historyRadius")!.display} desde ${historySince!.display}.`,
+      historyFact,
+    ],
+    [isFelt && reports !== null, () => `No questionário do USGS, ${reports!.display}${NBSP}pessoas disseram ter sentido o tremor.`, reports],
+    [pager, () => "O USGS deu alerta amarelo no PAGER, o sistema que estima o impacto de um terremoto.", null],
+    [anchor.depthKm !== null && anchor.depthKm >= TITLE.deepKm, () => depthText, depth],
+    [robustPlate !== null, () => compactPlate(robustPlate!.display), null],
+    [anchor.depthKm !== null && anchor.depthKm >= SHALLOW_KM, () => depthText, depth],
+    [true, () => `O epicentro ficou ${withoutCountry(place.sentence)}.`, cityDistance],
+  ];
+  const [, opening, used] = openings.find(([applies]) => applies)!;
+  const lede = opening();
+
+  const count = moment.kind === "sequence" ? fact("aftershocks") : moment.kind === "swarm" ? fact("swarmCount") : null;
+  const inLede = (entry: Fact) => entry !== mag && (entry === used || lede.includes(entry.display));
+  const highlights = [mag, count, historyFact, reports, depth, cityDistance].filter((entry): entry is Fact => Boolean(entry) && !inLede(entry!)).slice(0, 4);
 
   const sheets = ["terremoto", "magnitude", ...(depth ? ["profundidade"] : []), "ondas-sismicas", ...(moment.kind === "sequence" || inherited ? ["replicas"] : []), ...(moment.kind === "swarm" ? ["enxame-sismico"] : [])];
-  return { title: capitalize(title), lede, paragraphs, highlights, facts, sheets, sources, place: place.label, timeZone };
+  return { title: capitalize(title), lede, paragraphs, highlights, facts, sheets, sources, place: place.label, country, timeZone };
 }

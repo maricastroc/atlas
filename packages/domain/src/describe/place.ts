@@ -20,6 +20,7 @@ const NAMES: Record<string, string> = {
   "Saint Petersburg|RU": "São Petersburgo",
   "Mexico City|MX": "Cidade do México",
   "New York City|US": "Nova York",
+  "San Francisco|US": "São Francisco",
   "Philadelphia|US": "Filadélfia",
   "Istanbul|TR": "Istambul",
   "Tehran|IR": "Teerã",
@@ -61,9 +62,28 @@ const NAMES: Record<string, string> = {
   "Asunción|PY": "Assunção",
   "Guatemala City|GT": "Cidade da Guatemala",
   "Port-au-Prince|HT": "Porto Príncipe",
+  "Guōlèmùdé|CN": "Golmud",
+  "Acapulco de Juárez|MX": "Acapulco",
+  "Tapachula de Córdova y Ordóñez|MX": "Tapachula",
+  "Ciudad Lázaro Cárdenas|MX": "Lázaro Cárdenas",
+  "Miguel Alemán (La Doce)|MX": "Miguel Alemán",
+  "Coalcomán de Vázquez Pallares|MX": "Coalcomán",
+  "Miahuatlán de Porfirio Díaz|MX": "Miahuatlán",
+  "Mianzhu, Deyang, Sichuan|CN": "Mianzhu",
+  "Linxia Chengguanzhen|CN": "Linxia",
+  "Thị Trấn Thuận Châu|VN": "Thuận Châu",
+  "Namyang-nodongjagu|KP": "Namyang",
+  "Tamuning-Tumon-Harmon Village|GU": "Tamuning",
 };
 
-export const cityName = (city: City) => NAMES[`${city[3]}|${city[4]}`] ?? city[3];
+const ROMANIAN: Record<string, string> = { ş: "ș", Ş: "Ș", ţ: "ț", Ţ: "Ț" };
+
+const BY_COUNTRY: Record<string, (name: string) => string> = {
+  RO: (name) => name.replace(/[şŞţŢ]/g, (letter) => ROMANIAN[letter]!),
+  CN: (name) => name.replace(/ (Zhen|County)$/, ""),
+};
+
+export const cityName = (city: City) => NAMES[`${city[3]}|${city[4]}`] ?? BY_COUNTRY[city[4]]?.(city[3]) ?? city[3];
 export const countryName = (code: string) => COUNTRY_FIX[code] ?? COUNTRY.of(code) ?? code;
 
 export const PLACE = { nearKm: 500, titleKm: 60, seaCityKm: 2000, referenceKm: 300, closeKm: 10, minPopulation: 15_000 };

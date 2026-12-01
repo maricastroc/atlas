@@ -2,25 +2,25 @@
 
 import type { Basis, Fact, MomentKind } from "@atlas/domain";
 import Link from "next/link";
-import { ago } from "../../estudo/format";
-import { BasisMark } from "../../estudo/ui/Chrome";
+import { ago } from "../format";
+import { BasisMark } from "../../identity/BasisMark";
+import { BASIS, KIND, NUMERALS } from "../../identity/words";
+import { magnitude } from "../format";
 import type { ArchiveMode, MomentPage, MomentSummary } from "../data";
 
-export const KIND: Record<MomentKind, string> = { notable: "Notável", sequence: "Sequência", swarm: "Enxame" };
-const BASIS: Record<Basis, string> = { observed: "Observado", calculated: "Calculado", approximate: "Reconstrução aproximada" };
-const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+export { KIND };
 export const numeral = (index: number) => NUMERALS[index] ?? String(index + 1);
 
 const dateLabel = (time: number, timeZone: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone }).format(time).replace(/\./g, "").replace(/ de /g, " ");
 export const whenLabel = (time: number, archive: boolean, realNow: number, timeZone = "UTC") => (archive ? dateLabel(time, timeZone) : ago(realNow - time));
 
-export function Kicker({ kind, time, archive, place, realNow, timeZone }: { kind: MomentKind; time: number; archive: boolean; place: string; realNow: number; timeZone?: string }) {
+export function Kicker({ kind, time, archive, country, realNow, timeZone }: { kind: MomentKind; time: number; archive: boolean; country: string | null; realNow: number; timeZone?: string }) {
   return (
     <p className="kicker">
       <span>{archive ? "Arquivo" : KIND[kind]}</span>
       {archive && <span>{KIND[kind]}</span>}
       <span>{whenLabel(time, archive, realNow, timeZone)}</span>
-      <span>{place}</span>
+      {country && <span>{country}</span>}
     </p>
   );
 }
@@ -52,7 +52,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[moment.kind]} · {ago(realNow - moment.time)}
+                  {KIND[moment.kind]} · magnitude {magnitude(moment.magnitude)} · {ago(realNow - moment.time)}
                 </span>
                 <span className="rail-name">{moment.title}</span>
               </span>
@@ -64,7 +64,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
             <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia, ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
               <span className="rail-numeral" aria-hidden>∗</span>
               <span className="rail-text">
-                <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()}</span>
+                <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()} · magnitude {magnitude(onThisDay.magnitude)}</span>
                 <span className="rail-name">{onThisDay.title}</span>
               </span>
             </button>
@@ -103,7 +103,7 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               Voltar ao globo
             </button>
           </header>
-          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} place={description.place} realNow={realNow} timeZone={description.timeZone} />
+          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} country={description.country ?? null} realNow={realNow} timeZone={description.timeZone} />
           <h2 className="sheet-title" tabIndex={-1}>
             {description.title}
           </h2>
@@ -234,7 +234,7 @@ export function ArchivePanel({
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[item.kind]} · {whenLabel(item.time, true, 0, item.timeZone)}
+                  {KIND[item.kind]} · magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, true, 0, item.timeZone)}
                 </span>
                 <span className="rail-name">{item.title}</span>
               </span>

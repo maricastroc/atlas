@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ago, span } from "../src/estudo/format.ts";
+import { ago, span } from "../src/vigilia/format.ts";
 
 const MINUTE = 60_000;
 const plain = (text: string) => text.replace(/\u00a0/g, " ");
