@@ -18,8 +18,8 @@ function observation(feature: UsgsFeature): QuakeObservation | null {
   const time = finite(properties.time);
   const magnitude = finite(properties.mag);
   const status = text(properties.status);
-  if (!id || lon === null || lat === null || !validPosition(lon, lat) || time === null || magnitude === null || status === "deleted") return null;
-  const eventType = text(properties.type) ?? "unknown";
+  if (!id || lon === null || lat === null || !validPosition(lon, lat) || time === null || magnitude === null) return null;
+  const eventType = status === "deleted" ? "deleted" : (text(properties.type) ?? "unknown");
   const tsunami = finite(properties.tsunami);
   return {
     source: "usgs",

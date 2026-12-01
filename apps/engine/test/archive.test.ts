@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Moment } from "@atlas/domain";
-import { archiveEvents, archiveId, type ArchiveRecord } from "../src/archive.ts";
+import { archiveEvents, archiveIds, type ArchiveRecord } from "../src/archive.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -34,9 +34,18 @@ function record(): ArchiveRecord {
 }
 
 describe("archive", () => {
-  it("names archive moments by their UTC minute", () => {
-    assert.equal(archiveId(record().moment), "a-201103110546");
-    assert.equal(archiveId({ ...record().moment, anchor: { ...record().moment.anchor, time: at("1960-05-22T19:11:00Z") } }), "a-196005221911");
+  it("names archive moments by their UTC minute, and by place when two share a minute, whatever the order", () => {
+    const tohoku = record().moment;
+    const valdivia = { ...tohoku, anchor: { ...tohoku.anchor, time: at("1960-05-22T19:11:00Z") } };
+    const twin = { ...tohoku, anchor: { ...tohoku.anchor, position: [-72.5, -15.2] as [number, number] } };
+    const ids = archiveIds([tohoku, valdivia, twin]);
+    assert.equal(ids.get(valdivia), "a-196005221911");
+    assert.equal(ids.get(tohoku), "a-201103110546-38n142e");
+    assert.equal(ids.get(twin), "a-201103110546-15s72w");
+    const reversed = archiveIds([twin, valdivia, tohoku]);
+    assert.equal(reversed.get(tohoku), ids.get(tohoku));
+    const same = { ...tohoku, anchor: { ...tohoku.anchor, magnitude: 7.1 } };
+    assert.deepEqual([...archiveIds([tohoku, same]).values()].sort(), ["a-201103110546-38n142e-m71", "a-201103110546-38n142e-m91"]);
   });
 
   it("gives every member event a unique id and keeps the anchor id for the main quake", () => {

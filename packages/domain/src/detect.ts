@@ -28,6 +28,7 @@ export const RULES = {
   confirmedHours: 24,
   perDay: { notable: 4, sequence: 2, swarm: 2 } as Record<MomentKind, number>,
   minScore: 0.05,
+  publishSwarms: false,
 };
 
 export interface DetectionContext {
@@ -194,18 +195,26 @@ function moment(kind: MomentKind, reasons: MomentReason[], anchor: SeismicEvent,
 export interface Detection {
   events: SeismicEvent[];
   moments: Moment[];
+  withheld: Moment[];
 }
 
 export function detect(observations: readonly QuakeObservation[], context: DetectionContext): Detection {
   const events = fuseObservations(observations.filter((observation) => observation.time <= context.now));
   const moments: Moment[] = [];
+  const withheld: Moment[] = [];
   const grouped = new Set<string>();
   for (const cluster of clusterEvents(events)) {
     const verdict = classifyCluster(cluster, context);
     if (!verdict.kind) continue;
     const assessment = assess(verdict.anchor, context);
     const reasons: MomentReason[] = [verdict.kind, ...notableReasons(verdict.anchor, assessment.evidence)];
-    moments.push(moment(verdict.kind, reasons, verdict.anchor, verdict.members, assessment, verdict.evidence, context.now));
+    const found = moment(verdict.kind, reasons, verdict.anchor, verdict.members, assessment, verdict.evidence, context.now);
+    if (verdict.kind === "swarm" && !RULES.publishSwarms) {
+      withheld.push(found);
+      for (const event of verdict.members) if (event !== verdict.anchor) grouped.add(event.id);
+      continue;
+    }
+    moments.push(found);
     for (const event of verdict.members) grouped.add(event.id);
   }
   for (const event of events) {
@@ -214,8 +223,8 @@ export function detect(observations: readonly QuakeObservation[], context: Detec
     const reasons = notableReasons(event, assessment.evidence);
     if (reasons.length > 0) moments.push(moment("notable", reasons, event, [event], assessment, {}, context.now));
   }
-  moments.sort((a, b) => a.anchor.time - b.anchor.time || (a.id < b.id ? -1 : 1));
-  return { events, moments };
+  const order = (a: Moment, b: Moment) => a.anchor.time - b.anchor.time || (a.id < b.id ? -1 : 1);
+  return { events, moments: moments.sort(order), withheld: withheld.sort(order) };
 }
 
 export function selectForFeed(moments: readonly Moment[]): Set<string> {
@@ -234,31 +243,4 @@ export function selectForFeed(moments: readonly Moment[]): Set<string> {
     for (const chosen of list.slice(0, RULES.perDay[kind])) selected.add(chosen.id);
   }
   return selected;
-}
-
-const FACTS = ["kind", "eventCount"] as const;
-
-export function reconcile(previous: readonly Moment[], current: readonly Moment[]): Moment[] {
-  const owner = new Map<string, Moment>();
-  for (const known of previous) for (const key of known.observationKeys) owner.set(key, known);
-  const claimed = new Set<string>();
-  return current.map((found) => {
-    const votes = new Map<string, number>();
-    for (const key of found.observationKeys) {
-      const known = owner.get(key);
-      if (known && !claimed.has(known.id)) votes.set(known.id, (votes.get(known.id) ?? 0) + 1);
-    }
-    const winner = [...votes].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
-    const known = winner ? previous.find((candidate) => candidate.id === winner[0])! : null;
-    if (!known) return found;
-    claimed.add(known.id);
-    const changed =
-      FACTS.some((field) => known[field] !== found[field]) ||
-      known.anchor.magnitude !== found.anchor.magnitude ||
-      known.anchor.eventId !== found.anchor.eventId ||
-      known.reasons.join() !== found.reasons.join();
-    const wasClosed = known.stage === "closed" || known.stage === "revised";
-    const stage = changed && wasClosed ? "revised" : known.stage === "revised" && found.stage === "closed" ? "revised" : found.stage;
-    return { ...found, id: known.id, stage, revision: changed || stage !== known.stage ? known.revision + 1 : known.revision };
-  });
 }

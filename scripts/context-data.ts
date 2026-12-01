@@ -11,6 +11,8 @@ const userAgent = "quake-collector/0.1 (context data download)";
 const NATURAL_EARTH = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson";
 const PB2002 = "https://raw.githubusercontent.com/fraxen/tectonicplates/339b0c56563c118307b1f4542703047f5f698fae/GeoJSON";
 const HISTORY_END = "2026-11-28";
+const CITIES_RETRIEVED = "2026-11-30";
+const NOT_A_CITY = new Set(["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"]);
 
 const downloads: Record<string, string> = {
   "cities15000.zip": "https://download.geonames.org/export/dump/cities15000.zip",
@@ -56,10 +58,15 @@ async function cities() {
     if (code?.startsWith("BR.") && name) states.set(code, name);
   }
   const rows: [number, number, number, string, string, string, string][] = [];
+  const left = new Map<string, number>();
   for (const line of table.split("\n")) {
     const c = line.split("\t");
     const population = Number(c[14]);
     if (!(population > 0)) continue;
+    if (NOT_A_CITY.has(c[7]!)) {
+      left.set(c[7]!, (left.get(c[7]!) ?? 0) + 1);
+      continue;
+    }
     const lon = round(Number(c[5]), 3);
     const lat = round(Number(c[4]), 3);
     const country = c[8]!;
@@ -71,13 +78,15 @@ async function cities() {
     {
       source: "GeoNames cities15000 and admin1 codes",
       license: "CC BY 4.0",
-      retrieved: new Date().toISOString().slice(0, 10),
+      retrieved: CITIES_RETRIEVED,
+      built: new Date().toISOString().slice(0, 10),
+      left: `Without ${[...NOT_A_CITY].join(", ")}: sections of a city, historical, abandoned or destroyed places.`,
       columns: ["lon", "lat", "population", "name", "country", "timezone", "state"],
       cities: rows,
     },
     false,
   );
-  console.log(`${rows.length} cities`);
+  console.log(`${rows.length} cities, left ${[...left].map(([code, count]) => `${count} ${code}`).join(", ")}`);
 }
 
 async function marine() {

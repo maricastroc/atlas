@@ -1,9 +1,10 @@
-const HOUR = 3_600_000;
 const MINUTE = 60_000;
 
 export const number = (value: number, digits = 0) => value.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const magnitude = (value: number) => number(value, 1);
-export const kilometers = (value: number) => `${number(value < 10 ? Math.round(value) : Math.round(value))} km`;
+export const NBSP = "\u00a0";
+export const kilometers = (value: number) => `${number(Math.round(value))}${NBSP}km`;
+export const plural = (count: number, one: string, many = `${one}s`) => `${number(count)}${NBSP}${count === 1 ? one : many}`;
 
 export function people(value: number): string {
   if (value >= 1_000_000) return `${number(value / 1_000_000, value >= 10_000_000 ? 0 : 1)} milhões de pessoas`;
@@ -12,22 +13,22 @@ export function people(value: number): string {
 }
 
 export function times(value: number): string {
-  const digits = Math.max(0, 1 - Math.floor(Math.log10(value)));
-  const rounded = Math.round(value / 10 ** Math.max(0, Math.floor(Math.log10(value)) - 1)) * 10 ** Math.max(0, Math.floor(Math.log10(value)) - 1);
-  return number(value < 10 ? value : rounded, value < 10 ? Math.min(1, digits) : 0);
+  if (value < 10) return number(Math.round(value));
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(value)) - 1);
+  return number(Math.round(value / step) * step);
 }
 
 export function duration(ms: number): string {
   const minutes = Math.round(ms / MINUTE);
-  if (minutes < 1) return "menos de 1 minuto";
-  if (minutes < 60) return minutes === 1 ? "1 minuto" : `${minutes} minutos`;
-  const hours = ms / HOUR;
-  if (hours < 48) {
-    const whole = Math.floor(hours);
-    const rest = Math.round((hours - whole) * 60);
-    return rest === 0 || whole >= 10 ? `${whole + (rest >= 30 && whole >= 10 ? 1 : 0)} horas` : `${whole} h ${rest} min`;
+  if (minutes < 1) return `menos de 1${NBSP}minuto`;
+  if (minutes < 60) return plural(minutes, "minuto");
+  if (minutes < 48 * 60) {
+    if (minutes >= 10 * 60) return plural(Math.round(minutes / 60), "hora");
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? plural(hours, "hora") : `${plural(hours, "hora")} e ${plural(rest, "minuto")}`;
   }
-  return `${Math.round(hours / 24)} dias`;
+  return plural(Math.round(minutes / (24 * 60)), "dia");
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

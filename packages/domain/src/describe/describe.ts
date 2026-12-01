@@ -1,15 +1,14 @@
 import { quakeEnergyRatio } from "@atlas/core";
 import type { Basis, SourceId } from "../basis.ts";
+import { CLUSTERING } from "../cluster.ts";
 import type { CityIndex } from "../context.ts";
-import { feltRadiusKm } from "../context.ts";
 import type { SeismicEvent } from "../event.ts";
 import type { Moment } from "../moment.ts";
-import { capitalize, clock, duration, kilometers, longDate, magnitude, number, people, times } from "./format.ts";
+import { capitalize, clock, duration, kilometers, longDate, magnitude, NBSP, number, times } from "./format.ts";
 import type { Country, MarineArea } from "./geodata.ts";
-import { localHistory, type HistoryCatalog } from "./history.ts";
-import { localLight, solarOffsetZone } from "./light.ts";
-import { describePlace, largestCityWithin, PLACE } from "./place.ts";
-import { BOUNDARY_KM, BOUNDARY_TEXT, PLATE_NAMES, tectonicSetting, type PlateData } from "./plates.ts";
+import { HISTORY, localHistory, type HistoryCatalog } from "./history.ts";
+import { describePlace } from "./place.ts";
+import { BOUNDARY_KM, BOUNDARY_TEXT, PLATE_NAMES, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
 
 export interface Fact {
   id: string;
@@ -42,11 +41,14 @@ export interface DescriptionContext {
   countries: readonly Country[];
   plates: PlateData;
   history: HistoryCatalog;
-  now: number;
+  countFloor: number;
 }
 
 const SOURCE_NAME: Record<SourceId, string> = { usgs: "USGS", emsc: "EMSC" };
 const year = (time: number) => new Date(time).getUTCFullYear();
+const dayMonthYear = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const monthYear = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+const COMPLETENESS = `O catálogo só está completo para tremores de ${magnitude(HISTORY.complete[0]!.magnitude)} ou mais desde ${HISTORY.complete[0]!.from.slice(0, 4)}, de ${magnitude(HISTORY.complete[1]!.magnitude)} ou mais desde ${HISTORY.complete[1]!.from.slice(0, 4)} e de ${magnitude(HISTORY.complete[2]!.magnitude)} ou mais desde ${HISTORY.complete[2]!.from.slice(0, 4)}, e a busca respeita esses limites.`;
 
 export function momentEvents(moment: Moment, events: readonly SeismicEvent[]): SeismicEvent[] {
   const keys = new Set(moment.observationKeys);
@@ -54,7 +56,7 @@ export function momentEvents(moment: Moment, events: readonly SeismicEvent[]): S
 }
 
 export function describeMoment(moment: Moment, members: readonly SeismicEvent[], context: DescriptionContext): MomentDescription {
-  const anchor = members.find((event) => event.id === moment.anchor.eventId) ?? members[0]!;
+  const anchor = members.find((event) => event.members.includes(moment.anchor.eventId)) ?? members.find((event) => event.id === moment.anchor.eventId) ?? members[0]!;
   const facts: Fact[] = [];
   const add = (id: string, basis: Basis, label: string, display: string, detail: string): Fact => {
     const fact = { id, basis, label, display, detail };
@@ -68,29 +70,23 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const mag = add("magnitude", "observed", "magnitude", magnitude(anchor.magnitude), observed);
   const depth = anchor.depthKm === null ? null : add("depth", "observed", "de profundidade", kilometers(anchor.depthKm), observed);
   const place = describePlace(anchor.position, context.cities, context.marine, context.countries);
-  add("place", "calculated", "lugar", place.sentence, `Cidade de ${number(PLACE.minPopulation / 1000)} mil habitantes ou mais mais próxima, pelo GeoNames, e mares do Natural Earth.`);
+  add("place", "calculated", "lugar", place.sentence, "Cidade de 15 mil habitantes ou mais mais próxima, pelo GeoNames, e mares do Natural Earth.");
+  const cityDistance = place.city ? add("cityDistance", "calculated", `até ${place.city.name}`, kilometers(place.city.distanceKm), "Distância do epicentro até a cidade, pela superfície da Terra.") : null;
 
-  const solar = !place.city?.timezone;
-  const timeZone = place.city?.timezone ?? solarOffsetZone(anchor.position[0]);
-  const withYear = year(anchor.time) !== year(context.now);
-  const when = add("localTime", "calculated", solar ? "hora solar" : "hora local", `${capitalize(longDate(anchor.time, timeZone, withYear))}, ${clock(anchor.time, timeZone)}`, solar ? "Hora pelo fuso teórico da longitude, porque não há cidade perto." : `Fuso ${timeZone}, da cidade mais próxima.`);
-  const light = localLight(anchor.position, anchor.time);
-  const degrees = `${number(Math.abs(Math.round(light.elevation)))}°`;
-  const sun = add("sun", "calculated", "altura do Sol", degrees, "Posição do Sol calculada para o epicentro, no instante do tremor.");
-  const after = (minutes: number) => add("sunCrossing", "calculated", "", duration(minutes * 60_000), "Calculado minuto a minuto a partir da posição do Sol.").display;
-  const lightText =
-    light.state === "day"
-      ? `Era dia, com o Sol a ${sun.display} de altura.`
-      : light.state === "low"
-        ? `O Sol estava baixo, a ${sun.display} do horizonte.${light.sunset !== null ? ` Ele se pôs ${after(light.sunset)} depois.` : ""}`
-        : light.state === "twilight"
-          ? `Estava escuro, com o Sol ${sun.display} abaixo do horizonte.${light.sunrise !== null ? ` Ele nasceu ${after(light.sunrise)} depois.` : ""}`
-          : `Era noite.${light.sunrise !== null ? ` O Sol nasceu ${after(light.sunrise)} depois.` : ""}`;
-  const lede = `${when.display}${solar ? " pela hora solar" : " no horário local"}. ${lightText}`;
+  const zone = place.city?.timezone ?? null;
+  const timeZone = zone ?? "UTC";
+  const when = add(
+    "localTime",
+    "calculated",
+    zone ? "hora local" : "UTC",
+    `${capitalize(longDate(anchor.time, timeZone, true))}, às ${clock(anchor.time, timeZone)}${zone ? ", hora local" : " UTC"}`,
+    zone ? `Fuso ${zone}, o da cidade de referência.` : "No mar, longe de cidades, não há hora local. A hora vai em UTC, o tempo universal.",
+  );
+  const lede = `${when.display}.`;
 
   const paragraphs: Paragraph[] = [];
   const say = (text: string, bases: Basis[]) => paragraphs.push({ text, bases: [...new Set(bases)] });
-  const depthClass = anchor.depthKm === null ? "" : anchor.depthKm < 70 ? " Foi um tremor raso." : anchor.depthKm < 300 ? " Foi um tremor de profundidade intermediária." : " Foi um tremor profundo.";
+  const depthClass = anchor.depthKm === null ? "" : anchor.depthKm < SHALLOW_KM ? " Foi um tremor raso." : anchor.depthKm < 300 ? " Foi um tremor de profundidade intermediária." : " Foi um tremor profundo.";
   say(
     `${sources.length > 1 ? "O USGS e o EMSC registraram" : `O ${sourceText} registrou`} um tremor de magnitude ${mag.display}${depth ? `, a ${depth.display} de profundidade` : ""}.${depthClass} O epicentro fica ${place.sentence}.`,
     ["observed", "calculated"],
@@ -102,25 +98,35 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const largest = (list: readonly SeismicEvent[]) => list.reduce<SeismicEvent | null>((best, event) => (!best || event.magnitude > best.magnitude ? event : best), null);
   const ongoing = moment.stage === "ongoing";
   if (moment.kind === "sequence") {
-    const count = add("aftershocks", "observed", "réplicas registradas", number(aftershocks.length), `Tremores registrados depois do principal, na janela de Gardner e Knopoff. ${observed}`);
+    const floor = add("countFloor", "observed", "magnitude mínima contada", magnitude(context.countFloor), "Abaixo disso, as fontes não registram todos os tremores em todo o planeta, então a contagem para aí.");
+    const count = add("aftershocks", "observed", `réplicas de ${floor.display} ou mais`, number(aftershocks.length), `Tremores de magnitude ${floor.display} ou mais registrados depois do principal, na janela de Gardner e Knopoff. ${observed}`);
+    const parts = [`${ongoing ? "Até agora, as fontes registraram" : "As fontes registraram"} ${count.display}${NBSP}${aftershocks.length === 1 ? "réplica" : "réplicas"} de magnitude ${floor.display} ou mais.`];
     const biggest = largest(aftershocks);
-    const parts = [`${ongoing ? "Até agora foram registradas" : "Foram registradas"} ${count.display} réplicas.`];
     if (biggest) {
       const m = add("largestAftershock", "observed", "maior réplica", magnitude(biggest.magnitude), observed);
       const delay = add("largestAftershockDelay", "calculated", "", duration(biggest.time - anchor.time), "Diferença entre os instantes registrados.");
       parts.push(`A maior, de magnitude ${m.display}, veio ${delay.display} depois.`);
     }
     const before = largest(foreshocks.filter((event) => anchor.time - event.time <= 14 * 86_400_000 && event.magnitude >= anchor.magnitude - 2));
-    let beforeFact: Fact | null = null;
     if (before) {
-      beforeFact = add("foreshock", "observed", "tremor anterior", magnitude(before.magnitude), observed);
+      const beforeFact = add("foreshock", "observed", "tremor anterior", magnitude(before.magnitude), observed);
       const lead = add("foreshockLead", "calculated", "", duration(anchor.time - before.time), "Diferença entre os instantes registrados.");
-      parts.push(`${capitalize(lead.display)} antes, um tremor de ${beforeFact.display} tinha atingido a mesma área.`);
+      parts.push(`Um tremor de magnitude ${beforeFact.display} tinha atingido a mesma área ${lead.display} antes.`);
     }
     const reference = largest([...(biggest ? [biggest] : []), ...(before ? [before] : [])]);
-    if (reference && reference.magnitude < anchor.magnitude) {
-      const ratio = add("energy", "calculated", "vezes a energia", times(quakeEnergyRatio(anchor.magnitude, reference.magnitude)), "A energia cresce cerca de 32 vezes a cada ponto de magnitude.");
-      parts.push(`O tremor principal liberou cerca de ${ratio.display} vezes a energia do tremor de ${magnitude(reference.magnitude)} ${reference.time > anchor.time ? "que veio depois" : "que veio antes"}.`);
+    const ratio = reference ? quakeEnergyRatio(anchor.magnitude, reference.magnitude) : 0;
+    if (reference && ratio >= 2) {
+      const mixed = anchor.magnitudeType !== null && reference.magnitudeType !== null && anchor.magnitudeType.toLowerCase() !== reference.magnitudeType.toLowerCase();
+      const energy = add(
+        "energy",
+        mixed ? "approximate" : "calculated",
+        "vezes a energia",
+        times(ratio),
+        mixed
+          ? `A energia cresce cerca de 32 vezes a cada ponto de magnitude. É aproximado, porque as duas magnitudes são de tipos diferentes (${anchor.magnitudeType} e ${reference.magnitudeType}).`
+          : "A energia cresce cerca de 32 vezes a cada ponto de magnitude.",
+      );
+      parts.push(`O tremor principal liberou cerca de ${energy.display} vezes a energia do tremor de ${magnitude(reference.magnitude)} ${reference.time > anchor.time ? "que veio depois" : "que veio antes"}.`);
     }
     say(parts.join(" "), ["observed", "calculated"]);
   }
@@ -131,64 +137,71 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     const high = add("swarmMax", "observed", "", magnitude(largest(members)!.magnitude), observed);
     const span = add("swarmSpan", "calculated", "", duration(members[members.length - 1]!.time - members[0]!.time), "Do primeiro ao último tremor registrado.");
     say(
-      `${ongoing ? "Até agora foram" : "Foram"} ${count.display} tremores de magnitude ${low.display} a ${high.display} em ${span.display}. Nenhum se destaca dos outros. Por isso o conjunto é chamado de enxame, e não de sequência.`,
+      `${ongoing ? "Até agora, as fontes registraram" : "As fontes registraram"} ${count.display}${NBSP}tremores de magnitude ${low.display} a ${high.display} em ${span.display}. Nenhum se destaca dos outros. Por isso o conjunto é chamado de enxame, e não de sequência.`,
       ["observed", "calculated"],
     );
   }
 
-  const history = localHistory(context.history, anchor.position, anchor.magnitude, moment.openedAt - 3_600_000);
-  const radius = add("historyRadius", "calculated", "raio da busca", kilometers(history.radiusKm), "Raio usado na busca no catálogo.");
-  const until = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(history.until);
-  const since = add("historySince", "calculated", "início do catálogo", String(year(history.since)), `Busca no catálogo do USGS, de ${year(history.since)} até ${until}. De 1900 a 1972, o catálogo usado só tem tremores de magnitude 6,5 ou mais.`);
-  const threshold = add("historyThreshold", "calculated", "", magnitude(history.threshold), "Magnitude de referência da busca.");
-  let historyText: string;
-  let historyFact: Fact;
-  if (history.countAtLeast === 0) {
-    historyFact = add("historyFirst", "calculated", `sem tremor de ${threshold.display} ou mais num raio de ${radius.display}`, `desde ${since.display}`, since.detail);
-    historyText = `Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude ${threshold.display} ou mais num raio de ${radius.display} desde ${since.display}.`;
-  } else if (!history.lastAsStrong) {
-    historyFact = add("historyStrongest", "calculated", `o mais forte num raio de ${radius.display}`, `desde ${since.display}`, since.detail);
-    historyText = `No catálogo do USGS, é o tremor mais forte num raio de ${radius.display} desde ${since.display}.`;
-  } else {
-    const recent = year(anchor.time) - year(history.lastAsStrong.time) <= 2;
-    const lastWhen = recent ? new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(history.lastAsStrong.time) : String(year(history.lastAsStrong.time));
-    const lastYear = add("historyLastYear", "calculated", `último tão forte num raio de ${radius.display}`, lastWhen, since.detail);
-    const lastMag = add("historyLastMagnitude", "observed", "", magnitude(history.lastAsStrong.magnitude), "Catálogo do USGS.");
-    historyFact = lastYear;
-    historyText = `Num raio de ${radius.display}, o último tremor tão forte quanto este foi em ${lastYear.display}, de magnitude ${lastMag.display}.`;
-    if (history.countAtLeast > 1) {
-      const count = add("historyCount", "calculated", "", number(history.countAtLeast), since.detail);
-      historyText += ` Desde ${since.display}, o catálogo do USGS tem ${count.display} tremores de magnitude ${threshold.display} ou mais nessa área.`;
+  let historyFact: Fact | null = null;
+  let firstOfItsSize = false;
+  const history = localHistory(context.history, anchor.position, anchor.magnitude, Math.max(moment.openedAt, anchor.time - CLUSTERING.foreshockDays * 86_400_000) - 3_600_000);
+  if (history) {
+    const radius = add("historyRadius", "calculated", "raio da busca", kilometers(history.radiusKm), "Raio usado na busca no catálogo.");
+    const detail = `Busca no catálogo do USGS até ${dayMonthYear.format(history.until)}. ${COMPLETENESS}`;
+    const since = add("historySince", "calculated", "início da busca", String(year(history.referenceSince)), detail);
+    const countSince = history.thresholdSince === history.referenceSince ? since : add("historyCountSince", "calculated", "", String(year(history.thresholdSince)), detail);
+    const threshold = add("historyThreshold", "calculated", "", magnitude(history.threshold), "Magnitude de referência da busca.");
+    const reference = add("historyReference", "calculated", "", magnitude(history.reference), "Magnitude comparada na busca.");
+    const asStrong = history.reference === Math.round(anchor.magnitude * 10) / 10;
+    const countText =
+      history.countAtLeast > 0
+        ? ` Desde ${countSince.display}, o catálogo do USGS tem ${add("historyCount", "calculated", "", number(history.countAtLeast), detail).display} ${history.countAtLeast === 1 ? "tremor" : "tremores"} de magnitude ${threshold.display} ou mais nessa área.`
+        : "";
+    let text: string;
+    if (history.lastAtLeast) {
+      const recent = year(anchor.time) - year(history.lastAtLeast.time) <= 2;
+      const lastYear = add("historyLastYear", "calculated", asStrong ? `último tão forte num raio de ${radius.display}` : `último de ${reference.display} ou mais num raio de ${radius.display}`, recent ? monthYear.format(history.lastAtLeast.time) : String(year(history.lastAtLeast.time)), detail);
+      const lastMag = add("historyLastMagnitude", "observed", "", magnitude(history.lastAtLeast.magnitude), "Catálogo do USGS.");
+      historyFact = lastYear;
+      text = asStrong
+        ? `Num raio de ${radius.display}, o último tremor tão forte quanto este foi em ${lastYear.display}, de magnitude ${lastMag.display}.${countText}`
+        : `Num raio de ${radius.display}, o último tremor de magnitude ${reference.display} ou mais foi em ${lastYear.display}, de magnitude ${lastMag.display}.${countText}`;
+    } else if (!asStrong || history.strongestBefore === null || history.countAtLeast === 0) {
+      firstOfItsSize = true;
+      historyFact = add("historyFirst", "calculated", `sem tremor de ${threshold.display} ou mais num raio de ${radius.display}`, `desde ${countSince.display}`, detail);
+      text = `Antes deste, o catálogo do USGS não tem nenhum tremor de magnitude ${threshold.display} ou mais num raio de ${radius.display} desde ${countSince.display}.`;
+    } else if (anchor.magnitude - history.strongestBefore >= HISTORY.recordMargin - 1e-9) {
+      firstOfItsSize = true;
+      historyFact = add("historyStrongest", "calculated", `o mais forte num raio de ${radius.display}`, `desde ${since.display}`, detail);
+      text = `No catálogo do USGS, é o tremor mais forte num raio de ${radius.display} desde ${since.display}.${countText}`;
+    } else {
+      historyFact = add("historyAmongStrongest", "calculated", `um dos mais fortes num raio de ${radius.display}`, `desde ${since.display}`, detail);
+      text = `No catálogo do USGS, é um dos tremores mais fortes num raio de ${radius.display} desde ${since.display}.${countText}`;
+    }
+    say(text, ["calculated", "observed"]);
+  }
+
+  if (anchor.depthKm !== null && anchor.depthKm < SHALLOW_KM) {
+    const setting = tectonicSetting(context.plates, anchor.position);
+    if (setting.boundary) {
+      const [a, b] = setting.boundary.plates;
+      const text = `O epicentro fica perto da fronteira entre a ${PLATE_NAMES[a] ?? a} e a ${PLATE_NAMES[b] ?? b}, ${BOUNDARY_TEXT[setting.boundary.kind]}.`;
+      add("plates", "calculated", "placas", text, `Modelo de placas PB2002 (Bird, 2003). Só para tremores rasos, a menos de ${kilometers(SHALLOW_KM)} de profundidade, com uma fronteira a até ${kilometers(BOUNDARY_KM)}.`);
+      say(text, ["calculated"]);
     }
   }
-  const setting = tectonicSetting(context.plates, anchor.position);
-  let plateText = "";
-  if (setting.boundary) {
-    const [a, b] = setting.boundary.plates;
-    plateText = ` O epicentro fica perto da fronteira entre a ${PLATE_NAMES[a] ?? a} e a ${PLATE_NAMES[b] ?? b}, ${BOUNDARY_TEXT[setting.boundary.kind]}.`;
-  } else if (setting.plate) {
-    plateText = ` O epicentro fica no interior da ${PLATE_NAMES[setting.plate] ?? setting.plate}, a mais de ${kilometers(BOUNDARY_KM)} de uma fronteira entre placas.`;
-  }
-  if (plateText) add("plates", "calculated", "placas", plateText.trim(), `Modelo de placas PB2002 (Bird, 2003). Fronteira considerada a até ${kilometers(BOUNDARY_KM)}.`);
-  say(`${historyText}${plateText}`, ["calculated", "observed"]);
 
-  const radiusKm = feltRadiusKm(anchor.magnitude);
-  const capped = radiusKm >= 500;
-  const exposure = largestCityWithin(context.cities, anchor.position, anchor.depthKm, radiusKm);
-  const felt = add("feltRadius", "approximate", capped ? "raio considerado" : "raio em que costuma ser sentido", `≈ ${kilometers(radiusKm)}`, `Estimativa simples pela magnitude, limitada a ${kilometers(500)}. Não considera a profundidade nem o terreno.`);
-  const reach = felt.display.replace("≈ ", "");
-  const clause = capped ? "" : ", a distância em que um tremor desse tamanho costuma ser sentido, numa estimativa simples";
-  const city = add("cityThreshold", "calculated", "", `${number(PLACE.minPopulation / 1000)} mil habitantes ou mais`, "").display;
-  const population =
-    exposure.population > 0
-      ? add("population", "approximate", capped ? `a até ${reach}` : "no raio em que costuma ser sentido", `≈ ${people(exposure.population)}`, `Soma das cidades de ${city}, pelo GeoNames.`)
-      : add("population", "approximate", `cidade de ${city} ${capped ? `a até ${reach}` : "no raio em que costuma ser sentido"}`, "nenhuma", `Nenhuma cidade de ${city} no raio.`);
-  const peopleText =
-    exposure.population > 0
-      ? `Cerca de ${population.display.replace("≈ ", "")} moram a até ${reach} do epicentro${clause}.`
-      : `Nenhuma cidade com ${city} fica a até ${reach} do epicentro${clause}.`;
-  const reports = anchor.feltReports && anchor.feltReports > 0 ? add("feltReports", "observed", "relatos de quem sentiu", number(anchor.feltReports), "Relatos enviados ao USGS pelo formulário Did You Feel It?.") : null;
-  say(`${peopleText}${reports ? ` ${reports.display} pessoas contaram ao USGS que sentiram o tremor.` : ""}`, reports ? ["approximate", "observed"] : ["approximate"]);
+  const reports =
+    anchor.feltReports && anchor.feltReports > 0
+      ? add(
+          "feltReports",
+          "observed",
+          "relatos de quem sentiu",
+          number(anchor.feltReports),
+          "Relatos enviados ao USGS pelo formulário Did You Feel It?. Fora dos Estados Unidos o formulário é pouco usado, então poucos relatos não querem dizer que pouca gente sentiu.",
+        )
+      : null;
+  if (reports) say(`O USGS recebeu ${reports.display}${NBSP}${anchor.feltReports === 1 ? "relato" : "relatos"} de quem sentiu o tremor.`, ["observed"]);
   if (anchor.tsunamiFlag) {
     say(
       "O USGS marcou o tremor com o indicador de tsunami, que liga o registro às informações dos centros de alerta. O indicador não quer dizer que houve tsunami. Os alertas vêm dos centros oficiais de cada região.",
@@ -196,23 +209,17 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     );
   }
 
-  const count = moment.kind === "sequence" ? facts.find((fact) => fact.id === "aftershocks") : moment.kind === "swarm" ? facts.find((fact) => fact.id === "swarmCount") : depth;
-  const highlights = [mag, count ?? depth, historyFact, population].filter((fact): fact is Fact => Boolean(fact));
+  const count = moment.kind === "sequence" ? facts.find((fact) => fact.id === "aftershocks") : moment.kind === "swarm" ? facts.find((fact) => fact.id === "swarmCount") : null;
+  const highlights = [mag, count, historyFact, reports, depth, cityDistance].filter((fact): fact is Fact => Boolean(fact)).slice(0, 4);
 
-  const big = exposure.largest;
-  const bigDistance = big ? add("bigCityDistance", "calculated", "", kilometers(big.distanceKm), "Distância até o epicentro.") : null;
   const title =
     moment.kind === "sequence"
-      ? `Tremor de ${mag.display} e ${facts.find((fact) => fact.id === "aftershocks")!.display} réplicas ${place.short}`
+      ? `Tremor de ${mag.display} e réplicas ${place.short}`
       : moment.kind === "swarm"
-        ? `${facts.find((fact) => fact.id === "swarmCount")!.display} tremores sem um principal ${place.short}`
-        : moment.reasons.includes("strong")
-          ? `Tremor de magnitude ${mag.display} ${place.short}`
-          : moment.reasons.includes("exposed") && big && bigDistance && big.name !== place.city?.name
-            ? `Tremor de ${mag.display} a ${bigDistance.display} de ${big.name}, ${big.country}`
-            : moment.reasons.includes("rare") && history.countAtLeast === 0
-              ? `Um tremor raro ${place.short}`
-              : `Tremor de magnitude ${mag.display} ${place.short}`;
+        ? `Enxame de tremores ${place.short}`
+        : moment.reasons.includes("rare") && !moment.reasons.includes("strong") && firstOfItsSize
+          ? `Um tremor raro ${place.short}`
+          : `Tremor de magnitude ${mag.display} ${place.short}`;
 
   const sheets = ["terremoto", "magnitude", ...(depth ? ["profundidade"] : []), "ondas-sismicas", ...(moment.kind === "sequence" ? ["replicas"] : []), ...(moment.kind === "swarm" ? ["enxame-sismico"] : [])];
   return { title: capitalize(title), lede, paragraphs, highlights, facts, sheets, sources, place: place.label, timeZone };

@@ -2,13 +2,53 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import pg from "pg";
 import { observationKey, type Catalog, type CatalogEntry, type Moment, type ObservationChange, type QuakeObservation } from "@atlas/domain";
+import type { StoredDescription } from "./detection.ts";
 import type { CaptureRecord } from "./recorder.ts";
 
 export type Db = pg.Pool;
 type Queryable = pg.Pool | pg.PoolClient;
 
-export function connect(databaseUrl: string): Db {
-  return new pg.Pool({ connectionString: databaseUrl, max: 4 });
+export function connect(databaseUrl: string, log: (line: string) => void = console.error): Db {
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 4, connectionTimeoutMillis: 10_000, idleTimeoutMillis: 30_000, statement_timeout: 300_000 });
+  pool.on("error", (error) => log(`database connection lost: ${error.message}`));
+  return pool;
+}
+
+export interface Lock {
+  release(): Promise<void>;
+}
+
+export async function holdLock(db: Db, name: string): Promise<Lock | null> {
+  const client = await db.connect();
+  try {
+    const { rows } = await client.query<{ ok: boolean }>("select pg_try_advisory_lock(hashtext($1)) as ok", [`atlas:${name}`]);
+    if (!rows[0]!.ok) {
+      client.release();
+      return null;
+    }
+  } catch (error) {
+    client.release();
+    throw error;
+  }
+  return {
+    async release() {
+      try {
+        await client.query("select pg_advisory_unlock(hashtext($1))", [`atlas:${name}`]);
+      } finally {
+        client.release();
+      }
+    },
+  };
+}
+
+export async function lastCaptureTime(db: Queryable): Promise<number | null> {
+  const { rows } = await db.query<{ last: Date | null }>("select max(fetched_at) as last from capture");
+  return rows[0]!.last?.getTime() ?? null;
+}
+
+export async function lastSuccessByEndpoint(db: Queryable): Promise<Map<string, number>> {
+  const { rows } = await db.query<{ source: string; endpoint: string; last: Date }>("select source, endpoint, max(fetched_at) as last from capture where status = 200 group by source, endpoint");
+  return new Map(rows.map((row) => [`${row.source}:${row.endpoint}`, row.last.getTime()]));
 }
 
 export async function migrate(db: Db, directory: string): Promise<string[]> {
@@ -126,8 +166,22 @@ export async function loadCatalog(db: Queryable): Promise<Catalog> {
   return new Map(result.rows.map((row) => [observationKey(row.entry.observation), row.entry]));
 }
 
+export async function storedCaptureLines(db: Queryable): Promise<unknown[][]> {
+  const result = await db.query<{ source: string; endpoint: string; t: string; status: number; sha256: string }>(
+    "select source, endpoint, (extract(epoch from fetched_at) * 1000)::bigint::text as t, status, sha256 from capture",
+  );
+  return result.rows.map((row) => [row.source, row.endpoint, Number(row.t), row.status, row.sha256]);
+}
+
+export async function storedRevisionLines(db: Queryable): Promise<unknown[][]> {
+  const result = await db.query<{ source: string; source_id: string; revision: number; kind: string; t: string; fields: string[] }>(
+    "select source, source_id, revision, kind, (extract(epoch from seen_at) * 1000)::bigint::text as t, fields from observation_revision",
+  );
+  return result.rows.map((row) => [`${row.source}:${row.source_id}`, row.revision, row.kind, Number(row.t), [...row.fields].sort()]);
+}
+
 export async function reset(db: Queryable): Promise<void> {
-  await db.query("truncate moment_revision, moment, observation_revision, observation, capture restart identity");
+  await db.query("truncate observation_revision, observation, capture restart identity");
 }
 
 export async function loadObservations(db: Queryable, since: number): Promise<QuakeObservation[]> {
@@ -152,28 +206,40 @@ export async function loadObservationsByKeys(db: Queryable, keys: readonly strin
   return result.rows.map((row) => row.observation);
 }
 
-export async function loadMoment(db: Queryable, id: string): Promise<{ moment: Moment; inFeed: boolean } | null> {
-  const result = await db.query<{ data: Moment; in_feed: boolean }>("select data, in_feed from moment where id = $1", [id]);
-  const row = result.rows[0];
-  return row ? { moment: row.data, inFeed: row.in_feed } : null;
+export interface StoredMoment {
+  moment: Moment;
+  inFeed: boolean;
+  description: StoredDescription | null;
 }
 
-export async function loadMoments(db: Queryable, since: number): Promise<{ moment: Moment; inFeed: boolean }[]> {
-  const result = await db.query<{ data: Moment; in_feed: boolean }>(
-    "select data, in_feed from moment where updated_at >= to_timestamp($1::double precision / 1000) order by anchor_time",
+type MomentRow = { data: Moment; in_feed: boolean; description: StoredDescription | null };
+const stored = (row: MomentRow): StoredMoment => ({ moment: row.data, inFeed: row.in_feed, description: row.description });
+
+export async function loadMoment(db: Queryable, id: string): Promise<StoredMoment | null> {
+  const result = await db.query<MomentRow>("select data, in_feed, description from moment where id = $1", [id]);
+  return result.rows[0] ? stored(result.rows[0]) : null;
+}
+
+export async function loadMoments(db: Queryable, since: number): Promise<StoredMoment[]> {
+  const result = await db.query<MomentRow>(
+    "select data, in_feed, description from moment where updated_at >= to_timestamp($1::double precision / 1000) order by anchor_time, id",
     [since],
   );
-  return result.rows.map((row) => ({ moment: row.data, inFeed: row.in_feed }));
+  return result.rows.map(stored);
 }
 
-export async function saveMoments(client: Queryable, moments: readonly Moment[], feed: ReadonlySet<string>, detectedAt: number): Promise<number> {
-  if (moments.length === 0) return 0;
-  const rows = moments.map((moment) => ({ moment, in_feed: feed.has(moment.id) }));
-  const written = await client.query(
+export async function loadMomentIds(db: Queryable): Promise<string[]> {
+  const result = await db.query<{ id: string }>("select id from moment");
+  return result.rows.map((row) => row.id);
+}
+
+export async function saveMoments(client: Queryable, rows: readonly StoredMoment[], detectedAt: number): Promise<number> {
+  if (rows.length === 0) return 0;
+  await client.query(
     `with incoming as (
-       select r.row->'moment' as data, (r.row->>'in_feed')::boolean as in_feed from jsonb_array_elements($1::jsonb) as r(row)
+       select r.row->'moment' as data, (r.row->>'inFeed')::boolean as in_feed, r.row->'description' as description from jsonb_array_elements($1::jsonb) as r(row)
      ), upserted as (
-       insert into moment (id, kind, stage, score, in_feed, anchor_time, position, magnitude, opened_at, updated_at, revision, detected_at, data)
+       insert into moment (id, kind, stage, score, in_feed, anchor_time, position, magnitude, opened_at, updated_at, revision, detected_at, data, description)
        select data->>'id', data->>'kind', data->>'stage', (data->>'score')::double precision, in_feed,
               to_timestamp((data->'anchor'->>'time')::double precision / 1000),
               st_setsrid(st_makepoint((data->'anchor'->'position'->>0)::double precision, (data->'anchor'->'position'->>1)::double precision), 4326)::geography,
@@ -182,12 +248,13 @@ export async function saveMoments(client: Queryable, moments: readonly Moment[],
               to_timestamp((data->>'updatedAt')::double precision / 1000),
               (data->>'revision')::integer,
               to_timestamp($2::double precision / 1000),
-              data
+              data,
+              case when jsonb_typeof(description) = 'object' then description else null end
        from incoming
        on conflict (id) do update set
          kind = excluded.kind, stage = excluded.stage, score = excluded.score, in_feed = excluded.in_feed, anchor_time = excluded.anchor_time,
          position = excluded.position, magnitude = excluded.magnitude, opened_at = excluded.opened_at, updated_at = excluded.updated_at,
-         revision = excluded.revision, data = excluded.data
+         revision = excluded.revision, detected_at = excluded.detected_at, data = excluded.data, description = excluded.description
        returning id, revision, stage, data
      )
      insert into moment_revision (id, revision, recorded_at, stage, data)
@@ -195,7 +262,7 @@ export async function saveMoments(client: Queryable, moments: readonly Moment[],
      on conflict (id, revision) do nothing`,
     [JSON.stringify(rows), detectedAt],
   );
-  return written.rowCount ?? 0;
+  return rows.length;
 }
 
 export interface Status {
