@@ -4,6 +4,14 @@
 - os anéis do Arquivo grandes e brilhantes demais, formando manchas brancas;
 - o globo do Arquivo encostando no cabeçalho do painel.
 
+**Aprovado em 01/12/2026, com três ajustes já feitos.**
+- **Globo do Arquivo no celular:** tinha ficado pequeno demais, com 240 px. Passou a ter uns 286 px num iPhone de 390 × 844, um meio-termo entre os 340 px de antes e os 240 px da primeira versão, sem voltar a encostar no cabeçalho. O painel ocupa 42% da altura em vez de 46%.
+- **Anéis menores:** estavam apagados demais. No celular, eles ficam com no mínimo 55% do tamanho do computador, e a linha começa em 59% de opacidade em vez de 45%.
+- **Barras do eixo histórico:** a captura em que elas sumiram foi uma falha de carregamento, e não um efeito das regras novas. O pedido dos pontos falhou na mesma queda da conexão com o Postgres, e o Arquivo ficou sem anéis e sem barras. Agora o pedido é repetido até três vezes.
+- **Agora:** a comparação foi refeita com os dados de hoje. O coletor estava parado desde 30/11 às 13h11 UTC, então a janela de 27 horas estava vazia. Rodei a coleta uma vez antes das capturas.
+
+**Pendências mantidas:** os anéis quebrados da reconstituição, a emenda em 180°, os retângulos brancos da Prancha e a instabilidade da conexão com o Postgres.
+
 **Consolidado (D47).** Quase tudo aqui é correção de algo que saía da tela ou se sobrepunha, sem escolha de desenho em jogo. Por isso entrou direto, com antes e depois. A única mudança visual de peso é o tamanho do globo e dos anéis do Arquivo no celular, que responde ao que você apontou. Se quiser outro equilíbrio, é um ajuste de dois números.
 
 As capturas vêm do Chrome do projeto em três telas:
@@ -25,7 +33,7 @@ As capturas vêm do Chrome do projeto em três telas:
 | A lista de momentos cobria a hora | Celular deitado | A fileira compacta do celular vai para a linha do cabeçalho |
 | O "∗" da fileira compacta não dizia nada | Celular | O chip diz "Neste dia" |
 | Globo atrás do cabeçalho do Arquivo | Arquivo, celular | O globo cabe entre o relógio e o painel |
-| Anéis do Arquivo em manchas brancas | Arquivo, celular | No celular, anéis com 45% do tamanho, a linha dos maiores a 78% em vez de 100% e contorno de 2 px |
+| Anéis do Arquivo em manchas brancas | Arquivo, celular | No celular, anéis com 55% do tamanho, linha de 59% a 92% em vez de 45% a 100% e contorno de 2 px |
 | Nada respeitava a área do recorte e da barra de gestos | iPhone | A interface fica dentro da área segura. O globo continua de ponta a ponta |
 | Girar o aparelho deixava o globo fora do centro | Todas | Ao girar ou redimensionar, o globo volta ao enquadramento da cena |
 
@@ -41,8 +49,8 @@ As capturas vêm do Chrome do projeto em três telas:
 
 **Como o globo do Arquivo é dimensionado no celular.**
 - **Espaço livre.** O painel ocupa a parte de baixo: 120 px do eixo mais 46% da altura. O globo fica no espaço entre o relógio e o painel.
-- **Distância da câmera.** É calculada para o diâmetro caber nesse espaço, pelo campo de visão da câmera. Num iPhone de 390 × 844, o globo tem uns 240 px e a câmera fica a uns 61.000 km.
-- **Anéis.** Diminuem na mesma proporção do globo, com o mínimo de 45% do tamanho do computador.
+- **Distância da câmera.** É calculada para o diâmetro caber nesse espaço, pelo campo de visão da câmera. Num iPhone de 390 × 844, o globo tem uns 286 px e a câmera fica a uns 50.000 km.
+- **Anéis.** Diminuem na mesma proporção do globo, com o mínimo de 55% do tamanho do computador.
 
 ## Achados de passagem
 

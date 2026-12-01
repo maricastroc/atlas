@@ -398,7 +398,7 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **Relógio.** Fica em 12 px abaixo de 400 px de largura.
   - **Telas baixas (até 500 px).** O título fica menor, a abertura sai e o cartão ganha a altura e a largura que precisa. Na horizontal, a fileira compacta de momentos vai para a linha do cabeçalho.
   - **Fileira compacta.** O chip "∗" passa a dizer "Neste dia".
-  - **Arquivo no celular.** O globo é dimensionado para caber entre o relógio e o painel, e os anéis diminuem na mesma proporção, até 45%, com brilho menor.
+  - **Arquivo no celular.** O globo é dimensionado para caber entre o relógio e o painel, uns 286 px num iPhone, e os anéis diminuem na mesma proporção, até 55%. Ajustado na aprovação: a primeira versão tinha deixado o globo e os anéis menores pequenos e apagados demais.
   - **Área segura.** A interface fica dentro da área segura do aparelho.
   - **Giro do aparelho.** Ao girar, o globo volta ao enquadramento da cena.
 - **Por quê:** em 360 px o nome encostava no relógio. A hora, os nomes das ondas e os minutos da reconstituição saíam da tela. Deitado, o cartão perdia os números e os botões. No Arquivo, o globo ficava atrás do cabeçalho e os anéis formavam manchas brancas.
