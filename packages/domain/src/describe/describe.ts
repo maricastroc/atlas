@@ -7,7 +7,7 @@ import type { Moment } from "../moment.ts";
 import { capitalize, clock, duration, kilometers, longDate, magnitude, NBSP, number, times } from "./format.ts";
 import type { Country, MarineArea } from "./geodata.ts";
 import { describePlace } from "./place.ts";
-import { BOUNDARY_KM, BOUNDARY_TEXT, PLATE_NAMES, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
+import { BOUNDARY_KM, BOUNDARY_TEXT, INTERIOR, PLATE_NAMES, plateInterior, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
 
 export interface Fact {
   id: string;
@@ -208,6 +208,20 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
       const text = `O epicentro fica perto da fronteira entre a ${PLATE_NAMES[a] ?? a} e a ${PLATE_NAMES[b] ?? b}, ${BOUNDARY_TEXT[setting.boundary.kind]}.`;
       add("plates", "calculated", "placas", text, `Modelo de placas PB2002 (Bird, 2003). Só para tremores rasos, a menos de ${kilometers(SHALLOW_KM)} de profundidade, com uma fronteira a até ${kilometers(BOUNDARY_KM)}.`);
       say(text, ["calculated"]);
+    } else {
+      const inside = plateInterior(context.plates, context.history, anchor.position, setting.plate);
+      if (inside) {
+        const far = add("boundaryDistance", "calculated", "até a fronteira de placas mais próxima", kilometers(Math.round(inside.boundaryKm / 100) * 100), "Distância até o trecho de fronteira mais próximo do modelo PB2002, arredondada para centenas de quilômetros.");
+        const text = `O epicentro fica no interior da ${PLATE_NAMES[inside.plate] ?? inside.plate}, a cerca de ${far.display} da fronteira de placas mais próxima.`;
+        add(
+          "plates",
+          "calculated",
+          "placas",
+          text,
+          `Modelo de placas PB2002 (Bird, 2003). Só para tremores rasos, a mais de ${kilometers(INTERIOR.boundaryKm)} de qualquer fronteira, num lugar com menos de ${INTERIOR.recentFewerThan} tremores principais de ${magnitude(INTERIOR.recentMagnitude)} ou mais a até ${kilometers(HISTORY.radiusKm)} desde 2000 e nenhum de ${number(INTERIOR.greatMagnitude)} ou mais desde 1900. Assim faixas largas de colisão, como o Tibete, não são chamadas de interior.`,
+        );
+        say(text, ["calculated"]);
+      }
     }
   }
 

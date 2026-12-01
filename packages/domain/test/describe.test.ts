@@ -20,6 +20,7 @@ import {
   momentEvents,
   normalizeEmsc,
   normalizeUsgs,
+  plateInterior,
   tectonicSetting,
   times,
   type City,
@@ -148,6 +149,28 @@ describe("building blocks", () => {
     assert.equal(tectonicSetting(plates, [-39.533, -13.2411]).boundary, null);
     assert.equal(tectonicSetting(plates, [-39.533, -13.2411]).plate, "SA");
   });
+
+  it("names the boundaries of the reference cases: Iceland, San Andreas and the Peru trench", () => {
+    const iceland = tectonicSetting(plates, [-22.4, 63.87]).boundary!;
+    assert.equal(iceland.kind, "OSR");
+    assert.deepEqual([...iceland.plates].sort(), ["EU", "NA"]);
+    const sanAndreas = tectonicSetting(plates, [-121.24, 36.6]).boundary!;
+    assert.equal(sanAndreas.kind, "CTF");
+    assert.deepEqual([...sanAndreas.plates].sort(), ["NA", "PA"]);
+    const peru = tectonicSetting(plates, [-75.9238, -15.1438]).boundary!;
+    assert.equal(peru.kind, "SUB");
+    assert.deepEqual([...peru.plates].sort(), ["NZ", "SA"]);
+  });
+
+  it("calls a place the interior of a plate only when it is far from boundaries, quiet and without great quakes", () => {
+    const bahia = plateInterior(plates, history, [-39.533, -13.2411], "SA")!;
+    assert.equal(bahia.plate, "SA");
+    assert.ok(bahia.boundaryKm > 1800);
+    assert.equal(plateInterior(plates, history, [22.75, -6.97], "AF")!.plate, "AF");
+    assert.equal(plateInterior(plates, history, [87.0, 34.7], "EU"), null);
+    assert.equal(plateInterior(plates, history, [87.9, 43.5], "EU"), null);
+    assert.equal(plateInterior(plates, history, [97.5, 49.0], "EU"), null);
+  });
 });
 
 describe("moment descriptions", () => {
@@ -195,7 +218,7 @@ describe("moment descriptions", () => {
     for (const { moment, description } of described) {
       const talks = /placa/.test(full(description));
       if (moment.anchor.depthKm === null || moment.anchor.depthKm >= 70) assert.ok(!talks, description.title);
-      assert.ok(!/no interior da placa/.test(full(description)), description.title);
+      if (/no interior da placa/.test(full(description))) assert.equal(tectonicSetting(plates, moment.anchor.position).boundary, null, description.title);
     }
   });
 
