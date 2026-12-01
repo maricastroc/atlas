@@ -14,6 +14,7 @@ export interface MomentSummary {
   title: string;
   place: string;
   lede: string;
+  timeZone?: string;
 }
 
 export interface LiveEvent {
@@ -38,6 +39,7 @@ export interface MomentPage {
   archive: boolean;
   description: MomentDescription;
   events: { id: string; time: number; position: LonLat; depthKm: number | null; magnitude: number }[];
+  replaced?: string;
 }
 
 export interface ArchivePoint {
@@ -61,7 +63,7 @@ async function read<T>(path: string): Promise<T | null> {
   }
 }
 
-export const readNow = () => read<NowData>("now");
+export const readNow = (month: number, day: number) => read<NowData>(`now?month=${month}&day=${day}`);
 export const readMoment = (id: string) => read<MomentPage>(`moments/${encodeURIComponent(id)}`);
 export const readArchivePoints = (minMagnitude: number) => read<{ points: ArchivePoint[] }>(`archive/points?minmag=${minMagnitude}`);
 

@@ -12,6 +12,7 @@ export interface AxisMark {
   basis: Basis;
   numeral?: string;
   momentId?: string;
+  label?: string;
 }
 
 export interface AxisTick {
@@ -34,6 +35,7 @@ interface Props {
   caption: string;
   nowLabel: string;
   flag: string;
+  flagNote?: string | null;
   step: number;
   handle: Ref<AxisHandle>;
   onScrub: (time: number) => void;
@@ -42,7 +44,7 @@ interface Props {
 
 const SAMPLES = 108;
 
-export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, step, handle, onScrub, onMoment }: Props) {
+export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const width = useRef(0);
@@ -117,22 +119,18 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
   return (
     <div className="luz">
       <p className="luz-caption">{caption}</p>
-      <div
-        ref={trackRef}
-        className="luz-track"
-        role="slider"
-        tabIndex={0}
-        aria-label="Eixo do tempo"
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={Math.round(current.current)}
-        aria-valuetext={flag}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onKeyDown={onKeyDown}
-      >
+      <div ref={trackRef} className="luz-track" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+        <div
+          className="luz-slider"
+          role="slider"
+          tabIndex={0}
+          aria-label="Eixo do tempo"
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={Math.round(current.current)}
+          aria-valuetext={flagNote ? `${flag}, ${flagNote}` : flag}
+          onKeyDown={onKeyDown}
+        />
         <div className="luz-stems" aria-hidden>
           {marks.map((mark) =>
             mark.numeral ? null : <i key={mark.key} className={`stem stem-${mark.basis}`} style={{ left: percent(mark.time), height: `${Math.min(30, Math.max(3, (mark.magnitude - 2) * 5.6)).toFixed(1)}px` }} />,
@@ -140,8 +138,8 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
         </div>
         {marks.map((mark) =>
           mark.numeral && mark.momentId ? (
-            <button key={mark.key} type="button" className="stem-moment" style={{ left: percent(mark.time) }} onClick={() => onMoment(mark.momentId!)}>
-              <span>{mark.numeral}</span>
+            <button key={mark.key} type="button" className="stem-moment" style={{ left: percent(mark.time) }} aria-label={mark.label ? `Momento ${mark.numeral}: ${mark.label}` : `Momento ${mark.numeral}`} onClick={() => onMoment(mark.momentId!)}>
+              <span aria-hidden>{mark.numeral}</span>
               <i style={{ height: `${Math.min(30, Math.max(3, (mark.magnitude - 2) * 5.6)).toFixed(1)}px` }} />
             </button>
           ) : null,
@@ -163,7 +161,10 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
         </div>
         <div ref={headRef} className="luz-head" aria-hidden>
           <b />
-          <span className="luz-flag">{flag}</span>
+          <span className="luz-flag">
+            {flag}
+            {flagNote && <em className="luz-flag-note"> · {flagNote}</em>}
+          </span>
         </div>
       </div>
     </div>

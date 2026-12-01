@@ -15,13 +15,26 @@ export const hourOf = (time: number, timeZone: string) => Number(formatter(`h:${
 export const utcDate = (time: number) => clean(formatter("ud", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(time)).toUpperCase();
 export const utcClock = (time: number) => formatter("uc", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false, timeZone: "UTC" }).format(time);
 
+const NBSP = "\u00a0";
+
+export function span(delta: number): string {
+  const minutes = Math.round(Math.abs(delta) / MINUTE);
+  if (minutes < 60) return `${minutes}${NBSP}min`;
+  if (minutes < 10 * 60) {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? `${hours}${NBSP}h` : `${hours}${NBSP}h ${rest}${NBSP}min`;
+  }
+  if (minutes < 48 * 60) return `${Math.round(minutes / 60)}${NBSP}h`;
+  const days = Math.round(minutes / (24 * 60));
+  if (days < 60) return `${days}${NBSP}dias`;
+  if (days < 730) return `${Math.round(days / 30.44)}${NBSP}meses`;
+  return `${Math.round(days / 365.25)}${NBSP}anos`;
+}
+
 export function ago(delta: number): string {
-  const abs = Math.abs(delta);
-  if (abs < MINUTE) return "agora";
-  const hours = Math.floor(abs / HOUR);
-  const minutes = Math.round((abs % HOUR) / MINUTE);
-  const text = [hours ? `${hours} h` : "", minutes ? `${minutes} min` : ""].filter(Boolean).join(" ");
-  return delta >= 0 ? `há ${text}` : `em ${text}`;
+  if (Math.round(Math.abs(delta) / MINUTE) < 1) return "agora";
+  return delta >= 0 ? `há ${span(delta)}` : `em ${span(delta)}`;
 }
 
 export function timecode(seconds: number): string {

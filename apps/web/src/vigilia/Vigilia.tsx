@@ -40,7 +40,8 @@ import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet } from "./ui/Pan
 type Scene = "agora" | "momento" | "replay" | "prancha" | "arquivo";
 type Theme = "vigilia" | "prancha";
 
-const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const STATION_DAYS = 14;
+const THEME_SWAP_MS = 760;
 
 function heroPose(time: number): CameraPose {
   const [lon] = solarState(time).subsolar;
@@ -57,6 +58,8 @@ function momentPose(page: MomentPage): CameraPose {
 }
 
 const platePose = (page: MomentPage): CameraPose => ({ lon: page.moment.anchor.position[0], lat: page.moment.anchor.position[1], rangeKm: 19000, heading: 0, tilt: 0 });
+
+const ownEvents = (page: MomentPage, realNow: number) => page.archive || realNow - page.moment.anchor.time >= DAY;
 
 function paddingFor(scene: Scene): Padding {
   const w = window.innerWidth;
@@ -79,8 +82,8 @@ function captionFor(page: MomentPage, seconds: number): string {
   if (seconds < 0) return page.description.lede;
   if (seconds < 26) return `A ruptura começa. Magnitude ${magnitude(page.moment.anchor.magnitude)}.`;
   if (seconds < 230) return "A onda P, a mais rápida, abre caminho. A onda S vem atrás, mais lenta e mais forte.";
-  if (seconds < REPLAY_END_SECONDS) return "A essa distância ninguém sente. Só os sismógrafos registram.";
-  return "A frente da onda P já passou de um terço da volta ao planeta.";
+  if (seconds < REPLAY_END_SECONDS) return "Mais longe do epicentro, só os sismógrafos registram a passagem das ondas.";
+  return "A frente da onda P já percorreu mais de um terço do caminho até o outro lado do planeta.";
 }
 
 function archiveBuffer(points: ArchivePoint[]) {
@@ -92,6 +95,18 @@ function archiveBuffer(points: ArchivePoint[]) {
     radii[i] = 2.2 + Math.max(0, point.magnitude - 6.5) * 2.4;
   });
   return { positions, radii };
+}
+
+function momentInUrl(): string | null {
+  return new URLSearchParams(location.search).get("momento");
+}
+
+function writeUrl(id: string | null) {
+  if (momentInUrl() === id) return;
+  const url = new URL(location.href);
+  if (id) url.searchParams.set("momento", id);
+  else url.searchParams.delete("momento");
+  history.pushState({ momento: id }, "", url);
 }
 
 interface Api {
@@ -109,25 +124,35 @@ interface Anchor {
 export default function Vigilia({ initialMoment }: { initialMoment?: string | null }) {
   const rootRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const api = useRef<Api | null>(null);
   const axisRef = useRef<AxisHandle>(null);
   const timecodeRef = useRef<HTMLSpanElement>(null);
   const nodes = useRef(new Map<string, HTMLElement>());
   const anchors = useRef(new Map<string, Anchor>());
   const sceneRef = useRef<Scene>("agora");
+  const themeRef = useRef<Theme>("vigilia");
   const selectedRef = useRef<MomentPage | null>(null);
   const originRef = useRef<"agora" | "arquivo">("agora");
   const nowRef = useRef<NowData | null>(null);
   const captionRef = useRef("");
   const statAt = useRef(0);
+  const request = useRef(0);
+  const timers = useRef<number[]>([]);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const reduced = useRef(false);
+  const offlineRef = useRef(false);
 
+  const [mounted, setMounted] = useState(false);
+  const [zone, setZone] = useState("UTC");
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [scene, setSceneState] = useState<Scene>("agora");
   const [selected, setSelectedState] = useState<MomentPage | null>(null);
   const [replayed, setReplayed] = useState(false);
-  const [theme, setTheme] = useState<Theme>("vigilia");
+  const [theme, setThemeState] = useState<Theme>("vigilia");
   const [veil, setVeil] = useState(false);
   const [now, setNow] = useState<NowData | null>(null);
   const [tick, setTick] = useState({ time: 0, realNow: 0, live: true });
@@ -139,7 +164,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
   const [archiveKind, setArchiveKind] = useState<MomentKind | null>(null);
-  const [archiveResult, setArchiveResult] = useState<{ key: string; items: MomentSummary[] }>({ key: "", items: [] });
+  const [archiveResult, setArchiveResult] = useState<{ key: string; items: MomentSummary[]; failed: boolean }>({ key: "", items: [], failed: false });
   const [origin, setOrigin] = useState<"agora" | "arquivo">("agora");
   const [archivePoints, setArchivePoints] = useState<ArchivePoint[]>([]);
 
@@ -151,6 +176,19 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     selectedRef.current = page;
     setSelectedState(page);
   };
+  const setTheme = (next: Theme) => {
+    themeRef.current = next;
+    setThemeState(next);
+  };
+  const later = (work: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(work, ms));
+  };
+  const clearTimers = () => {
+    for (const timer of timers.current) window.clearTimeout(timer);
+    timers.current = [];
+  };
+  const seconds = (value: number) => (reduced.current ? 0.001 : value);
+  const current = (ticket: number) => ticket === request.current;
 
   const register = useCallback(
     (id: string) => (node: HTMLElement | null) => {
@@ -186,12 +224,15 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     a.engine.setQuakes?.(data.events.map((event) => toQuake(event, event.place)));
   }, []);
 
-  const showMomentQuakes = useCallback((page: MomentPage) => {
-    const a = api.current;
-    if (!a) return;
-    if (page.archive) a.engine.setQuakes?.(page.events.map((event) => toQuake(event)));
-    else showLive(nowRef.current);
-  }, [showLive]);
+  const showMomentQuakes = useCallback(
+    (page: MomentPage) => {
+      const a = api.current;
+      if (!a) return;
+      if (ownEvents(page, a.clock.realNow())) a.engine.setQuakes?.(page.events.map((event) => toQuake(event)));
+      else showLive(nowRef.current);
+    },
+    [showLive],
+  );
 
   const clearWaves = () => {
     api.current?.director.clearScene();
@@ -199,12 +240,36 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     anchors.current.delete("wave-s");
   };
 
+  const leavePlate = useCallback(async (ticket: number) => {
+    const a = api.current;
+    if (!a || (themeRef.current === "vigilia" && a.director.lookMix() === 0)) return;
+    setVeil(true);
+    clearTimers();
+    later(() => setTheme("vigilia"), reduced.current ? 0 : THEME_SWAP_MS);
+    await a.director.morph(0, seconds(1.6));
+    if (current(ticket)) setVeil(false);
+  }, []);
+
   const openMoment = useCallback(
-    async (id: string, origin: "agora" | "arquivo") => {
+    async (id: string, origin: "agora" | "arquivo", options: { fromHistory?: boolean } = {}) => {
       const a = api.current;
-      if (!a || sceneRef.current === "prancha") return;
+      if (!a) return;
+      const ticket = ++request.current;
+      if (!options.fromHistory && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) returnFocus.current = document.activeElement;
       const page = await readMoment(id);
-      if (!page) return;
+      if (!current(ticket)) return;
+      if (!page) {
+        setNotice(offlineRef.current ? "O motor não respondeu, então o momento não pôde ser aberto." : "Não encontramos esse momento. Ele pode ter sido juntado a outro ou não existir mais.");
+        if (momentInUrl() === id) {
+          const url = new URL(location.href);
+          url.searchParams.delete("momento");
+          history.replaceState(null, "", url);
+        }
+        return;
+      }
+      setNotice(null);
+      await leavePlate(ticket);
+      if (!current(ticket)) return;
       setProbe(null);
       clearWaves();
       setReplayed(false);
@@ -214,38 +279,56 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       showMomentQuakes(page);
       select(page);
       setScene("momento");
-      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time });
+      if (!options.fromHistory) writeUrl(page.moment.id);
+      requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
+      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: reduced.current ? 0.001 : undefined });
     },
-    [showMomentQuakes],
+    [showMomentQuakes, leavePlate],
   );
 
-  const goHome = useCallback(async () => {
-    const a = api.current;
-    if (!a) return;
-    clearWaves();
-    setReplayed(false);
-    select(null);
-    setScene("agora");
-    a.engine.setArchive?.(null);
-    showLive(nowRef.current);
-    const target = a.clock.realNow();
-    const arrived = await a.director.fly({ to: heroPose(target), padding: paddingFor("agora"), time: target });
-    if (arrived) a.clock.goLive();
-  }, [showLive]);
+  const goHome = useCallback(
+    async (options: { fromHistory?: boolean } = {}) => {
+      const a = api.current;
+      if (!a) return;
+      const ticket = ++request.current;
+      await leavePlate(ticket);
+      if (!current(ticket)) return;
+      clearWaves();
+      setReplayed(false);
+      select(null);
+      setScene("agora");
+      a.engine.setArchive?.(null);
+      showLive(nowRef.current);
+      if (!options.fromHistory) writeUrl(null);
+      returnFocus.current?.focus({ preventScroll: true });
+      returnFocus.current = null;
+      const target = a.clock.realNow();
+      const arrived = await a.director.fly({ to: heroPose(target), padding: paddingFor("agora"), time: target, seconds: reduced.current ? 0.001 : undefined });
+      if (arrived && current(ticket)) a.clock.goLive();
+    },
+    [showLive, leavePlate],
+  );
 
-  const openArchive = useCallback(async () => {
-    const a = api.current;
-    if (!a) return;
-    clearWaves();
-    setReplayed(false);
-    select(null);
-    setProbe(null);
-    setScene("arquivo");
-    a.engine.setQuakes?.([]);
-    const target = a.clock.realNow();
-    const arrived = await a.director.fly({ to: archivePose(a.engine.getCamera().lon), padding: paddingFor("arquivo"), time: target, lift: 0 });
-    if (arrived) a.clock.goLive();
-  }, []);
+  const openArchive = useCallback(
+    async (options: { fromHistory?: boolean } = {}) => {
+      const a = api.current;
+      if (!a) return;
+      const ticket = ++request.current;
+      await leavePlate(ticket);
+      if (!current(ticket)) return;
+      clearWaves();
+      setReplayed(false);
+      select(null);
+      setProbe(null);
+      setScene("arquivo");
+      a.engine.setQuakes?.([]);
+      if (!options.fromHistory) writeUrl(null);
+      const target = a.clock.realNow();
+      const arrived = await a.director.fly({ to: archivePose(a.engine.getCamera().lon), padding: paddingFor("arquivo"), time: target, lift: 0, seconds: reduced.current ? 0.001 : undefined });
+      if (arrived && current(ticket)) a.clock.goLive();
+    },
+    [leavePlate],
+  );
 
   const back = useCallback(() => {
     if (originRef.current === "arquivo") void openArchive();
@@ -256,6 +339,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const a = api.current;
     const page = selectedRef.current;
     if (!a || !page) return;
+    const ticket = ++request.current;
     setProbe(null);
     setScene("replay");
     setReplayed(true);
@@ -263,37 +347,63 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     setCaption(page.description.lede);
     clearWaves();
     const pose = momentPose(page);
-    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: page.moment.anchor.time - 18_000, seconds: 1.6 });
+    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: page.moment.anchor.time - 18_000, seconds: seconds(1.6) });
+    if (!current(ticket)) return;
     if (arrived) await a.director.replay(pose, page.moment.anchor.position, page.moment.anchor.time, a.stations);
-    if (sceneRef.current === "replay") setScene("momento");
+    if (current(ticket) && sceneRef.current === "replay") setScene("momento");
   }, []);
 
   const openPlate = useCallback(async () => {
     const a = api.current;
     const page = selectedRef.current;
     if (!a || !page) return;
+    const ticket = ++request.current;
+    if (document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
     setProbe(null);
     setVeil(true);
     setScene("prancha");
     clearWaves();
-    window.setTimeout(() => setTheme("prancha"), 760);
-    a.director.fly({ to: platePose(page), padding: paddingFor("prancha"), time: page.moment.anchor.time, seconds: 2.4, lift: 0 });
-    await a.director.morph(1, 1.6);
+    clearTimers();
+    later(() => setTheme("prancha"), reduced.current ? 0 : THEME_SWAP_MS);
+    void a.director.fly({ to: platePose(page), padding: paddingFor("prancha"), time: page.moment.anchor.time, seconds: seconds(2.4), lift: 0 });
+    await a.director.morph(1, seconds(1.6));
+    if (!current(ticket)) return;
     setVeil(false);
+    document.querySelector<HTMLElement>(".sheet-title")?.focus({ preventScroll: true });
   }, []);
 
   const closePlate = useCallback(async () => {
     const a = api.current;
     const page = selectedRef.current;
     if (!a || !page) return;
+    const ticket = ++request.current;
     setVeil(true);
-    window.setTimeout(() => setTheme("vigilia"), 760);
-    a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: 2.4, lift: 0 });
-    await a.director.morph(0, 1.6);
+    clearTimers();
+    later(() => setTheme("vigilia"), reduced.current ? 0 : THEME_SWAP_MS);
+    void a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: seconds(2.4), lift: 0 });
+    await a.director.morph(0, seconds(1.6));
+    if (!current(ticket)) return;
     setReplayed(false);
     setScene("momento");
     setVeil(false);
+    requestAnimationFrame(() => (returnFocus.current ?? titleRef.current)?.focus({ preventScroll: true }));
   }, []);
+
+  useEffect(() => {
+    setMounted(true);
+    setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    reduced.current = media.matches;
+    const onChange = () => (reduced.current = media.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -303,18 +413,22 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     let engine: GlobeEngine | null = null;
     let stopLoop: (() => void) | null = null;
     const cleanups: (() => void)[] = [];
+    const today = () => {
+      const date = new Date();
+      return { month: date.getMonth() + 1, day: date.getDate() };
+    };
+    const receive = (data: NowData | null) => {
+      offlineRef.current = data === null;
+      setOffline(data === null);
+      if (!data) return;
+      nowRef.current = data;
+      setNow(data);
+      if (sceneRef.current === "agora" || (sceneRef.current === "momento" && selectedRef.current && !ownEvents(selectedRef.current, Date.now()))) showLive(data);
+    };
 
     (async () => {
-      const [lights, stationData, stationText, first] = await Promise.all([
-        loadNightLights(),
-        loadStation(),
-        fetch("/fixtures/stations-2024-01-01.txt").then((response) => response.text()),
-        readNow(),
-      ]);
+      const [lights, stationData, stationText] = await Promise.all([loadNightLights(), loadStation(), fetch("/fixtures/stations-2024-01-01.txt").then((response) => response.text())]);
       if (cancelled) return;
-      nowRef.current = first;
-      setNow(first);
-      setOffline(first === null);
       const seen = new Set<string>();
       const stations: SeismicStation[] = [];
       for (const line of stationText.split("\n")) {
@@ -330,13 +444,15 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       if (cancelled) return;
       engine = await createEngine(
         container,
-        { quakes: (first?.events ?? []).map((event) => toQuake(event, event.place)), station: stationData.orbit, tracks: null, trailSeconds: 0, nightLights: lights.bitmap, archive: null },
+        { quakes: [], station: stationData.orbit, tracks: null, trailSeconds: 0, nightLights: lights.bitmap, archive: null },
         { interactive: true, initialCamera: home, look: IDENTITY.vigilia },
       );
       if (cancelled) {
         engine.destroy();
         return;
       }
+      container.querySelector("canvas")?.setAttribute("aria-label", "Globo terrestre com os tremores, o dia e a noite");
+      engine.onContextLost(() => setError("O navegador interrompeu o desenho do globo. Recarregar a página costuma resolver."));
       const director = createDirector({
         engine,
         clock,
@@ -344,7 +460,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         looks: { vigilia: IDENTITY.vigilia, prancha: IDENTITY.prancha },
         onPage: (color) => (root.style.backgroundColor = color),
         onReplay: (frame) => showReplayFrame(frame, performance.now()),
-        still: new URLSearchParams(location.search).has("parado"),
+        still: new URLSearchParams(location.search).has("parado") || reduced.current,
       });
       director.jump(home, paddingFor("agora"));
       root.style.backgroundColor = IDENTITY.vigilia.page;
@@ -356,13 +472,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         setProbe(null);
       });
 
+      const { month, day } = today();
+      void readNow(month, day).then((data) => !cancelled && receive(data));
       const refresh = window.setInterval(async () => {
-        const data = await readNow();
-        setOffline(data === null);
-        if (!data) return;
-        nowRef.current = data;
-        setNow(data);
-        if (sceneRef.current === "agora" || (sceneRef.current === "momento" && !selectedRef.current?.archive)) showLive(data);
+        const date = today();
+        receive(await readNow(date.month, date.day));
       }, 60_000);
       cleanups.push(() => window.clearInterval(refresh));
 
@@ -405,14 +519,22 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       let lastUi = 0;
       let lastCenter: LonLat = [999, 999];
       const placeAnchors = (frame: FrameState) => {
-        if (frame.station) anchors.current.set("iss", { position: frame.station.position, altitude: frame.station.altitudeKm * 1000 });
+        const stationShown = frame.station && Math.abs(frame.time - stationData.orbit.epoch) < STATION_DAYS * DAY;
+        if (stationShown) anchors.current.set("iss", { position: frame.station!.position, altitude: frame.station!.altitudeKm * 1000 });
+        else anchors.current.delete("iss");
         for (const [id, node] of nodes.current) {
           const anchor = anchors.current.get(id);
           const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
           if (point) {
             node.style.transform = `translate3d(${point[0].toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
-            if (node.dataset.on !== "true") node.dataset.on = "true";
-          } else if (node.dataset.on !== "false") node.dataset.on = "false";
+            if (node.dataset.on !== "true") {
+              node.dataset.on = "true";
+              if (node instanceof HTMLButtonElement) node.tabIndex = 0;
+            }
+          } else if (node.dataset.on !== "false") {
+            node.dataset.on = "false";
+            if (node instanceof HTMLButtonElement) node.tabIndex = -1;
+          }
         }
       };
       stopLoop = startLoop(engine, clock, stationData.orbit, null, [
@@ -461,50 +583,78 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         const screen = pick.quake ? engine!.project(where[0], where[1], 0) : null;
         setProbe({ x: screen?.[0] ?? event.clientX, y: screen?.[1] ?? event.clientY, position: where, quake: pick.quake, elevation, rising: sunElevationAt(where, time + MINUTE) > elevation, time });
       };
-      let down: [number, number] | null = null;
-      const onDown = (event: PointerEvent) => (down = [event.clientX, event.clientY]);
+      const pressed = new Set<number>();
+      let gesture: { start: [number, number]; touches: number } | null = null;
+      const onDown = (event: PointerEvent) => {
+        pressed.add(event.pointerId);
+        if (pressed.size === 1) gesture = { start: [event.clientX, event.clientY], touches: 1 };
+        else if (gesture) gesture.touches = Math.max(gesture.touches, pressed.size);
+      };
       const onUp = (event: PointerEvent) => {
-        if (!down || sceneRef.current !== "arquivo") return;
-        const moved = Math.hypot(event.clientX - down[0], event.clientY - down[1]);
-        down = null;
-        if (moved > 6) return;
+        pressed.delete(event.pointerId);
+        if (pressed.size > 0 || !gesture) return;
+        const { start, touches } = gesture;
+        gesture = null;
+        if (touches > 1 || sceneRef.current !== "arquivo") return;
+        if (Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 6) return;
         const pick = engine!.pick!(event.clientX, event.clientY);
         if (pick.position) setArchiveMode({ mode: "place", lon: pick.position[0], lat: pick.position[1], label: shortCoordinates(pick.position) });
+      };
+      const onCancel = (event: PointerEvent) => {
+        pressed.delete(event.pointerId);
+        if (pressed.size === 0) gesture = null;
       };
       const onLeave = () => setProbe(null);
       container.addEventListener("pointermove", onMove);
       container.addEventListener("pointerdown", onDown);
       container.addEventListener("pointerup", onUp);
+      container.addEventListener("pointercancel", onCancel);
       container.addEventListener("pointerleave", onLeave);
       cleanups.push(
         () => container.removeEventListener("pointermove", onMove),
         () => container.removeEventListener("pointerdown", onDown),
         () => container.removeEventListener("pointerup", onUp),
+        () => container.removeEventListener("pointercancel", onCancel),
         () => container.removeEventListener("pointerleave", onLeave),
       );
+      const onHistory = () => {
+        const id = momentInUrl();
+        if (id) void openMoment(id, id.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
+        else if (sceneRef.current !== "agora" && sceneRef.current !== "arquivo") {
+          if (originRef.current === "arquivo") void openArchive({ fromHistory: true });
+          else void goHome({ fromHistory: true });
+        }
+      };
+      window.addEventListener("popstate", onHistory);
+      cleanups.push(() => window.removeEventListener("popstate", onHistory));
       setReady(true);
       if (probeMode === "arquivo") window.setTimeout(() => void openArchive(), 1500);
-      if (initialMoment) void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora");
+      if (initialMoment) void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
     })().catch((reason: unknown) => {
       console.error(reason);
-      setError(String(reason));
+      setError(
+        /webgl/i.test(String(reason))
+          ? "Este navegador não liberou o WebGL 2, que o globo usa para desenhar. Reiniciar o navegador costuma resolver. Se continuar, confira se a aceleração de hardware está ligada nas configurações."
+          : "Algo deu errado ao preparar o globo. Recarregar a página costuma resolver.",
+      );
     });
 
     return () => {
       cancelled = true;
+      clearTimers();
       stopLoop?.();
       cleanups.forEach((cleanup) => cleanup());
       engine?.destroy();
       api.current = null;
     };
-  }, [showReplayFrame, showLive, openMoment, openArchive, initialMoment]);
+  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, initialMoment]);
 
   const archiveKey = JSON.stringify([archiveMode, archiveMagnitude, archiveKind]);
   useEffect(() => {
     if (scene !== "arquivo") return;
     let stale = false;
     readArchiveList(archiveMode, archiveMagnitude, archiveKind).then((result) => {
-      if (!stale) setArchiveResult({ key: archiveKey, items: result?.moments ?? [] });
+      if (!stale) setArchiveResult({ key: archiveKey, items: result?.moments ?? [], failed: result === null });
     });
     return () => {
       stale = true;
@@ -558,10 +708,10 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const inReplay = selected !== null && (scene === "replay" || replayed);
   const anchorTime = live?.now ?? tick.realNow;
   const axis = useMemo(() => {
-    const zone = selected?.archive ? selected.description.timeZone : ZONE;
+    const axisZone = selected?.archive ? selected.description.timeZone : zone;
     const ticks: AxisTick[] = [];
     const marks: AxisMark[] = [];
-    const recent = selected && !selected.archive && anchorTime - selected.moment.anchor.time < DAY;
+    const recent = selected !== null && !ownEvents(selected, anchorTime);
     let min = anchorTime - DAY;
     let max = anchorTime + 3 * HOUR;
     let step = 10 * MINUTE;
@@ -583,9 +733,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         liveAxis = false;
       }
       for (let t = Math.ceil(min / HOUR) * HOUR; t <= max; t += HOUR) {
-        const hour = hourOf(t, zone);
+        const hour = hourOf(t, axisZone);
         const near = liveAxis && Math.abs(t - anchorTime) < 70 * MINUTE;
-        ticks.push({ time: t, label: hour % 3 === 0 && !near ? (hour === 0 ? dayMonth(t, zone) : hourOnly(t, zone)) : null });
+        ticks.push({ time: t, label: hour % 3 === 0 && !near ? (hour === 0 ? dayMonth(t, axisZone) : hourOnly(t, axisZone)) : null });
       }
     }
     const floor = inReplay ? 3 : 3.6;
@@ -602,22 +752,25 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         basis: "observed",
         numeral: found ? numeral(found.index) : isAnchor ? "∗" : undefined,
         momentId: found ? found.moment.id : isAnchor ? selected!.moment.id : undefined,
+        label: found ? found.moment.title : isAnchor ? selected!.description.title : undefined,
       });
     }
-    return { min, max, ticks, marks, step, zone, live: liveAxis };
-  }, [selected, inReplay, scene, listed, live, anchorTime]);
+    return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis };
+  }, [selected, inReplay, scene, listed, live, anchorTime, zone]);
 
   const lead = listed[0] ?? live?.onThisDay ?? null;
   const place: LonLat = selected ? selected.moment.anchor.position : center;
-  const localZoneLabel = selected?.archive ? "no local" : "no seu horário";
-  const axisCaption = selected ? `Luz no epicentro · horas ${selected.archive ? "do local" : "do seu fuso"}` : `Luz em ${shortCoordinates(center)}, o centro da imagem · horas do seu fuso`;
+  const zoneWord = selected?.archive ? "hora local" : "seu horário";
+  const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Luz em ${shortCoordinates(center)}, o centro da imagem · seu horário`;
   const flag =
     inReplay && scene !== "prancha" && selected
       ? timecode((tick.time - selected.moment.anchor.time) / 1000)
-      : `${hourMinute(tick.time, axis.zone)} · ${tick.live ? "agora" : Math.abs(tick.realNow - tick.time) > 400 * DAY ? dayMonth(tick.time, axis.zone) : ago(tick.realNow - tick.time)}`;
+      : selected
+        ? hourMinute(tick.time, axis.zone)
+        : `${hourMinute(tick.time, axis.zone)} · ${tick.live ? "agora" : ago(tick.realNow - tick.time)}`;
   const pins = useMemo(() => {
-    const list = listed.map((moment, index) => ({ id: moment.id, position: moment.position, label: numeral(index) }));
-    if (selected && !list.some((pin) => pin.id === selected.moment.id)) list.push({ id: selected.moment.id, position: selected.moment.anchor.position, label: "∗" });
+    const list = listed.map((moment, index) => ({ id: moment.id, position: moment.position, label: numeral(index), title: moment.title }));
+    if (selected && !list.some((pin) => pin.id === selected.moment.id)) list.push({ id: selected.moment.id, position: selected.moment.anchor.position, label: "∗", title: selected.description.title });
     return list;
   }, [listed, selected]);
   useEffect(() => {
@@ -628,71 +781,106 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     else anchors.current.delete("place");
   }, [scene, archiveMode]);
 
+  const momentZone = (summary: MomentSummary) => summary.timeZone ?? "UTC";
+
   return (
     <main ref={rootRef} className="estudo vigilia" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-ready={ready} data-replayed={inReplay}>
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
-      <div className="pins">
+      <div className="pins" inert={scene === "prancha"}>
         {scene !== "arquivo" &&
           pins.map((pin) => (
-            <button key={pin.id} ref={register(pin.id)} type="button" className="pin" data-on="false" aria-current={pin.id === selected?.moment.id} onClick={() => void openMoment(pin.id, originRef.current)}>
+            <button
+              key={pin.id}
+              ref={register(pin.id)}
+              type="button"
+              className="pin"
+              data-on="false"
+              tabIndex={-1}
+              aria-label={`Momento ${pin.label}: ${pin.title}`}
+              aria-current={pin.id === selected?.moment.id}
+              onClick={() => void openMoment(pin.id, originRef.current)}
+            >
               <i aria-hidden />
-              <span>{pin.label}</span>
+              <span aria-hidden>{pin.label}</span>
             </button>
           ))}
-        <div ref={register("wave-p")} className="tag tag-wave" data-on="false">
+        <div ref={register("wave-p")} className="tag tag-wave" data-on="false" aria-hidden>
           <i className="basis basis-approximate" />
           Onda P ≈ {stat.p ? kilometers(stat.p) : ""}
         </div>
-        <div ref={register("wave-s")} className="tag tag-wave" data-on="false">
+        <div ref={register("wave-s")} className="tag tag-wave" data-on="false" aria-hidden>
           <i className="basis basis-approximate" />
           Onda S ≈ {stat.s ? kilometers(stat.s) : ""}
         </div>
         <div ref={register("place")} className="tag tag-place" data-on="false" aria-hidden>
           <i />
         </div>
-        <div ref={register("iss")} className="tag tag-iss" data-on="false">
+        <div ref={register("iss")} className="tag tag-iss" data-on="false" aria-hidden>
           Estação Espacial
         </div>
       </div>
       <Probe probe={probe} />
-      <div className="chrome">
-        <Wordmark fraction={phase.fraction} angle={phase.angle} />
-        <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={localZoneLabel} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} />
-        {scene === "arquivo" ? (
-          <ArchivePanel
-            mode={archiveMode}
-            minMagnitude={archiveMagnitude}
-            kind={archiveKind}
-            items={archiveResult.items}
-            loading={archiveResult.key !== archiveKey}
-            onMode={setArchiveMode}
-            onMagnitude={setArchiveMagnitude}
-            onKind={setArchiveKind}
-            onOpen={(item) => void openMoment(item.id, "arquivo")}
-            onClose={() => void goHome()}
-          />
-        ) : inReplay && scene !== "prancha" && selected ? (
-          <section className="card card-replay">
-            <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} />
-            <p className="timecode">
-              <span ref={timecodeRef}>{timecode((tick.time - selected.moment.anchor.time) / 1000)}</span>
-            </p>
-            <p className="caption" key={caption}>
-              {caption}
-            </p>
-            <p className="stat">
-              <span>P ≈ {stat.p ? kilometers(stat.p) : "0 km"}</span>
-              <span>S ≈ {stat.s ? kilometers(stat.s) : "0 km"}</span>
-              <span>
-                {stat.reached} de {stat.total} estações
-              </span>
-            </p>
-            <BasisLegend bases={["observed", "calculated", "approximate"]} />
-            {scene === "momento" && (
+      {mounted && (
+        <div className="chrome" inert={scene === "prancha"}>
+          <Wordmark fraction={phase.fraction} angle={phase.angle} />
+          <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? "hora local" : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} />
+          {scene === "arquivo" ? (
+            <ArchivePanel
+              mode={archiveMode}
+              minMagnitude={archiveMagnitude}
+              kind={archiveKind}
+              items={archiveResult.items}
+              loading={archiveResult.key !== archiveKey}
+              failed={archiveResult.key === archiveKey && archiveResult.failed}
+              onMode={setArchiveMode}
+              onMagnitude={setArchiveMagnitude}
+              onKind={setArchiveKind}
+              onOpen={(item) => void openMoment(item.id, "arquivo")}
+              onClose={() => void goHome()}
+            />
+          ) : inReplay && scene !== "prancha" && selected ? (
+            <section className="card card-replay" aria-live="polite">
+              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} timeZone={selected.description.timeZone} />
+              <p className="timecode">
+                <span ref={timecodeRef}>{timecode((tick.time - selected.moment.anchor.time) / 1000)}</span>
+              </p>
+              <p className="caption" key={caption}>
+                {caption}
+              </p>
+              <p className="stat">
+                <span>P ≈ {stat.p ? kilometers(stat.p) : "0 km"}</span>
+                <span>S ≈ {stat.s ? kilometers(stat.s) : "0 km"}</span>
+                <span>
+                  {stat.reached} de {stat.total} estações
+                </span>
+              </p>
+              <BasisLegend bases={["observed", "calculated", "approximate"]} />
+              {scene === "momento" && (
+                <div className="actions">
+                  <button type="button" className="action" onClick={() => void play()}>
+                    Rever
+                  </button>
+                  <button type="button" className="action" onClick={() => void openPlate()}>
+                    Ler a prancha
+                  </button>
+                  <button type="button" className="action action-quiet" onClick={back}>
+                    {origin === "arquivo" ? "Voltar ao arquivo" : "Voltar para agora"}
+                  </button>
+                </div>
+              )}
+            </section>
+          ) : scene === "prancha" ? null : selected ? (
+            <section className="card" key={selected.moment.id}>
+              <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} timeZone={selected.description.timeZone} />
+              <h1 ref={titleRef} tabIndex={-1} className="title" data-long={selected.description.title.length > 40}>
+                {selected.description.title}
+              </h1>
+              <p className="lede">{selected.description.lede}</p>
+              <Highlights facts={selected.description.highlights} />
               <div className="actions">
-                <button type="button" className="action" onClick={() => void play()}>
-                  Rever
+                <button type="button" className="action action-main" onClick={() => void play()}>
+                  Reconstituir
                 </button>
                 <button type="button" className="action" onClick={() => void openPlate()}>
                   Ler a prancha
@@ -701,71 +889,70 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
                   {origin === "arquivo" ? "Voltar ao arquivo" : "Voltar para agora"}
                 </button>
               </div>
-            )}
-          </section>
-        ) : scene === "prancha" ? null : selected ? (
-          <section className="card" key={selected.moment.id}>
-            <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} place={selected.description.place} realNow={tick.realNow} />
-            <h1 className="title" data-long={selected.description.title.length > 40}>
-              {selected.description.title}
-            </h1>
-            <p className="lede">{selected.description.lede}</p>
-            <Highlights facts={selected.description.highlights} />
-            <div className="actions">
-              <button type="button" className="action action-main" onClick={() => void play()}>
-                Reconstituir
-              </button>
-              <button type="button" className="action" onClick={() => void openPlate()}>
-                Ler a prancha
-              </button>
-              <button type="button" className="action action-quiet" onClick={back}>
-                {origin === "arquivo" ? "Voltar ao arquivo" : "Voltar para agora"}
-              </button>
-            </div>
-          </section>
-        ) : lead ? (
-          <section className="card" key={lead.id}>
-            <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} place={lead.place} realNow={tick.realNow} />
-            <h1 className="title" data-long={lead.title.length > 40}>
-              {lead.title}
-            </h1>
-            <p className="lede">{lead.lede}</p>
-            <div className="actions">
-              <button type="button" className="action action-main" onClick={() => void openMoment(lead.id, "agora")}>
-                Ver o momento
-              </button>
-            </div>
-          </section>
-        ) : (
-          <section className="card">
-            <h1 className="title">{offline ? "O motor não está respondendo" : "Um dia calmo"}</h1>
-            <p className="lede">{offline ? "Sem o motor, o globo mostra só o dia, a noite e a Estação Espacial. Rode pnpm engine serve." : "Nenhum tremor se destacou nas últimas 24 horas."}</p>
-          </section>
-        )}
-        {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
-        {scene === "arquivo" ? (
-          <DecadeAxis points={shownPoints} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
-        ) : (
-          <LightAxis
-            handle={axisRef}
-            min={axis.min}
-            max={axis.max}
-            now={axis.live && !inReplay ? anchorTime : null}
-            place={place}
-            theme={theme}
-            marks={axis.marks}
-            ticks={axis.ticks}
-            caption={axisCaption}
-            nowLabel="agora"
-            flag={flag}
-            step={axis.step}
-            onScrub={scrub}
-            onMoment={openFromAxis}
-          />
-        )}
-      </div>
+            </section>
+          ) : lead ? (
+            <section className="card" key={lead.id}>
+              <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} place={lead.place} realNow={tick.realNow} timeZone={momentZone(lead)} />
+              <h1 className="title" data-long={lead.title.length > 40}>
+                {lead.title}
+              </h1>
+              <p className="lede">{lead.lede}</p>
+              <div className="actions">
+                <button type="button" className="action action-main" onClick={() => void openMoment(lead.id, lead.archive ? "arquivo" : "agora")}>
+                  Ver o momento
+                </button>
+              </div>
+            </section>
+          ) : (
+            <section className="card">
+              <h1 className="title">{offline ? "O motor não está respondendo" : now ? "Um dia calmo" : "Buscando os momentos"}</h1>
+              <p className="lede">
+                {offline
+                  ? "Sem o motor, o globo mostra só o dia, a noite e a Estação Espacial. Tente de novo em alguns minutos."
+                  : now
+                    ? "Nenhum tremor se destacou nas últimas 24 horas."
+                    : "O globo já mostra o dia e a noite. Os tremores chegam em instantes."}
+              </p>
+            </section>
+          )}
+          {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
+          {scene === "arquivo" ? (
+            <DecadeAxis points={shownPoints} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
+          ) : (
+            <LightAxis
+              handle={axisRef}
+              min={axis.min}
+              max={axis.max}
+              now={axis.live && !inReplay ? anchorTime : null}
+              place={place}
+              theme={theme}
+              marks={axis.marks}
+              ticks={axis.ticks}
+              caption={axisCaption}
+              nowLabel="agora"
+              flag={flag}
+              flagNote={inReplay ? null : zoneWord}
+              step={axis.step}
+              onScrub={scrub}
+              onMoment={openFromAxis}
+            />
+          )}
+          {notice && (
+            <p className="vigilia-notice" role="status">
+              {notice}
+            </p>
+          )}
+        </div>
+      )}
       <Sheet page={selected} open={scene === "prancha"} realNow={tick.realNow} onClose={() => void closePlate()} />
-      {error && <p className="estudo-error">Não foi possível abrir o globo. {error}</p>}
+      {error && (
+        <div className="estudo-error" role="alert">
+          <p>{error}</p>
+          <button type="button" className="action" onClick={() => location.reload()}>
+            Recarregar
+          </button>
+        </div>
+      )}
     </main>
   );
 }

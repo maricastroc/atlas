@@ -11,14 +11,15 @@ const BASIS: Record<Basis, string> = { observed: "Observado", calculated: "Calcu
 const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 export const numeral = (index: number) => NUMERALS[index] ?? String(index + 1);
 
-const dateLabel = (time: number) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(time).replace(/\./g, "").replace(/ de /g, " ");
-export const whenLabel = (time: number, archive: boolean, realNow: number) => (archive ? dateLabel(time) : ago(realNow - time));
+const dateLabel = (time: number, timeZone: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone }).format(time).replace(/\./g, "").replace(/ de /g, " ");
+export const whenLabel = (time: number, archive: boolean, realNow: number, timeZone = "UTC") => (archive ? dateLabel(time, timeZone) : ago(realNow - time));
 
-export function Kicker({ kind, time, archive, place, realNow }: { kind: MomentKind; time: number; archive: boolean; place: string; realNow: number }) {
+export function Kicker({ kind, time, archive, place, realNow, timeZone }: { kind: MomentKind; time: number; archive: boolean; place: string; realNow: number; timeZone?: string }) {
   return (
     <p className="kicker">
-      <span>{archive ? `Arquivo · ${KIND[kind]}` : KIND[kind]}</span>
-      <span>{whenLabel(time, archive, realNow)}</span>
+      <span>{archive ? "Arquivo" : KIND[kind]}</span>
+      {archive && <span>{KIND[kind]}</span>}
+      <span>{whenLabel(time, archive, realNow, timeZone)}</span>
       <span>{place}</span>
     </p>
   );
@@ -47,8 +48,8 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
       <ol>
         {moments.map((moment, index) => (
           <li key={moment.id}>
-            <button type="button" className="rail-item" aria-current={moment.id === activeId} onClick={() => onOpen(moment)}>
-              <span className="rail-numeral">{numeral(index)}</span>
+            <button type="button" className="rail-item" aria-current={moment.id === activeId} aria-label={`Momento ${numeral(index)}: ${moment.title}`} onClick={() => onOpen(moment)}>
+              <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
                   {KIND[moment.kind]} · {ago(realNow - moment.time)}
@@ -60,8 +61,8 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
         ))}
         {onThisDay && (
           <li className="rail-archive">
-            <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} onClick={() => onOpen(onThisDay)}>
-              <span className="rail-numeral">∗</span>
+            <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia, ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
+              <span className="rail-numeral" aria-hidden>∗</span>
               <span className="rail-text">
                 <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()}</span>
                 <span className="rail-name">{onThisDay.title}</span>
@@ -98,9 +99,14 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
           <header className="sheet-head">
             <span>Atlas</span>
             <span>{description.place}</span>
+            <button type="button" className="sheet-close" onClick={onClose} tabIndex={open ? 0 : -1}>
+              Voltar ao globo
+            </button>
           </header>
-          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} place={description.place} realNow={realNow} />
-          <h2 className="sheet-title">{description.title}</h2>
+          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} place={description.place} realNow={realNow} timeZone={description.timeZone} />
+          <h2 className="sheet-title" tabIndex={-1}>
+            {description.title}
+          </h2>
           <p className="sheet-lede">{description.lede}</p>
           <div className="sheet-body">
             {description.paragraphs.map((paragraph) => (
@@ -140,7 +146,7 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               Página do momento
             </Link>
             <button type="button" className="action action-quiet" onClick={onClose} tabIndex={open ? 0 : -1}>
-              Voltar para a vigília
+              Voltar ao globo
             </button>
           </div>
         </div>
@@ -150,7 +156,7 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
 }
 
 const MAGNITUDES = [6.5, 7, 7.5, 8];
-const KINDS: (MomentKind | null)[] = [null, "notable", "sequence", "swarm"];
+const KINDS: (MomentKind | null)[] = [null, "notable", "sequence"];
 const KIND_FILTER: Record<string, string> = { all: "Todos", notable: "Notáveis", sequence: "Sequências", swarm: "Enxames" };
 
 export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
@@ -167,6 +173,7 @@ export function ArchivePanel({
   kind,
   items,
   loading,
+  failed,
   onMode,
   onMagnitude,
   onKind,
@@ -178,6 +185,7 @@ export function ArchivePanel({
   kind: MomentKind | null;
   items: MomentSummary[];
   loading: boolean;
+  failed: boolean;
   onMode: (mode: ArchiveMode) => void;
   onMagnitude: (value: number) => void;
   onKind: (value: MomentKind | null) => void;
@@ -218,14 +226,15 @@ export function ArchivePanel({
         </div>
       </div>
       <ol className="arquivo-list" data-loading={loading}>
-        {items.length === 0 && !loading && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
+        {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}
+        {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
         {items.map((item, index) => (
           <li key={item.id}>
             <button type="button" className="rail-item" onClick={() => onOpen(item)}>
-              <span className="rail-numeral">{numeral(index)}</span>
+              <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[item.kind]} · {whenLabel(item.time, true, 0)}
+                  {KIND[item.kind]} · {whenLabel(item.time, true, 0, item.timeZone)}
                 </span>
                 <span className="rail-name">{item.title}</span>
               </span>
