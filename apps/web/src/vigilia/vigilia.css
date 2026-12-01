@@ -473,3 +473,7 @@
     animation: none;
   }
 }
+
+.vigilia:not([data-scene="agora"]) .tag-iss {
+  opacity: 0;
+}

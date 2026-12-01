@@ -28,6 +28,7 @@ import { IDENTITY } from "../engines/maplibre/looks";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
 import { createDirector, REPLAY_END_SECONDS, type Director, type ReplayFrame } from "./director";
 import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, shortCoordinates, timecode } from "./format";
+import { BasisMark } from "../identity/BasisMark";
 import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
 import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
 import "../identity/tokens.css";
@@ -169,6 +170,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [archivePoints, setArchivePoints] = useState<ArchivePoint[]>([]);
 
   const setScene = (next: Scene) => {
+    api.current?.engine.setOrbit?.(next === "agora");
     sceneRef.current = next;
     setSceneState(next);
   };
@@ -849,10 +851,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
                 {caption}
               </p>
               <p className="stat">
-                <span>P ≈ {stat.p ? kilometers(stat.p) : "0 km"}</span>
-                <span>S ≈ {stat.s ? kilometers(stat.s) : "0 km"}</span>
                 <span>
-                  {stat.reached} de {stat.total} estações
+                  <BasisMark basis="approximate" />
+                  {stat.reached === 0 ? `Pela estimativa, a onda P ainda não chegou a nenhuma das ${stat.total} estações sismológicas.` : `Pela estimativa, a onda P já chegou a ${stat.reached} das ${stat.total} estações sismológicas.`}
                 </span>
               </p>
               <BasisLegend bases={["observed", "calculated", "approximate"]} />

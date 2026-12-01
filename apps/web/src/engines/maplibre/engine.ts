@@ -13,6 +13,8 @@ import { TrailLinesLayer } from "./trail-lines-layer";
 import { vigilia } from "./looks";
 import { applyLook, atlasStyle, FIRST_LABEL_LAYER, lookPaint } from "./style";
 
+const STATION_TRAIL_POINTS = 13;
+
 function fillHeads(source: Float32Array, target: Float32Array): Float32Array {
   for (let i = 0, n = source.length / 2; i < n; i++) {
     target[i * 3] = source[i * 2]!;
@@ -105,7 +107,8 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   let ready = false;
   let lastLight: [number, number] | null = null;
   let lastTrackCenter = -1;
-  let stationLayers: (PathLayer | null)[] = [null, null];
+  let stationLayers: (PathLayer | null)[] = [null];
+  let orbitOn = true;
 
   const overlay = new MapLibreOverlay({
     interleaved: !debug.has("overlaid"),
@@ -144,22 +147,15 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     lastTrackCenter = track.center;
     const withAltitude = (points: [number, number][], altitudes: number[]) =>
       points.map(([lon, lat], i) => [lon, lat, (altitudes[i] ?? 420) * 1000]);
+    const recent = track.past.slice(-STATION_TRAIL_POINTS);
+    const recentAltitudes = track.pastAltitudesKm.slice(-STATION_TRAIL_POINTS);
     stationLayers = [
       new PathLayer({
         id: "station-past",
-        data: [{ path: withAltitude(track.past, track.pastAltitudesKm) }],
+        data: [{ path: withAltitude(recent, recentAltitudes) }],
         getPath: (d: { path: number[][] }) => d.path as never,
         getColor: [...look.orbit, 120],
         getWidth: 1.4,
-        widthUnits: "pixels",
-        parameters: { depthCompare: "less-equal" },
-      }),
-      new PathLayer({
-        id: "station-future",
-        data: [{ path: withAltitude(track.future, track.futureAltitudesKm) }],
-        getPath: (d: { path: number[][] }) => d.path as never,
-        getColor: [...look.orbit, 48],
-        getWidth: 1,
         widthUnits: "pixels",
         parameters: { depthCompare: "less-equal" },
       }),
@@ -314,7 +310,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       buildStationTrack(input);
       const station = frame.station;
       const t = frame.time;
-      const stationVisible = !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
+      const stationVisible = orbitOn && !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
       const bucket = Math.floor(t / 30_000);
       if (bucket !== quakeBucket) {
         quakeBucket = bucket;
@@ -487,6 +483,9 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       archive = next;
       archiveData = next ? { length: next.radii.length, attributes: { getPosition: { value: next.positions, size: 3 }, getRadius: { value: next.radii, size: 1 } } } : null;
       archiveVersion++;
+    },
+    setOrbit(visible) {
+      orbitOn = visible;
     },
     setPadding(padding) {
       map.setPadding(padding);
