@@ -255,6 +255,13 @@ export async function loadMoments(db: Queryable, since: number): Promise<StoredM
   return result.rows.map(stored);
 }
 
+export async function lastSuccesses(db: Queryable): Promise<Map<string, number>> {
+  const result = await db.query<{ source: string; endpoint: string; last: Date | null }>(
+    "select source, endpoint, max(fetched_at) filter (where status = 200) as last from capture group by source, endpoint",
+  );
+  return new Map(result.rows.filter((row) => row.last !== null).map((row) => [`${row.source}:${row.endpoint}`, row.last!.getTime()]));
+}
+
 export async function lastCollection(db: Queryable): Promise<number | null> {
   const result = await db.query<{ last: Date | null }>("select max(fetched_at) as last from capture where status = 200 and endpoint in ('all_hour', 'last_hour')");
   return result.rows[0]?.last?.getTime() ?? null;

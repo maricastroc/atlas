@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { retryReads } from "../src/db.ts";
+import { collectionHealth } from "../src/health.ts";
 import { BadRequest, decimal, isCurrent, summarizeDay, whole } from "../src/http.ts";
 
 describe("query parameters", () => {
@@ -90,5 +91,31 @@ describe("database reads", () => {
     }, noWait);
     await assert.rejects(query({ text: "select 1" }));
     assert.equal(calls, 4);
+  });
+});
+
+describe("collection health", () => {
+  const now = Date.UTC(2026, 11, 1, 19, 0);
+  const endpoints = [
+    { source: "usgs" as const, name: "all_hour", everySeconds: 60, url: () => "" },
+    { source: "usgs" as const, name: "updated", everySeconds: 3600, url: () => "" },
+  ];
+
+  it("is up to date when each endpoint succeeded within its window", () => {
+    const health = collectionHealth(new Map([["usgs:all_hour", now - 10 * 60_000], ["usgs:updated", now - 2 * 3_600_000]]), now, endpoints);
+    assert.equal(health.ok, true);
+  });
+
+  it("is late after 15 minutes for the minute feeds and after three intervals for the slow ones", () => {
+    const minute = collectionHealth(new Map([["usgs:all_hour", now - 16 * 60_000], ["usgs:updated", now - 60_000]]), now, endpoints);
+    assert.equal(minute.ok, false);
+    assert.deepEqual(minute.endpoints.filter((e) => e.late).map((e) => e.endpoint), ["usgs:all_hour"]);
+    const slow = collectionHealth(new Map([["usgs:all_hour", now - 60_000], ["usgs:updated", now - 3 * 3_600_000 - 1]]), now, endpoints);
+    assert.deepEqual(slow.endpoints.filter((e) => e.late).map((e) => e.endpoint), ["usgs:updated"]);
+  });
+
+  it("counts an endpoint that never succeeded as late", () => {
+    const health = collectionHealth(new Map(), now, endpoints);
+    assert.equal(health.endpoints.every((e) => e.late), true);
   });
 });

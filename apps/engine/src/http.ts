@@ -3,8 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { describePlace, fuseObservations, RULES, SOURCES, wherePhrase, type Moment, type MomentPage, type NowDay } from "@atlas/domain";
 import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
-import { lastCollection, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
+import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
 import { config } from "./config.ts";
+import { collectionHealth } from "./health.ts";
 import { loadContextData, pageEvents, summarize, type ContextData } from "./detection.ts";
 
 const DAY = 86_400_000;
@@ -118,6 +119,10 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         return send(200, { basis: "observed", count: entries.length, entries });
       }
       if (url.pathname === "/now") return send(200, await nowBody(now, query));
+      if (url.pathname === "/health") {
+        const health = collectionHealth(await lastSuccesses(db), now);
+        return send(health.ok ? 200 : 503, health);
+      }
       if (url.pathname === "/archive/points") {
         const version = (await archiveVersion(db)) ?? "none";
         const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
