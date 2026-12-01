@@ -107,7 +107,8 @@ O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados 
 
 | O que o texto diz | Base | De onde vem |
 |---|---|---|
-| Magnitude, profundidade, réplicas de magnitude 4 ou mais (4,5 ou 6,5 no Arquivo, conforme a época), relatos de quem sentiu, indicador de tsunami | Observado | USGS e EMSC |
+| Magnitude, profundidade, réplicas de magnitude 4 ou mais (4,5 ou 6,5 no Arquivo, conforme a época), pessoas que disseram ter sentido, indicador de tsunami | Observado | USGS e EMSC |
+| Título, abertura e linha de cima: o fato principal, a característica mais interessante que o título não diz e o país, sem repetir uma peça na outra. Nomes consagrados só quando o USGS dá nome ao evento | Calculado | Fatos do próprio texto. Regra em [como-funciona.md](como-funciona.md), 4.10 |
 | Onde fica: no título, a cidade de referência, a de maior população dividida pelo quadrado da distância, a até 50, 100 ou 200 km e depois até 300 km; no mar longe de cidades, a região que a fonte manda, traduzida, ou o mar; na frase, a cidade mais próxima no mesmo país | Calculado | GeoNames, países e mares do Natural Earth, região Flinn-Engdahl das fontes |
 | Data com o ano e hora local, ou UTC no mar longe de cidades | Calculado | Fuso da cidade de referência |
 | Quantos tremores de magnitude igual ou maior houve num raio de 300 km, sem contar réplicas, e o último, ou que não houve nenhum, só nos anos em que o catálogo é completo. É a mesma busca da raridade | Calculado | Catálogo do USGS: magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026 |

@@ -53,7 +53,7 @@ Depois abrir `http://localhost:3000/estudo`. O relógio do estudo começa em 29/
 | Marcas de tremor em anel, frente de onda tracejada, estações | `engine.ts` | Só nos tratamentos novos. |
 | Troca de tratamento ao vivo, margem, sonda, visibilidade | `engine.ts`, `types.ts` | `setLook`, `setPadding`, `pick`, `visible`, `setScene`. |
 | Voo de câmera e frente de onda | `packages/core/src/camera.ts`, `waves.ts` | Com testes. |
-| Direção de câmera, replay e fusão | `apps/web/src/estudo/director.ts` | |
+| Direção de câmera, replay e fusão | `apps/web/src/vigilia/director.ts` | |
 
 A interface do estudo só anima `transform` e `opacity` (D15). A posição dos rótulos sobre o globo e o cursor do eixo são escritos direto no estilo a cada quadro, sem animação de CSS.
 

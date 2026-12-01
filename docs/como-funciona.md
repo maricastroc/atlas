@@ -95,6 +95,8 @@ Cada processo tem um número de versão em `packages/domain/src/versions.ts`. O 
 | Texto | 5 | Uma réplica de terremoto anterior diz de qual, e conta os tremores seguintes sem chamá-los de réplicas dela |
 | Texto | 6 | Título com a cidade de referência, a região da fonte no mar longe de cidades, e o oceano só em último caso |
 | Texto | 7 | "No interior da placa" de volta sob três condições. Subducção preferida nos empates perto das fossas. A dorsal forma "crosta nova" |
+| Texto | 8 | Nomes romenos com vírgula embaixo (Brașov), Golmud no lugar do nome em pinyin, e São Francisco |
+| Texto | 10 | Título, abertura e linha de cima da ficha 4.10, nomes consagrados do USGS e nomes curtos de cidades. A versão 9 foi um passo intermediário e não chegou a ser publicada |
 
 A versão 1 de cada processo é a descrita no diagnóstico.
 
@@ -678,6 +680,71 @@ Resultado no banco local:
 
 **O código.** `tectonicSetting`, `plateInterior`, `nearestBoundaryKm`, `INTERIOR`, `SUBDUCTION_MARGIN_KM` e os textos em `packages/domain/src/describe/plates.ts`; o parágrafo em `packages/domain/src/describe/describe.ts`.
 
+### 4.10 Títulos, aberturas e linha de cima
+
+Revisto na onda 3, em 01/12/2026, depois de duas rodadas de proposta ([titulos-e-aberturas.md](revisao/titulos-e-aberturas.md)).
+
+**A pergunta.** Como contar, em duas linhas e uma frase, o que torna o momento notável, sem transformar todo tremor em manchete? Antes, quase todo título era "Tremor de magnitude X perto de Y", e a abertura era sempre a data e a hora.
+
+**Os dados.** Os fatos que o texto já calcula, cada um com a sua base: motivos do momento (4.5 a 4.7), cidade de referência e região (4.8), histórico (4.6), placas (4.9), relatos do questionário do USGS e o nome que o USGS dá aos grandes terremotos.
+
+**O método.** Cada peça do cartão diz uma coisa só, sem repetir as outras:
+- **Linha de cima:** "Arquivo", só no Arquivo; o tipo; a data ou "há quanto tempo"; e o país. Sem país quando o título já diz uma região ou um mar.
+- **Título:** o fato principal e o lugar, sem o país e sem a magnitude.
+- **Abertura:** a característica mais interessante que o título não disse.
+- **Números:** a magnitude sempre primeiro. Os outros números não repetem o que a abertura diz.
+
+**Como funciona.**
+
+O título é o primeiro caso que valer:
+1. Nome consagrado: "O grande terremoto de Tōhoku".
+2. Sequência: "Um grande terremoto e suas réplicas ao largo de Sendai". Se passar de 55 caracteres, sai "e suas réplicas", que a linha de cima e a abertura já contam.
+3. Forte: "Um tremor forte a 173 km de Lima".
+4. Sentido, quando o USGS o chama de significativo e 100 pessoas ou mais responderam ao questionário: "Sentido por milhares de pessoas perto de Los Angeles".
+5. Raro, quando o último tremor do mesmo tamanho foi há 5 anos ou mais: "Um tremor raro a 86 km de Mwene-Ditu".
+6. Alerta PAGER: "Um tremor com alerta de impacto a 183 km de Golmud".
+7. Os outros: "Um tremor perto de Ürümqi".
+
+A abertura é a primeira que valer: onde ficou o epicentro, para os nomes consagrados; a réplica de um terremoto anterior; as réplicas registradas; a raridade; as pessoas que disseram ter sentido; o alerta PAGER; a profundidade, a partir de 300 km; o interior da placa, uma dorsal, uma falha no fundo do oceano ou uma subducção; a profundidade, de 70 a 300 km; o lugar exato, com distância e rumo.
+
+Exemplos:
+- "Foram registradas 4.574 réplicas de magnitude 4,5 ou mais. A maior teve magnitude 7,9."
+- "No questionário do USGS, 28.961 pessoas disseram ter sentido o tremor."
+- "Sem contar réplicas, foi o primeiro tremor de magnitude 5,0 ou mais num raio de 300 km desde 1973."
+- "É uma réplica do terremoto de magnitude 8,8 de 29 de julho de 2025, cujo epicentro ficou a 202 km."
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Palavras de tamanho | "tremor" abaixo de 6; "tremor forte" de 6 a 6,9; "grande terremoto" a partir de 7 | Faixas objetivas do próprio Atlas. O USGS não publica uma tabela de classes; a página oficial sobre magnitude dá só um exemplo, que trata um 6,3 como "strong". A faixa de 6 também é a do motivo "forte" (4.7) |
+| "Perto de" | Até 60 km | O mesmo da ficha 4.8 |
+| Sentido | Significativo para o USGS e 100 respostas ou mais | Abaixo de 100 respostas, "sentido" diria pouco. "Por milhares" a partir de mil, "por centenas" abaixo |
+| Raro no texto | O último do mesmo tamanho há 5 anos ou mais | O mesmo limiar da raridade (4.6). Com um tremor igual há poucos meses, "raro" soaria como contradição, embora a taxa de 54 anos sustente a raridade. A raridade continua na pontuação |
+| Sequência curta | Até 55 caracteres com "e suas réplicas" | Medido: acima disso, o título passa de duas linhas nas telas largas |
+| Nome consagrado | O nome que o USGS dá ao evento, conferido na página dele, em português | Reconhecido por tempo (2 minutos), magnitude (0,2) e lugar (100 km), porque o Arquivo guarda o tempo arredondado ao minuto |
+| Largura do cartão | `min(44vw, 720px)` nas telas a partir de 761 px | A letra do título cresce com a tela; com o cartão preso em 540 px, títulos de duas linhas iam para três em 1440 e 1920 |
+
+**Os limites.**
+- **Nomes consagrados:** por enquanto só os quatro conferidos: São Francisco 1906, Alasca 1964, Sumatra-Andamã 2004 e Tōhoku 2011. Valdívia 1960, o maior registrado, ainda sai "Um grande terremoto e suas réplicas a 97 km de Temuco".
+- **Nomes do GeoNames:** alguns nomes oficiais longos foram trocados à mão (Acapulco, Tapachula, Lázaro Cárdenas e outros). Na China, os sufixos "Zhen" e "County" saem por regra. Outros podem aparecer com o nome oficial completo.
+- **Momentos congelados:** um momento congelado guarda os motivos da época em que foi detectado (D34). O texto dele é refeito com a regra nova, mas os motivos não mudam.
+- **O questionário do USGS** é muito usado nos Estados Unidos e pouco fora deles (4.7).
+
+**A validação.**
+- **Duas linhas, medido no cartão real.** Os 4.707 títulos diferentes do Arquivo e do ao vivo foram postos, um a um, no título de um cartão aberto no site, e contados em linhas. Cabem em duas linhas em 1024 × 768, 1280 × 800, 1440 × 900 e 1920 × 1080. No celular, a medição anterior aos últimos nomes curtos deu 1 título com três linhas, e esse nome foi trocado.
+- **Magnitude sempre visível.** No celular e em telas baixas, a fileira de números mostra só a magnitude, em vez de sumir. O cartão de Agora ganhou a magnitude, e as listas de momentos e do Arquivo mostram a magnitude na linha de cima de cada item.
+- **Safari, sonda de 10 s:** Agora a 60 quadros por segundo, com p95 de 17 ms; Arquivo a 59, com p95 de 17 ms e um quadro de 172 ms ao carregar os pontos (`docs/medicoes/brutas/2026-12-01`).
+- **Capturas** da interface real em `docs/revisao/capturas-onda-3`, de 03 a 10.
+- **Testes** (`packages/domain/test/describe.test.ts`):
+  - a magnitude é sempre o primeiro número;
+  - nenhum número repete a abertura;
+  - o país não aparece no título;
+  - as construções recusadas na revisão não aparecem;
+  - os nomes consagrados são reconhecidos com a margem e só com ela.
+
+**O código.** `describeMoment` e `TITLE` em `packages/domain/src/describe/describe.ts`; a lista de nomes em `packages/domain/src/describe/named.ts`; os nomes curtos em `place.ts`; o cartão, a linha de cima e as listas em `apps/web/src/vigilia/Vigilia.tsx`, `ui/Panels.tsx` e `vigilia.css`.
+
 ## 5. Processos no estado atual
 
 Estes processos ainda não passaram pela revisão um a um. A descrição é do que roda hoje.
@@ -735,7 +802,7 @@ O Sol continua desenhando o dia e a noite no globo. Sai só do texto.
 | Globo e mapa | MapLibre GL JS 6 desenha o globo, as imagens e a câmera | Tratamentos Vigília e Prancha e a mistura entre eles (`engines/maplibre/looks.ts`, `style.ts`) |
 | Camadas sobre o globo | deck.gl 9.4 e luma.gl desenham pontos e linhas | Noite com luzes das cidades, atmosfera e linhas das trilhas, como shaders próprios (`night-layer.ts`, `atmosphere-layer.ts`) |
 | Sol e órbita | `satellite.js` dá a posição do Sol e o SGP4 | Altura do Sol em cada ponto, terminador, trilha da Estação (`packages/core/src/sun.ts`, `terminator.ts`, `orbit.ts`) |
-| Câmera | MapLibre move a câmera | Voos em arco de grande círculo, deriva, enquadramentos por cena (`packages/core/src/camera.ts`, `apps/web/src/estudo/director.ts`) |
+| Câmera | MapLibre move a câmera | Voos em arco de grande círculo, deriva, enquadramentos por cena (`packages/core/src/camera.ts`, `apps/web/src/vigilia/director.ts`) |
 | Banco | Postgres com PostGIS, pelo driver `pg` | Esquema, migrações, travas, consultas (`apps/engine/src/db.ts`, `migrations/`) |
 | Servidor da API | `node:http` | Rotas, validação de parâmetros, cache e chave compartilhada (`apps/engine/src/http.ts`) |
 | Site | Next.js 16 e React 19 | Telas, eixo de luz, cartões, Prancha, Arquivo (`apps/web/src/vigilia/`) |
@@ -752,7 +819,7 @@ O método sismológico inteiro é código do Atlas. Foi uma escolha: cada regra 
 4. **Texto.** Na mesma rodada, `describeWith` gera o texto de cada momento ativo e o grava na coluna `description` com as versões (`migrations/0004_descriptions.sql`).
 5. **API.** `http.ts` lê o texto gravado e responde `/now` (tremores das últimas 27 horas, momentos do dia e o "neste dia" do calendário de quem pede), `/moments`, `/moments/:id`, `/archive/points` e `/archive/list`.
 6. **Proxy.** O site não fala direto com o motor: `apps/web/src/app/api/motor/[...path]/route.ts` repassa só as rotas permitidas, com a chave `ENGINE_SECRET` quando ela existe.
-7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`estudo/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
+7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`vigilia/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
 
 ## 9. Reprodutibilidade
 

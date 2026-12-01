@@ -27,7 +27,7 @@ Três regras decorrem daí:
 | Rampa de cor da luz do dia | `apps/web/src/identity/light.ts` |
 | Tratamentos do globo `vigilia` e `prancha`, e a mistura entre os dois | `apps/web/src/engines/maplibre/looks.ts` |
 | Tratamentos que ficaram só como estudo | `apps/web/src/engines/maplibre/looks-study.ts` |
-| Direção de câmera, replay e fusão | `apps/web/src/estudo/director.ts` |
+| Direção de câmera, replay e fusão | `apps/web/src/vigilia/director.ts` |
 
 Um elemento entra no sistema com o atributo `data-atlas-theme="vigilia"` ou `data-atlas-theme="prancha"`. As variáveis de cor mudam sozinhas.
 

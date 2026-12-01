@@ -325,3 +325,13 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - A subducção sem limite trocava a falha de Mendocino por uma fossa a 59 km. Com 25 km, mudam 15 dos 329 tremores rasos do mês, quase todos empates.
 - **Fica como limite:** o tipo vem do modelo, e erra na Turquia em 2023 e no sul da China.
 - **Detalhes:** ficha 4.9 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: títulos e aberturas
+
+### D43. Cada peça do cartão diz uma coisa só, e a magnitude fica sempre à vista
+
+- **Decisão:** a linha de cima diz o tipo, a data e o país. O título diz o fato principal e o lugar, sem magnitude e sem país, em até duas linhas. A abertura diz a característica mais interessante que o título não disse, e não a data e a hora. Os números do cartão começam sempre pela magnitude e não repetem a abertura. Os grandes terremotos usam o nome que o USGS dá ao evento. O cartão passa a ter `min(44vw, 720px)` de largura nas telas largas.
+- **Por quê:** os títulos eram mecânicos e repetiam o lugar da linha de cima (R3). Toda abertura falava da hora ou da luz (R4). Com a magnitude fora do título, ela precisa continuar visível em todos os tamanhos, inclusive onde a fileira de números some.
+- **Aprovado:** em duas rodadas de proposta, com as palavras de tamanho ligadas a faixas objetivas (abaixo de 6, de 6 a 6,9, a partir de 7), os nomes "do Alasca" e "de Sumatra-Andamã", e a largura A.
+- **Medido:** os 4.707 títulos cabem em duas linhas de 1024 a 1920 px de largura. No Safari, Agora a 60 quadros por segundo e Arquivo a 59.
+- **Detalhes:** ficha 4.10 em [como-funciona.md](como-funciona.md).
