@@ -2,6 +2,7 @@
 
 import type { Basis, Fact, MomentKind } from "@atlas/domain";
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { ago } from "../format";
 import { BasisMark } from "../../identity/BasisMark";
 import { BASIS, KIND, NUMERALS } from "../../identity/words";
@@ -176,6 +177,10 @@ export function ArchivePanel({
   onMagnitude,
   onOpen,
   onClose,
+  hovered,
+  picked,
+  onHover,
+  onPick,
 }: {
   mode: ArchiveMode;
   minMagnitude: number;
@@ -186,8 +191,16 @@ export function ArchivePanel({
   onMagnitude: (value: number) => void;
   onOpen: (moment: MomentSummary) => void;
   onClose: () => void;
+  hovered: string | null;
+  picked: string | null;
+  onHover: (id: string | null) => void;
+  onPick: (moment: MomentSummary) => void;
 }) {
   const today = new Date();
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (picked) list.current?.querySelector('[data-picked="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
   return (
     <section className="arquivo-panel">
       <p className="kicker">
@@ -211,12 +224,20 @@ export function ArchivePanel({
           </button>
         ))}
       </div>
-      <ol className="arquivo-list" data-loading={loading}>
+      <ol ref={list} className="arquivo-list" data-loading={loading}>
         {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}
         {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
         {items.map((item, index) => (
-          <li key={item.id}>
-            <button type="button" className="rail-item" onClick={() => onOpen(item)}>
+          <li key={item.id} data-picked={item.id === picked} onMouseEnter={() => onHover(item.id)} onMouseLeave={() => onHover(null)}>
+            <button
+              type="button"
+              className="rail-item"
+              data-hover={item.id === hovered || item.id === picked}
+              aria-expanded={item.id === picked}
+              onFocus={() => onHover(item.id)}
+              onBlur={() => onHover(null)}
+              onClick={() => onPick(item)}
+            >
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
@@ -225,6 +246,11 @@ export function ArchivePanel({
                 <span className="rail-name">{item.title}</span>
               </span>
             </button>
+            {item.id === picked && (
+              <button type="button" className="action arquivo-open" onClick={() => onOpen(item)} onFocus={() => onHover(item.id)} onBlur={() => onHover(null)}>
+                Ver o momento
+              </button>
+            )}
           </li>
         ))}
       </ol>

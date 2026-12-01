@@ -34,6 +34,7 @@ import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
 import { readArchiveList, readArchivePoints, readMoment, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
+import { archiveBuffer, archivePose, inMode, listCenter } from "./archive";
 import { DecadeAxis } from "./ui/DecadeAxis";
 import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet } from "./ui/Panels";
 
@@ -47,8 +48,6 @@ function heroPose(time: number): CameraPose {
   const [lon] = solarState(time).subsolar;
   return { lon: wrapLongitude(lon + 99), lat: 34, rangeKm: 6600, heading: 62, tilt: 45 };
 }
-
-const archivePose = (lon: number): CameraPose => ({ lon, lat: 12, rangeKm: 21000, heading: 0, tilt: 0 });
 
 function momentPose(page: MomentPage): CameraPose {
   const [lon, lat] = page.moment.anchor.position;
@@ -85,21 +84,6 @@ function captionFor(page: MomentPage, seconds: number): string {
   if (seconds < 230) return "A onda P, a mais rápida, abre caminho. A onda S vem atrás, mais lenta e mais forte.";
   if (seconds < REPLAY_END_SECONDS) return "Mais longe do epicentro, só os sismógrafos registram a passagem das ondas.";
   return "A frente da onda P já percorreu mais de um terço do caminho até o outro lado do planeta.";
-}
-
-function archiveBuffer(points: ArchivePoint[]) {
-  const sorted = [...points].sort((a, b) => b.magnitude - a.magnitude);
-  const positions = new Float32Array(sorted.length * 3);
-  const radii = new Float32Array(sorted.length);
-  const weights = new Float32Array(sorted.length);
-  sorted.forEach((point, i) => {
-    const above = Math.max(0, point.magnitude - 6.5);
-    positions[i * 3] = point.lon;
-    positions[i * 3 + 1] = point.lat;
-    radii[i] = 2.2 + 3 * above ** 1.5;
-    weights[i] = Math.min(1, above / 2.5);
-  });
-  return { positions, radii, weights };
 }
 
 function momentInUrl(): string | null {
@@ -171,6 +155,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [archiveResult, setArchiveResult] = useState<{ key: string; items: MomentSummary[]; failed: boolean }>({ key: "", items: [], failed: false });
   const [origin, setOrigin] = useState<"agora" | "arquivo">("agora");
   const [archivePoints, setArchivePoints] = useState<ArchivePoint[]>([]);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedRef = useRef<string | null>(null);
+  const archiveMatch = useMemo(() => (archiveMode.mode === "top" ? null : (point: ArchivePoint) => inMode(archiveMode, point)), [archiveMode]);
+  const framed = useRef("");
+  const archiveResultRef = useRef(archiveResult);
+  const pickedId = picked && archiveResult.items.some((item) => item.id === picked) ? picked : null;
 
   const setScene = (next: Scene) => {
     api.current?.engine.setOrbit?.(next === "agora");
@@ -328,8 +319,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       setScene("arquivo");
       a.engine.setQuakes?.([]);
       if (!options.fromHistory) writeUrl(null);
-      const target = a.clock.realNow();
-      const arrived = await a.director.fly({ to: archivePose(a.engine.getCamera().lon), padding: paddingFor("arquivo"), time: target, lift: 0, seconds: reduced.current ? 0.001 : undefined });
+      setPicked(null);
+      const known = archiveResultRef.current.items;
+      framed.current = known.map((item) => item.id).join(",");
+      const center: LonLat = known.length ? listCenter(known) : [a.engine.getCamera().lon, 12];
+      const live = a.clock.isLive();
+      const arrived = await a.director.fly({ to: archivePose(center, window.innerWidth < 760), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
       if (arrived && current(ticket)) a.clock.goLive();
     },
     [leavePlate],
@@ -527,9 +522,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         const stationShown = frame.station && Math.abs(frame.time - stationData.orbit.epoch) < STATION_DAYS * DAY;
         if (stationShown) anchors.current.set("iss", { position: frame.station!.position, altitude: frame.station!.altitudeKm * 1000 });
         else anchors.current.delete("iss");
+        const shown: { node: HTMLElement; point: [number, number] }[] = [];
         for (const [id, node] of nodes.current) {
           const anchor = anchors.current.get(id);
           const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
+          if (point && node.dataset.rank !== undefined) shown.push({ node, point });
           if (point) {
             node.style.transform = `translate3d(${point[0].toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
             if (node.dataset.on !== "true") {
@@ -540,6 +537,14 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             node.dataset.on = "false";
             if (node instanceof HTMLButtonElement) node.tabIndex = -1;
           }
+        }
+        shown.sort((a, b) => Number(a.node.dataset.rank) - Number(b.node.dataset.rank));
+        const labeled: [number, number][] = [];
+        for (const { node, point } of shown) {
+          const crowded = labeled.some((other) => Math.hypot(other[0] - point[0], other[1] - point[1]) < 34);
+          const quiet = crowded ? "true" : "false";
+          if (node.dataset.quiet !== quiet) node.dataset.quiet = quiet;
+          if (!crowded) labeled.push(point);
         }
       };
       stopLoop = startLoop(engine, clock, stationData.orbit, null, [
@@ -659,7 +664,17 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     if (scene !== "arquivo") return;
     let stale = false;
     readArchiveList(archiveMode, archiveMagnitude).then((result) => {
-      if (!stale) setArchiveResult({ key: archiveKey, items: result?.moments ?? [], failed: result === null });
+      if (stale) return;
+      const items = result?.moments ?? [];
+      setArchiveResult({ key: archiveKey, items, failed: result === null });
+      const ids = items.map((item) => item.id).join(",");
+      const a = api.current;
+      if (!a || ids === framed.current || archiveMode.mode === "place" || !items.length) return;
+      framed.current = ids;
+      const live = a.clock.isLive();
+      void a.director.fly({ to: archivePose(listCenter(items), window.innerWidth < 760), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined }).then((arrived) => {
+        if (arrived) a.clock.goLive();
+      });
     });
     return () => {
       stale = true;
@@ -678,8 +693,18 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   }, [scene, archiveMagnitude]);
 
   useEffect(() => {
-    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints));
-  }, [scene, archivePoints]);
+    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints, archiveMode));
+  }, [scene, archivePoints, archiveMode]);
+
+  useEffect(() => {
+    pickedRef.current = pickedId;
+    archiveResultRef.current = archiveResult;
+  }, [pickedId, archiveResult]);
+
+  const pick = useCallback((item: MomentSummary) => {
+    setPicked(item.id);
+    void api.current?.director.fly({ to: archivePose(item.position, window.innerWidth < 760), padding: paddingFor("arquivo"), lift: 0, seconds: reduced.current ? 0.001 : undefined });
+  }, []);
 
   const scrub = useCallback((time: number) => {
     const a = api.current;
@@ -701,6 +726,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       if (event.key !== "Escape") return;
       if (sceneRef.current === "prancha") void closePlate();
       else if (selectedRef.current) back();
+      else if (sceneRef.current === "arquivo" && pickedRef.current) setPicked(null);
       else if (sceneRef.current === "arquivo") void goHome();
     };
     window.addEventListener("keydown", onKey);
@@ -772,11 +798,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       : selected
         ? hourMinute(tick.time, axis.zone)
         : `${hourMinute(tick.time, axis.zone)} · ${tick.live ? "agora" : ago(tick.realNow - tick.time)}`;
+  const archivePins = scene === "arquivo";
   const pins = useMemo(() => {
-    const list = listed.map((moment, index) => ({ id: moment.id, position: moment.position, label: numeral(index), title: moment.title }));
+    if (archivePins) return archiveResult.items.map((moment, index) => ({ id: moment.id, position: moment.position, label: numeral(index), title: moment.title, rank: index }));
+    const list: { id: string; position: LonLat; label: string; title: string; rank?: number }[] = listed.map((moment, index) => ({ id: moment.id, position: moment.position, label: numeral(index), title: moment.title }));
     if (selected && !list.some((pin) => pin.id === selected.moment.id)) list.push({ id: selected.moment.id, position: selected.moment.anchor.position, label: "∗", title: selected.description.title });
     return list;
-  }, [listed, selected]);
+  }, [listed, selected, archivePins, archiveResult.items]);
   useEffect(() => {
     for (const pin of pins) anchors.current.set(pin.id, { position: pin.position, altitude: 0 });
   }, [pins]);
@@ -792,8 +820,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
       <div className="pins" inert={scene === "prancha"}>
-        {scene !== "arquivo" &&
-          pins.map((pin) => (
+        {pins.map((pin) => (
             <button
               key={pin.id}
               ref={register(pin.id)}
@@ -803,7 +830,15 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               tabIndex={-1}
               aria-label={`Momento ${pin.label}: ${pin.title}`}
               aria-current={pin.id === selected?.moment.id}
-              onClick={() => void openMoment(pin.id, originRef.current)}
+              aria-pressed={archivePins ? pin.id === pickedId : undefined}
+              data-hover={archivePins && (pin.id === hovered || pin.id === pickedId)}
+              data-rank={archivePins ? pin.rank : undefined}
+              style={archivePins ? ({ "--rank": pin.rank } as React.CSSProperties) : undefined}
+              onMouseEnter={() => archivePins && setHovered(pin.id)}
+              onMouseLeave={() => archivePins && setHovered(null)}
+              onFocus={() => archivePins && setHovered(pin.id)}
+              onBlur={() => archivePins && setHovered(null)}
+              onClick={() => (archivePins ? setPicked(pin.id) : void openMoment(pin.id, originRef.current))}
             >
               <i aria-hidden />
               <span aria-hidden>{pin.label}</span>
@@ -840,6 +875,10 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               onMagnitude={setArchiveMagnitude}
               onOpen={(item) => void openMoment(item.id, "arquivo")}
               onClose={() => void goHome()}
+              hovered={hovered}
+              picked={pickedId}
+              onHover={setHovered}
+              onPick={pick}
             />
           ) : inReplay && scene !== "prancha" && selected ? (
             <section className="card card-replay" aria-live="polite">
@@ -919,7 +958,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           )}
           {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
           {scene === "arquivo" ? (
-            <DecadeAxis points={archivePoints} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
+            <DecadeAxis points={archivePoints} matches={archiveMatch} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
           ) : (
             <LightAxis
               handle={axisRef}

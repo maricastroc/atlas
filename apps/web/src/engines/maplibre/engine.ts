@@ -48,18 +48,21 @@ function dashes(points: LonLat[], on: number, off: number): { path: LonLat[] }[]
 
 const ARCHIVE = { fill: [8, 36], line: [115, 255], halo: [1, 3, 10, 140] as [number, number, number, number], haloWidth: 3 };
 
+function archiveShape(archive: ArchiveBuffer) {
+  return { length: archive.radii.length, attributes: { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } } };
+}
+
 function archiveAttributes(archive: ArchiveBuffer, rgb: readonly [number, number, number] | null) {
-  const length = archive.radii.length;
-  const shape = { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } };
-  if (!rgb || !archive.weights) return { length, attributes: shape };
-  const fill = new Uint8Array(length * 4);
-  const line = new Uint8Array(length * 4);
-  for (let i = 0; i < length; i++) {
+  const shape = archiveShape(archive);
+  if (!rgb || !archive.weights) return shape;
+  const fill = new Uint8Array(shape.length * 4);
+  const line = new Uint8Array(shape.length * 4);
+  for (let i = 0; i < shape.length; i++) {
     const weight = archive.weights[i]!;
     fill.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.fill[0]! + (ARCHIVE.fill[1]! - ARCHIVE.fill[0]!) * weight)], i * 4);
     line.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.line[0]! + (ARCHIVE.line[1]! - ARCHIVE.line[0]!) * weight)], i * 4);
   }
-  return { length, attributes: { ...shape, getFillColor: { value: fill, size: 4, normalized: true }, getLineColor: { value: line, size: 4, normalized: true } } };
+  return { length: shape.length, attributes: { ...shape.attributes, getFillColor: { value: fill, size: 4, normalized: true }, getLineColor: { value: line, size: 4, normalized: true } } };
 }
 
 export const createEngine: CreateEngine = async (container, data, options) => {
@@ -114,7 +117,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   let archive: ArchiveBuffer | null = data.archive;
   let archiveVersion = 0;
   let archiveData = archive ? archiveAttributes(archive, refined ? look.station : null) : null;
-  let archiveShape = archive ? archiveAttributes(archive, null) : null;
+  let archiveHaloData = archive ? archiveShape(archive) : null;
 
   let firstFrameResolve: (t: number) => void = () => {};
   let readyResolve: (t: number) => void = () => {};
@@ -384,7 +387,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
           refined &&
           new ScatterplotLayer({
             id: `archive-halo-${archiveVersion}`,
-            data: archiveShape!,
+            data: archiveHaloData!,
             radiusUnits: "pixels",
             filled: false,
             stroked: true,
@@ -512,7 +515,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     setArchive(next) {
       archive = next;
       archiveData = next ? archiveAttributes(next, refined ? look.station : null) : null;
-      archiveShape = next ? archiveAttributes(next, null) : null;
+      archiveHaloData = next ? archiveShape(next) : null;
       archiveVersion++;
     },
     setOrbit(visible) {

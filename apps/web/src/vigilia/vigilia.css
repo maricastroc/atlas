@@ -480,3 +480,52 @@
 .vigilia:not([data-scene="agora"]) .tag-iss {
   opacity: 0;
 }
+
+.vigilia .arquivo-list .rail-item[data-hover="true"] .rail-numeral,
+.vigilia .arquivo-list .rail-item[data-hover="true"] .rail-kind {
+  color: var(--accent);
+}
+
+.stage .pin[data-hover="true"] {
+  color: var(--accent);
+}
+
+.stage .pin[data-hover="true"] i {
+  border-color: var(--accent);
+  transform: scale(1.35);
+  opacity: 1;
+}
+
+.stage .pin[data-quiet="true"]:not([data-hover="true"]) span {
+  opacity: 0;
+}
+
+.vigilia[data-scene="arquivo"] .pin {
+  transition: opacity 400ms calc(var(--rank, 0) * 90ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vigilia[data-scene="arquivo"] .pin {
+    transition: none;
+  }
+}
+
+.decadas-stem.decadas-context {
+  opacity: 0.1;
+}
+
+.decadas-stem.decadas-match {
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.vigilia .arquivo-open {
+  display: block;
+  margin: -4px 0 14px 36px;
+  color: var(--accent);
+}
+
+.vigilia .arquivo-open:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 6px;
+}

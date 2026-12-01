@@ -3,6 +3,8 @@ import type { ArchivePoint, MomentPage, MomentSummary, NowResponse } from "@atla
 
 export type { ArchivePoint, LiveEvent, MomentPage, MomentSummary, NowResponse as NowData } from "@atlas/domain";
 
+export const PLACE_RADIUS_KM = 300;
+
 export type ArchiveMode = { mode: "top" } | { mode: "year"; year: number } | { mode: "day"; month: number; day: number } | { mode: "place"; lon: number; lat: number; label: string };
 
 async function read<T>(path: string): Promise<T | null> {
@@ -28,6 +30,7 @@ export function readArchiveList(mode: ArchiveMode, minMagnitude: number) {
   if (mode.mode === "place") {
     query.set("lon", mode.lon.toFixed(3));
     query.set("lat", mode.lat.toFixed(3));
+    query.set("radius", String(PLACE_RADIUS_KM));
   }
   return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
 }
