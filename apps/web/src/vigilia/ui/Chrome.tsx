@@ -24,15 +24,17 @@ export function Wordmark({ fraction, angle }: { fraction: number; angle: number 
   );
 }
 
-export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive }: { time: number; live: boolean; realNow: number; zoneLabel: string; zoneClock: string; onLive: () => void }) {
+export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive }: { time: number; live: boolean; realNow: number; zoneLabel: string | null; zoneClock: string; onLive: () => void }) {
   return (
     <section className="hora">
       <span className="hora-utc">
         {utcDate(time)} · {utcClock(time)} UTC
       </span>
-      <span className="hora-local">
-        {zoneClock} {zoneLabel}
-      </span>
+      {zoneLabel && (
+        <span className="hora-local">
+          {zoneClock} {zoneLabel}
+        </span>
+      )}
       {live ? (
         <span className="hora-state">
           <i aria-hidden /> Agora

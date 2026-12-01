@@ -869,7 +869,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const stale = live !== null && (live.collectedAt === null || tick.realNow - live.collectedAt > STALE_MS);
   const dayCard = !lead && live && !stale ? live.day : null;
   const place: LonLat = selected ? selected.moment.anchor.position : center;
-  const zoneWord = selected?.archive ? "hora local" : "seu horário";
+  const atSea = selected?.archive === true && selected.description.timeZone === "UTC";
+  const zoneWord = selected?.archive ? (atSea ? "UTC" : "hora local") : "seu horário";
   const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
   const flag =
     inReplay && scene !== "prancha" && selected
@@ -942,7 +943,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       {mounted && (
         <div className="chrome" inert={scene === "prancha"}>
           <Wordmark fraction={phase.fraction} angle={phase.angle} />
-          <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? "hora local" : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} />
+          <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? (atSea ? null : "hora local") : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} />
           {scene === "arquivo" ? (
             <ArchivePanel
               mode={archiveMode}
