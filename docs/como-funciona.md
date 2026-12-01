@@ -45,7 +45,7 @@ Tudo entre [2] e [8] é código puro, sem relógio, rede ou banco. Recebe dados 
 | USGS, consulta FDSN `updated` | Todo tremor de magnitude 2 ou mais dos últimos 60 dias que o USGS revisou ou apagou desde a última busca | Busca a cada hora | Idem | Observado |
 | EMSC, serviço FDSN | Tremores reunidos pelo centro europeu, muitos de redes locais, com a região Flinn-Engdahl | Busca a cada 1 min (última hora) e 15 min (último dia) | Idem | Observado |
 | Catálogo histórico do USGS (ComCat) | Tremores de magnitude 6,5 ou mais de 1900 a 1972, e de 4,5 ou mais de 1973 a 28/11/2026 | Baixado uma vez pelos scripts | `fixtures/usgs/history.json.gz` | Observado |
-| GeoNames `cities15000` | Cidades com 15 mil habitantes ou mais: posição, população, fuso, estado. Sem bairros nem lugares abandonados | Baixado uma vez | `fixtures/geonames/cities15000.json` | Observado |
+| GeoNames `cities15000` | Cidades com 15 mil habitantes ou mais: posição, população, fuso, estado. Sem bairros nem lugares abandonados, e sem uma cópia de Arifwala posta no Baluchistão (D45) | Baixado uma vez | `fixtures/geonames/cities15000.json` | Observado |
 | Natural Earth 5.1.2 | Mares e oceanos com nome, e contorno dos países | Baixado uma vez | `fixtures/naturalearth/` | Observado |
 | PB2002 (Bird, 2003) | Fronteiras entre placas e o tipo de cada trecho | Baixado uma vez, versão fixada por commit | `fixtures/pb2002/plates.json.gz` | Observado (modelo publicado) |
 | CelesTrak | Elementos orbitais da Estação Espacial (formato OMM) | Baixado uma vez | `apps/web/public/fixtures/iss-25544.omm.json` | Observado |

@@ -40,6 +40,7 @@ O motor usa o tratamento `vigilia` quando ninguém pede outro. A tela da fase 0,
 | Noite | `#01030a` | Fundo da Vigília. É o preto do espaço, sem gradiente |
 | Tela | `#f1ece2` | Texto e traços na Vigília |
 | Névoa | `#b9c0cb` | Texto secundário na Vigília |
+| Tela apagada | `#f1ece2` a 62% | Legendas discretas na Vigília, como a do eixo |
 | Sódio | `#ffbe6e` | Único acento da Vigília: o momento escolhido, o cursor do eixo, o primeiro rótulo |
 | Papel | `#efe9db` | Fundo da Prancha |
 | Tinta | `#1c2a3f` | Texto e traços na Prancha, e a aguada da noite |
@@ -59,9 +60,13 @@ Três famílias, hospedadas no projeto, todas com licença OFL. O texto da licen
 | A voz que narra | Newsreader itálico | De 16 a 20 px no cartão, de 19 a 26 px na legenda do replay |
 | Leitura | Newsreader 400 | 17 px, entrelinha 1,5, na folha da Prancha |
 | Número de fato | Newsreader 400 | 30 px no cartão, 34 px na folha |
-| Rótulo e ação | Archivo Narrow 600 | 11,5 a 12 px, maiúsculas, espaçamento 0,18 a 0,2 em |
-| Texto de apoio | Archivo Narrow 400 | 13,5 px |
-| Tempo e medida | Fragment Mono | 11 a 12 px. No código de tempo do replay, de 34 a 56 px |
+| Rótulo e ação | Archivo Narrow 600 | 12 a 13 px, maiúsculas, espaçamento 0,16 a 0,2 em |
+| Texto de apoio | Archivo Narrow 400 | 15 px na legenda dos números, 13,5 px nas notas |
+| Tempo e medida | Fragment Mono | 12 a 13 px. No código de tempo do replay, de 34 a 56 px |
+
+Nenhum texto fica abaixo de 12 px, nem no celular (D45). A Archivo Narrow é estreita e, em maiúsculas espaçadas, abaixo disso a letra mal passa de 7 px de altura.
+
+Sobre o globo, todo texto da Vigília leva um halo escuro e difuso (`--halo`). É a convenção dos mapas para pôr nome sobre imagem: some sobre o fundo escuro e só aparece onde a terra é clara, sem escurecer a fotografia. A Prancha tem fundo próprio e não usa halo (D45).
 
 O nome fica em Archivo Narrow, maiúsculas, espaçamento 0,42 em, seguido do subtítulo fixo "o planeta agora" em Newsreader itálico. Ao lado, um disco mostra quanto do hemisfério à vista está iluminado.
 
@@ -77,6 +82,8 @@ Vale o que a D16 decide. O traço é o mesmo no cartão, no eixo, sobre o globo 
 
 Sobre o globo, a frente de onda é só a linha tracejada. Não leva brilho nem preenchimento.
 
+No cartão, o nome da base aparece ao lado da legenda do número: no computador, ao passar o cursor; no celular, sempre, porque lá não há cursor e só um número aparece (D45).
+
 ## O globo
 
 Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
@@ -88,6 +95,7 @@ Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
 - **Estação Espacial:** só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome. Fora de Agora, a órbita de agora não tem relação com o que se vê (D44).
 - **Luzes:** Black Marble de 2016, em tom de sódio, com núcleo mais branco nas áreas mais intensas e um halo curto.
 - **Tremores:** anel fino, núcleo e um halo leve. Abaixo de magnitude 2,5, sem o anel.
+- **Arquivo:** um anel por tremor, com tamanho e brilho pela magnitude. O raio vai de 2,2 px (6,5) a 18 px (9,5), e a linha de 45% a 100%. Os maiores ficam por baixo, com preenchimento leve, para não cobrir os menores. Um contorno escuro deixa os menores visíveis sobre terra clara (D45).
 
 **Prancha**
 - Terra e mar em papel, relevo em cinza, litoral em tinta, fronteiras tracejadas e gratícula a cada 15°.

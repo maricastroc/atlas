@@ -350,3 +350,24 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Aprovado:** com capturas comparativas da interface real, em [revisao/r12-elementos-graficos.md](revisao/r12-elementos-graficos.md).
 - **Medido:** Safari a 59,8 e 58,9 quadros por segundo, depois da mudança.
 - **Pendente antes da publicação:** a emenda em 180° (D36) e os anéis da onda que às vezes aparecem quebrados.
+
+## 2026-12-01 · Revisão da fase 1, onda 3: usabilidade
+
+### D45. Texto legível sobre qualquer terra, nenhuma letra abaixo de 12 px e um Arquivo com hierarquia
+
+- **Decisão:**
+  - Todo texto da Vigília leva um halo escuro e difuso. O véu continua como estava.
+  - Nenhum texto fica abaixo de 12 px. A legenda dos números vai a 15 px, e as legendas apagadas passam de 46% para 62% de opacidade.
+  - A coluna do Arquivo passa a ter até 560 px, ou 40% da tela, e perde o filtro de tipo. O enquadramento do globo acompanha a coluna.
+  - As marcas do Arquivo ganham tamanho e brilho pela magnitude. Os maiores ficam por baixo, com preenchimento leve, e todas levam um contorno escuro.
+  - No celular, o nome da base fica sempre ao lado da legenda do número. No computador, aparece ao passar o cursor.
+  - A entrada 11250625 do GeoNames, uma cópia de Arifwala posta no Baluchistão, sai das cidades.
+- **Por quê:**
+  - **Contraste.** De dia sobre deserto, a abertura caía para 2,8:1 e a legenda dos números para 2,7:1. O halo resolve sem escurecer a fotografia, que o véu escureceria.
+  - **Tamanho.** A Archivo Narrow em maiúsculas espaçadas mal passava de 7 px de altura em 10,5 px.
+  - **Coluna.** A coluna tinha três fileiras de botões e cabiam quatro itens. O filtro de tipo era um detalhe do método que esvaziava o globo sem aviso.
+  - **Marcas.** Os anéis eram iguais: entre um tremor de 7,0 e um de 9,1, a diferença era de 6 px de raio.
+- **Recusado:** o diâmetro do círculo como comprimento aproximado da ruptura. Aumenta a sobreposição e pode ser lido como área afetada. Pode voltar na visualização de um terremoto só, onde dá para explicar.
+- **Aprovado:** com capturas comparativas da interface real, em [revisao/usabilidade.md](revisao/usabilidade.md).
+- **Medido:** no pior caso, dia sobre deserto, o pior contraste de cada grupo de texto passou de 2,7 a 4,7:1 para 5,7 a 11:1. Nenhum texto abaixo de 12 px. Safari a 59,8 quadros por segundo em Agora e 58,6 no Arquivo.
+- **Corrigido de passagem:** as marcas do Arquivo gravavam profundidade e escondiam pedaços umas das outras. É a próxima hipótese para os anéis quebrados da reconstituição.

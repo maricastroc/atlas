@@ -97,7 +97,7 @@ De onde vêm os números de contexto:
 | Dado | Arquivo | Origem |
 |---|---|---|
 | Raridade e histórico do lugar | `fixtures/usgs/history.json.gz` | 296.933 tremores do catálogo do USGS: 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026. As réplicas saem na carga, pelo mesmo agrupamento dos momentos. Refeito por `node scripts/context-data.ts history` |
-| Cidades e população | `fixtures/geonames/cities15000.json` | 31.804 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0), sem bairros, distritos nem lugares abandonados. Refeito por `node scripts/context-data.ts cities` |
+| Cidades e população | `fixtures/geonames/cities15000.json` | 31.803 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0), sem bairros, distritos nem lugares abandonados, e sem a entrada 11250625, uma cópia de Arifwala posta no Baluchistão (D45). Refeito por `node scripts/context-data.ts cities` |
 
 ## O texto de cada momento
 
