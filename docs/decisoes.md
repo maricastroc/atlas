@@ -226,3 +226,34 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - Agora: 54,4 com a câmera parada e 55,5 girando, com a máquina em carga 8 a 9 e outros globos abertos. Três medições anteriores, com carga de 12 a 26, deram 35 a 53. A hipótese de que o giro da câmera pesava foi descartada.
   - Fica no limite de 55. Vale repetir com a máquina livre: `pnpm bench:serve` e depois `/?fps=agora` no Safari, numa janela visível.
 
+
+## 2026-11-30 · Revisão da fase 1, onda 1: estrutura e honestidade
+
+### D32. Menos afirmações, todas sustentadas
+
+- **Decisão:** seguir o [plano revisado](revisao/plano.md). O texto deixa de estimar população e de falar da altura do Sol. As placas ficam só para tremores rasos, a menos de 70 km de profundidade. O histórico só afirma o que o catálogo cobre: 7 ou mais desde 1900, 5 ou mais desde 1973, 4,5 ou mais desde 2000. Os enxames saem da publicação.
+- **Por quê:** a revisão achou números publicados errados e frases que o catálogo não sustenta (N3 a N6). Corrigir cada uma exigiria fontes e métodos novos ao mesmo tempo. Retirar e rever um processo por vez é mais seguro.
+- **Mantido:** o código dos processos adiados continua no lugar, com os testes rodando, e a lista de revisão mostra os enxames candidatos à parte. O Sol continua desenhando o globo.
+
+### D33. O texto é gerado na detecção e gravado com versão
+
+- **Decisão:** a descrição de cada momento é gerada quando a detecção grava o momento e fica na coluna `description`, com as versões dos métodos (`packages/domain/src/versions.ts`), o resumo dos arquivos de contexto e a versão do Node, do ICU e da base de fusos. A API só lê o que está gravado. A data sai sempre com o ano.
+- **Por quê:** o cache em memória ficava velho quando mudavam os relatos ou a revisão da fonte (N12), e a etapa 5 precisa de uma versão fixa para imagens e pacotes de replay.
+- **Custo:** os momentos ativos são descritos de novo a cada 5 minutos para pegar relatos novos. Leva poucos milissegundos por momento. Só o que mudou é gravado.
+
+### D34. Momentos congelam, são retirados com referência e nunca repetem identificador
+
+- **Decisão:** um momento encerrado sem tremor novo há 3 dias congela: grupo e tipo não mudam mais, só a revisão do tremor principal. Um momento absorvido por outro é retirado e aponta para ele. Um identificador já usado ganha sufixo. A detecção carrega os tremores dos momentos ativos mesmo fora da janela de 37 dias.
+- **Por quê:** a janela deslizante mudava momentos antigos, e a reconciliação podia repetir identificadores e deixar órfãos (N9, N10). Um link compartilhado precisa abrir sempre a mesma coisa.
+- **Arquivo:** cortado no primeiro tremor do ao vivo, com todos os momentos encerrados e identificadores que não dependem da ordem (R23).
+
+### D35. Revisões do USGS por uma consulta de atualização, a cada hora
+
+- **Decisão:** um quinto endereço de coleta, a consulta FDSN do USGS com `updatedafter`, a partir da última resposta boa menos 10 minutos, magnitude 2 ou mais, eventos dos últimos 60 dias e `includedeleted`. Um tremor apagado vira uma revisão que deixa de contar como terremoto.
+- **Por quê:** 59% das revisões do USGS no mês de teste chegaram depois de 24 horas, fora dos feeds (N11). É a mesma fonte, sem dependência nova.
+- **Conferido:** documentação do serviço lida em 30/11/2026. O padrão de `starttime` é 30 dias atrás, por isso o endereço pede 60 dias de forma explícita.
+
+### D36. A emenda escura em 180° fica para a onda 3
+
+- **Hipótese testada:** a linha escura no meridiano de 180° vinha das camadas do deck.gl. Medição: capturas com a noite desligada e com o deck.gl inteiro desligado. A linha continuou nas duas, e sumiu só com o fundo puro. Desligar o contorno da água também não resolveu.
+- **Decisão:** a causa está no MapLibre ao desenhar as imagens da NASA no antimeridiano. Pelo tempo fechado da investigação, a correção fica para a onda 3, junto com o resto de R12.

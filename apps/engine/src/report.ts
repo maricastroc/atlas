@@ -2,7 +2,7 @@ import type { Moment, MomentKind, MomentReason, MomentStage } from "@atlas/domai
 import { RULES } from "@atlas/domain";
 
 const KIND: Record<MomentKind, string> = { notable: "Notável", sequence: "Sequência", swarm: "Enxame" };
-const STAGE: Record<MomentStage, string> = { candidate: "candidato", confirmed: "confirmado", ongoing: "em andamento", closed: "encerrado", revised: "revisado" };
+const STAGE: Record<MomentStage, string> = { candidate: "candidato", confirmed: "confirmado", ongoing: "em andamento", closed: "encerrado", revised: "revisado", retired: "retirado" };
 const number = (value: number, digits = 0) => value.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const magnitude = (value: number) => number(value, 1);
 const people = (value: number) => (value >= 1_000_000 ? `${number(value / 1_000_000, 1)} milhões de pessoas` : value >= 1000 ? `${number(Math.round(value / 1000))} mil pessoas` : `${number(value)} pessoas`);
@@ -18,7 +18,17 @@ function reason(code: MomentReason, moment: Moment): string {
   return `enxame (${number(e.peers!)} tremores de ${magnitude(e.peerFloor!)} ou mais em ${number(Math.max(1, Math.round(e.burstHours!)))} h, quando o esperado era ${number(e.expected!, 2)})`;
 }
 
-export function reviewReport(moments: readonly Moment[], feed: ReadonlySet<string>, options: { now: number; days: number; events: number; origin: string }): string {
+const row = (moment: Moment, feed: ReadonlySet<string>) =>
+  `| ${instant(moment.anchor.time)} | ${KIND[moment.kind]} | ${magnitude(moment.anchor.magnitude)} | ${(moment.anchor.place ?? "sem nome").replace(/\|/g, "/")} | ${moment.reasons.map((code) => reason(code, moment)).join("; ")} | ${number(moment.score, 2)} | ${feed.has(moment.id) ? "sim" : "não"} | ${STAGE[moment.stage]} |`;
+
+export function reviewReport(
+  moments: readonly Moment[],
+  feed: ReadonlySet<string>,
+  options: { now: number; days: number; events: number; origin: string; withheld?: readonly Moment[]; retired?: readonly Moment[] },
+): string {
+  const recent = (moment: Moment) => moment.anchor.time >= options.now - options.days * 86_400_000;
+  const withheld = (options.withheld ?? []).filter(recent).sort((a, b) => b.anchor.time - a.anchor.time);
+  const retired = (options.retired ?? []).filter(recent).sort((a, b) => b.anchor.time - a.anchor.time);
   const shown = moments.filter((moment) => moment.anchor.time >= options.now - options.days * 86_400_000).sort((a, b) => b.anchor.time - a.anchor.time);
   const inFeed = shown.filter((moment) => feed.has(moment.id));
   const count = (kind: MomentKind, list: readonly Moment[]) => list.filter((moment) => moment.kind === kind).length;
@@ -30,15 +40,16 @@ export function reviewReport(moments: readonly Moment[], feed: ReadonlySet<strin
     "## Em números",
     "",
     `- ${number(options.events)} terremotos depois de juntar as duas fontes.`,
-    `- ${number(shown.length)} momentos detectados: ${count("notable", shown)} notáveis, ${count("sequence", shown)} sequências e ${count("swarm", shown)} enxames.`,
-    `- ${number(inFeed.length)} entrariam no feed, ${number(inFeed.length / options.days, 1)} por dia. O alvo do plano é de 3 a 8 por dia.`,
+    `- ${number(shown.length)} momentos publicáveis: ${count("notable", shown)} notáveis e ${count("sequence", shown)} sequências.`,
+    `- ${number(inFeed.length)} entrariam no feed, ${number(inFeed.length / options.days, 1)} por dia. A quantidade é resultado dos critérios, não um alvo.`,
+    `- ${number(withheld.length)} enxames candidatos, fora da publicação enquanto o método é revisto. Estão na lista à parte.`,
     "",
     "## Como ler",
     "",
     "- **Feed:** `sim` quando o momento passa da nota mínima e cabe no teto do dia para o tipo.",
     `- **Teto por dia:** ${RULES.perDay.notable} notáveis, ${RULES.perDay.sequence} sequências e ${RULES.perDay.swarm} enxames. Nota mínima de ${number(RULES.minScore, 2)}, que não vale para tremor forte.`,
     "- **Nota:** intensidade × raridade × exposição × confiança, de 0 a 1.",
-    "- **Lugar:** é o texto da fonte, ainda em inglês. Os nomes em português entram na etapa 3.",
+    "- **Lugar:** é o texto da fonte, em inglês. O nome em português está na página de cada momento.",
     "- **O que revisar:** se cada linha merece atenção, se falta algo que você viu no noticiário e se a quantidade por dia está boa.",
     "",
     "## Lista",
@@ -46,10 +57,14 @@ export function reviewReport(moments: readonly Moment[], feed: ReadonlySet<strin
     "| Quando | Tipo | Mag. | Lugar | Por que foi detectado | Nota | Feed | Estágio |",
     "|---|---|---|---|---|---|---|---|",
   ];
-  for (const moment of shown) {
-    lines.push(
-      `| ${instant(moment.anchor.time)} | ${KIND[moment.kind]} | ${magnitude(moment.anchor.magnitude)} | ${(moment.anchor.place ?? "sem nome").replace(/\|/g, "/")} | ${moment.reasons.map((code) => reason(code, moment)).join("; ")} | ${number(moment.score, 2)} | ${feed.has(moment.id) ? "sim" : "não"} | ${STAGE[moment.stage]} |`,
-    );
+  for (const moment of shown) lines.push(row(moment, feed));
+  const header = ["| Quando | Tipo | Mag. | Lugar | Por que foi detectado | Nota | Feed | Estágio |", "|---|---|---|---|---|---|---|---|"];
+  lines.push("", "## Enxames candidatos, não publicados", "", "A detecção de enxames está suspensa até o método ser revisto (R8 no diagnóstico). Estes grupos seriam enxames pela regra atual. O maior tremor de cada um ainda pode aparecer acima como notável.", "");
+  if (withheld.length) lines.push(...header, ...withheld.map((moment) => row(moment, new Set())));
+  else lines.push("Nenhum.");
+  if (retired.length) {
+    lines.push("", "## Momentos retirados nesta rodada", "", "Momentos que deixaram de existir porque o grupo mudou. Cada um aponta para o momento que ficou com os tremores dele.", "");
+    for (const moment of retired) lines.push(`- ${instant(moment.anchor.time)}, ${KIND[moment.kind]} de ${magnitude(moment.anchor.magnitude)} em ${moment.anchor.place ?? "sem nome"}: ${moment.replacedBy ? `agora em \`${moment.replacedBy}\`` : "nenhum momento ficou com os tremores"}.`);
   }
   return `${lines.join("\n")}\n`;
 }

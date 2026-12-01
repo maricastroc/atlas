@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, type KeyboardEvent, type PointerEvent } from "
 import type { ArchivePoint } from "../data";
 
 const FROM = 1900;
-const TO = 2027;
+const TO = new Date().getUTCFullYear() + 1;
 const YEAR = 365.2425 * 86_400_000;
 const start = Date.UTC(FROM, 0, 1);
 const span = Date.UTC(TO, 0, 1) - start;
@@ -54,7 +54,7 @@ export function DecadeAxis({ points, year, onYear }: { points: ArchivePoint[]; y
   const decades = Array.from({ length: (TO - FROM) / 10 + 1 }, (_, i) => FROM + i * 10).filter((value) => value < TO);
   return (
     <div className="decadas">
-      <p className="luz-caption">Momentos do arquivo, por ano · a altura é a magnitude</p>
+      <p className="luz-caption">Momentos do arquivo, por ano · a altura é a magnitude · antes de 1973, só os de 6,5 ou mais</p>
       <div ref={track} className="decadas-track" role="slider" tabIndex={0} aria-label="Ano" aria-valuemin={FROM} aria-valuemax={TO - 1} aria-valuenow={year ?? undefined} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
         <Stems points={points} />
         <div className="decadas-ticks" aria-hidden>

@@ -94,6 +94,7 @@ export function indexPlates(raw: { steps: Step[]; plates: { code: string; polygo
 }
 
 export const BOUNDARY_KM = 150;
+export const SHALLOW_KM = 70;
 
 export interface TectonicSetting {
   boundary: { kind: BoundaryClass; plates: [string, string]; distanceKm: number } | null;

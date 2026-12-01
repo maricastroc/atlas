@@ -264,3 +264,198 @@
   border-radius: 50%;
   border: 1.5px solid var(--accent);
 }
+
+.vigilia .title {
+  font-size: clamp(30px, min(4.1vw, 6.4vh), 62px);
+}
+
+.vigilia .title[data-long="true"] {
+  font-size: clamp(26px, min(3.3vw, 5.2vh), 50px);
+}
+
+.vigilia .title:focus,
+.vigilia .sheet-title:focus {
+  outline: none;
+}
+
+.vigilia .card {
+  max-height: calc(100vh - 166px - var(--edge) - 56px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 4px;
+  margin: -4px;
+}
+
+@media (max-height: 720px) {
+  .vigilia .card .facts {
+    display: none;
+  }
+}
+
+.vigilia .kicker span + span::before {
+  content: none;
+}
+
+.vigilia .kicker span:not(:last-child)::after {
+  content: "·";
+  margin: 0 0.7em;
+  color: var(--fg-faint);
+}
+
+.vigilia .chip {
+  min-height: 32px;
+}
+
+.vigilia .arquivo-panel > .action {
+  align-self: flex-start;
+}
+
+.vigilia .arquivo-list {
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+@media (max-height: 760px) {
+  .vigilia .arquivo-panel {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--rule-strong) transparent;
+  }
+
+  .vigilia .arquivo-list {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+.vigilia .decadas-track:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.vigilia .sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  padding-top: 12px;
+  margin-top: -12px;
+  background: var(--paper);
+}
+
+.vigilia .sheet-head span:nth-child(2) {
+  flex: 1;
+  text-align: right;
+}
+
+.vigilia .sheet-close {
+  font: inherit;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.vigilia-notice {
+  position: absolute;
+  top: calc(var(--edge) + 52px);
+  left: 50%;
+  max-width: min(520px, calc(100vw - 2 * var(--edge)));
+  margin: 0;
+  padding: 10px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--rule-strong);
+  background: var(--page, rgba(1, 3, 10, 0.86));
+  font-family: var(--f-text);
+  font-style: italic;
+  font-size: 15px;
+  text-align: center;
+  animation: vigilia-notice 400ms var(--ease) both;
+}
+
+@keyframes vigilia-notice {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.vigilia .estudo-error {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 0 var(--edge);
+}
+
+.vigilia .estudo-error p {
+  margin: 0;
+  max-width: 34em;
+}
+
+@media (max-width: 760px) {
+  .vigilia[data-scene="agora"] .rail {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    top: calc(var(--edge) + 40px);
+    left: var(--edge);
+    right: var(--edge);
+    width: auto;
+  }
+
+  .vigilia .rail-title,
+  .vigilia .rail .rail-text {
+    display: none;
+  }
+
+  .vigilia .rail ol {
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+  }
+
+  .vigilia .rail .rail-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+  }
+
+  .vigilia .rail-open {
+    margin: 0 0 0 auto;
+  }
+
+  .vigilia .arquivo-panel {
+    overflow-y: auto;
+  }
+
+  .vigilia .arquivo-list {
+    flex: none;
+    overflow: visible;
+  }
+
+  .vigilia .luz-flag-note {
+    display: inline;
+  }
+
+  .vigilia .sheet-head span:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vigilia .sheet,
+  .vigilia .chrome,
+  .vigilia .pins,
+  .vigilia .arquivo-panel,
+  .vigilia-notice {
+    transition: none;
+    animation: none;
+  }
+}

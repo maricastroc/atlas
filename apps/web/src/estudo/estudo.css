@@ -497,6 +497,22 @@
   outline: none;
 }
 
+.estudo .luz-slider {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+
+.estudo .luz-slider:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.estudo .luz-flag-note {
+  display: none;
+  font-style: normal;
+}
+
 .estudo .luz-stems,
 .estudo .luz-ticks {
   position: absolute;

@@ -1,6 +1,6 @@
-import { detect, selectForFeed, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
+import { detect, METHODS, selectForFeed, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
 import { transaction, type Db } from "./db.ts";
-import type { ContextData } from "./detection.ts";
+import { describeWith, type ContextData, type StoredDescription } from "./detection.ts";
 
 export type CompactEvent = [time: number, lon: number, lat: number, magnitude: number];
 
@@ -9,12 +9,42 @@ export interface ArchiveRecord {
   members: CompactEvent[];
 }
 
-export const archiveId = (moment: Moment) => `a-${new Date(moment.anchor.time).toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
+export interface DescribedArchiveRecord extends ArchiveRecord {
+  description: StoredDescription;
+}
 
-export function historyObservations(history: HistoryCatalog): QuakeObservation[] {
+const minute = (moment: Moment) => `a-${new Date(moment.anchor.time).toISOString().slice(0, 16).replace(/[-:T]/g, "")}`;
+const degrees = (value: number, positive: string, negative: string) => `${Math.abs(Math.round(value))}${value >= 0 ? positive : negative}`;
+
+export function archiveIds(moments: readonly Moment[]): Map<Moment, string> {
+  const byMinute = new Map<string, Moment[]>();
+  for (const moment of moments) byMinute.set(minute(moment), [...(byMinute.get(minute(moment)) ?? []), moment]);
+  const ids = new Map<Moment, string>();
+  for (const [base, list] of byMinute) {
+    if (list.length === 1) {
+      ids.set(list[0]!, base);
+      continue;
+    }
+    const placed = (moment: Moment) => `${base}-${degrees(moment.anchor.position[1], "n", "s")}${degrees(moment.anchor.position[0], "e", "w")}`;
+    const counts = new Map<string, number>();
+    for (const moment of list) counts.set(placed(moment), (counts.get(placed(moment)) ?? 0) + 1);
+    for (const moment of list) ids.set(moment, counts.get(placed(moment))! > 1 ? `${placed(moment)}-m${Math.round(moment.anchor.magnitude * 10)}` : placed(moment));
+  }
+  const holders = new Map<string, Moment[]>();
+  for (const [moment, id] of ids) holders.set(id, [...(holders.get(id) ?? []), moment]);
+  for (const [id, list] of holders) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => a.anchor.position[1] - b.anchor.position[1] || a.anchor.position[0] - b.anchor.position[0]);
+    list.forEach((moment, index) => ids.set(moment, `${id}-${index + 1}`));
+  }
+  return ids;
+}
+
+export function historyObservations(history: HistoryCatalog, until: number): QuakeObservation[] {
   const observations: QuakeObservation[] = [];
   for (let i = 0; i < history.time.length; i++) {
     const time = history.time[i]!;
+    if (time >= until) continue;
     observations.push({
       source: "usgs",
       sourceId: `h${i}`,
@@ -40,24 +70,27 @@ export function historyObservations(history: HistoryCatalog): QuakeObservation[]
   return observations;
 }
 
-export function buildArchive(data: ContextData): { records: ArchiveRecord[]; feed: Set<string> } {
-  const { events, moments } = detect(historyObservations(data.history), { grid: data.grid, cities: data.cities, now: data.history.to });
+export const archiveFloor = (history: HistoryCatalog, time: number) => (time < history.allFrom ? 6.5 : 4.5);
+
+export function buildArchive(data: ContextData, until: number): { records: DescribedArchiveRecord[]; feed: Set<string>; version: string } {
+  const end = Math.min(until, data.history.to);
+  const { events, moments } = detect(historyObservations(data.history, end), { grid: data.grid, cities: data.cities, now: end });
   const selected = selectForFeed(moments);
   const byKey = new Map<string, SeismicEvent>();
   for (const event of events) for (const member of event.members) byKey.set(member, event);
+  const ids = archiveIds(moments);
   const feed = new Set<string>();
-  const used = new Set<string>();
-  const records = moments.map((moment) => {
-    const members = [...new Set(moment.observationKeys.map((key) => byKey.get(key)!))]
+  const records = moments.map((found) => {
+    const members = [...new Set(found.observationKeys.map((key) => byKey.get(key)!))]
       .sort((a, b) => a.time - b.time)
       .map((event): CompactEvent => [event.time, event.position[0], event.position[1], event.magnitude]);
-    let id = archiveId(moment);
-    for (let n = 2; used.has(id); n++) id = `${archiveId(moment)}-${n}`;
-    used.add(id);
-    if (selected.has(moment.id)) feed.add(id);
-    return { moment: { ...moment, id, anchor: { ...moment.anchor, eventId: id }, observationKeys: [] }, members };
+    const id = ids.get(found)!;
+    if (selected.has(found.id)) feed.add(id);
+    const moment: Moment = { ...found, id, stage: "closed", anchor: { ...found.anchor, eventId: id }, observationKeys: [] };
+    const record: ArchiveRecord = { moment, members };
+    return { ...record, description: describeWith(data, moment, archiveEvents(record), archiveFloor(data.history, moment.anchor.time)) };
   });
-  return { records, feed };
+  return { records, feed, version: `${data.version}:${Object.values(METHODS).join(".")}` };
 }
 
 export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
@@ -70,24 +103,41 @@ export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
   });
 }
 
-export async function saveArchive(db: Db, records: readonly ArchiveRecord[], feed: ReadonlySet<string>): Promise<number> {
+export async function saveArchive(db: Db, built: { records: readonly DescribedArchiveRecord[]; feed: ReadonlySet<string>; version: string }, until: number): Promise<number> {
   return transaction(db, async (client) => {
     await client.query("truncate archive_moment");
-    for (let i = 0; i < records.length; i += 1000) {
-      const rows = records.slice(i, i + 1000).map((record) => ({ record, in_feed: feed.has(record.moment.id) }));
+    for (let i = 0; i < built.records.length; i += 1000) {
+      const rows = built.records.slice(i, i + 1000).map(({ description, ...record }) => ({ record, description, in_feed: built.feed.has(record.moment.id) }));
       await client.query(
-        `insert into archive_moment (id, kind, score, in_feed, anchor_time, position, magnitude, data)
+        `insert into archive_moment (id, kind, score, in_feed, anchor_time, position, magnitude, data, description)
          select r.row->'record'->'moment'->>'id', r.row->'record'->'moment'->>'kind', (r.row->'record'->'moment'->>'score')::double precision, (r.row->>'in_feed')::boolean,
                 to_timestamp((r.row->'record'->'moment'->'anchor'->>'time')::double precision / 1000),
                 st_setsrid(st_makepoint((r.row->'record'->'moment'->'anchor'->'position'->>0)::double precision, (r.row->'record'->'moment'->'anchor'->'position'->>1)::double precision), 4326)::geography,
                 (r.row->'record'->'moment'->'anchor'->>'magnitude')::double precision,
-                r.row->'record'
+                r.row->'record',
+                r.row->'description'
          from jsonb_array_elements($1::jsonb) as r(row)`,
         [JSON.stringify(rows)],
       );
     }
-    return records.length;
+    await client.query(
+      `insert into archive_build (id, built_at, version, until) values (1, now(), $1, to_timestamp($2::double precision / 1000))
+       on conflict (id) do update set built_at = excluded.built_at, version = excluded.version, until = excluded.until`,
+      [built.version, until],
+    );
+    return built.records.length;
   });
+}
+
+export async function archiveVersion(db: Db): Promise<string | null> {
+  const result = await db.query<{ version: string; built_at: Date }>("select version, built_at from archive_build where id = 1");
+  const row = result.rows[0];
+  return row ? `${row.version}:${row.built_at.getTime()}` : null;
+}
+
+export async function liveStart(db: Db): Promise<number | null> {
+  const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation");
+  return result.rows[0]!.first?.getTime() ?? null;
 }
 
 export interface ArchivePoint {
@@ -117,28 +167,31 @@ export type ArchiveQuery =
   | ({ mode: "day"; month: number; day: number } & ArchiveFilter)
   | ({ mode: "place"; lon: number; lat: number; radiusKm: number } & ArchiveFilter);
 
-export async function archiveList(db: Db, query: ArchiveQuery): Promise<ArchiveRecord[]> {
+type ArchiveRow = { data: ArchiveRecord; description: StoredDescription | null };
+const described = (rows: ArchiveRow[]): DescribedArchiveRecord[] => rows.filter((row) => row.description !== null).map((row) => ({ ...row.data, description: row.description! }));
+
+export async function archiveList(db: Db, query: ArchiveQuery): Promise<DescribedArchiveRecord[]> {
   const kind = query.kind ? ` and kind = '${query.kind === "notable" ? "notable" : query.kind === "sequence" ? "sequence" : "swarm"}'` : "";
-  const base = `select data from archive_moment where magnitude >= $1${kind}`;
-  const order = "order by magnitude desc, score desc limit $2";
+  const base = `select data, description from archive_moment where magnitude >= $1${kind}`;
+  const order = "order by magnitude desc, score desc, id limit $2";
   const result =
     query.mode === "top"
-      ? await db.query<{ data: ArchiveRecord }>(`${base} ${order}`, [query.minMagnitude, query.limit])
+      ? await db.query<ArchiveRow>(`${base} ${order}`, [query.minMagnitude, query.limit])
       : query.mode === "year"
-        ? await db.query<{ data: ArchiveRecord }>(`${base} and extract(year from anchor_time at time zone 'UTC') = $3 ${order}`, [query.minMagnitude, query.limit, query.year])
+        ? await db.query<ArchiveRow>(`${base} and extract(year from anchor_time at time zone 'UTC') = $3 ${order}`, [query.minMagnitude, query.limit, query.year])
         : query.mode === "day"
-          ? await db.query<{ data: ArchiveRecord }>(
+          ? await db.query<ArchiveRow>(
               `${base} and extract(month from anchor_time at time zone 'UTC') = $3 and extract(day from anchor_time at time zone 'UTC') = $4 ${order}`,
               [query.minMagnitude, query.limit, query.month, query.day],
             )
-          : await db.query<{ data: ArchiveRecord }>(
+          : await db.query<ArchiveRow>(
               `${base} and st_dwithin(position, st_setsrid(st_makepoint($3, $4), 4326)::geography, $5) ${order}`,
               [query.minMagnitude, query.limit, query.lon, query.lat, query.radiusKm * 1000],
             );
-  return result.rows.map((row) => row.data);
+  return described(result.rows);
 }
 
-export async function archiveRecord(db: Db, id: string): Promise<ArchiveRecord | null> {
-  const result = await db.query<{ data: ArchiveRecord }>("select data from archive_moment where id = $1", [id]);
-  return result.rows[0]?.data ?? null;
+export async function archiveRecord(db: Db, id: string): Promise<DescribedArchiveRecord | null> {
+  const result = await db.query<ArchiveRow>("select data, description from archive_moment where id = $1", [id]);
+  return described(result.rows)[0] ?? null;
 }

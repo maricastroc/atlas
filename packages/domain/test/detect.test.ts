@@ -16,7 +16,9 @@ import {
   normalizeEmsc,
   normalizeUsgs,
   poissonTail,
+  isFrozen,
   reconcile,
+  refreshFrozen,
   RULES,
   selectForFeed,
   type City,
@@ -102,20 +104,22 @@ describe("reference cases", () => {
     assert.ok(moments[0]!.evidence.dominance! >= 1.2);
   });
 
-  it("sees Reykjanes 2023 as a swarm", () => {
-    const { moments } = run(both("reykjanes-2023"));
-    assert.equal(moments.length, 1);
-    assert.equal(moments[0]!.kind, "swarm");
-    assert.ok(moments[0]!.evidence.dominance! < 0.5);
-    assert.ok(moments[0]!.evidence.probability! < RULES.swarmProbability);
+  it("still recognizes Reykjanes 2023 as a swarm, and holds it back from publication", () => {
+    const { moments, withheld } = run(both("reykjanes-2023"));
+    assert.equal(withheld.length, 1);
+    assert.equal(withheld[0]!.kind, "swarm");
+    assert.ok(withheld[0]!.evidence.dominance! < 0.5);
+    assert.ok(withheld[0]!.evidence.probability! < RULES.swarmProbability);
+    assert.ok(moments.every((moment) => moment.kind !== "swarm"));
   });
 
-  it("sees Santorini and Amorgos 2025 as a swarm", () => {
-    const { moments } = run(both("santorini-2025"));
-    assert.equal(moments.length, 1);
-    assert.equal(moments[0]!.kind, "swarm");
-    assert.equal(moments[0]!.anchor.magnitude, 5.3);
-    assert.ok(moments[0]!.eventCount > 400);
+  it("still recognizes Santorini and Amorgos 2025 as a swarm, and lets only its largest quake stand alone", () => {
+    const { moments, withheld } = run(both("santorini-2025"));
+    assert.equal(withheld.length, 1);
+    assert.equal(withheld[0]!.anchor.magnitude, 5.3);
+    assert.ok(withheld[0]!.eventCount > 400);
+    assert.ok(moments.every((moment) => moment.kind === "notable" && moment.observationKeys.length === 1));
+    assert.ok(moments.length <= 1);
   });
 
   it("sees Kamchatka 2025 as a sequence with the 7.4 as a foreshock", () => {
@@ -151,7 +155,8 @@ describe("thirty days of both sources", () => {
     const byPlace = (fragment: string) => result.moments.find((moment) => moment.anchor.place?.includes(fragment));
     assert.equal(byPlace("Manhattan Beach")?.kind, "sequence");
     assert.deepEqual(byPlace("Watson Lake")?.reasons, ["rare"]);
-    assert.equal(byPlace("Tobelo")?.kind, "swarm");
+    assert.equal(result.withheld.find((moment) => moment.anchor.place?.includes("Tobelo"))?.kind, "swarm");
+    assert.equal(byPlace("Tobelo")?.kind, undefined);
   });
 
   it("keeps the feed within the daily ceiling for each kind", () => {
@@ -173,13 +178,91 @@ describe("thirty days of both sources", () => {
 
   it("keeps the identity of a moment as it grows and marks a closed one as revised", () => {
     const early = detect(observations, context(at("2026-11-28T23:00:00Z"))).moments;
-    const later = reconcile(early, result.moments);
+    const later = reconcile(early, result.moments).moments;
     const before = early.find((moment) => moment.anchor.place?.includes("Manhattan Beach"))!;
     const after = later.find((moment) => moment.id === before.id)!;
     assert.ok(after.eventCount > before.eventCount);
     assert.equal(after.revision, before.revision + 1);
     const closed = early.find((moment) => moment.stage === "closed")!;
     const edited = result.moments.map((moment) => (moment.id === closed.id ? { ...moment, anchor: { ...moment.anchor, magnitude: moment.anchor.magnitude + 0.2 } } : moment));
-    assert.equal(reconcile(early, edited).find((moment) => moment.id === closed.id)!.stage, "revised");
+    assert.equal(reconcile(early, edited).moments.find((moment) => moment.id === closed.id)!.stage, "revised");
+  });
+
+  it("gives every moment its own id across a whole month of detection runs", () => {
+    let stored: Moment[] = [];
+    const seen = new Set<string>();
+    for (let day = 2; day <= 30; day += 2) {
+      const now = at(`2026-11-${String(day).padStart(2, "0")}T12:00:00Z`);
+      const { moments, retired } = reconcile(stored, detect(observations, context(now)).moments);
+      const ids = moments.map((moment) => moment.id);
+      assert.equal(new Set(ids).size, ids.length, `day ${day}`);
+      for (const moment of retired) assert.ok(!ids.includes(moment.id), `retired ${moment.id} on day ${day}`);
+      for (const id of ids) seen.add(id);
+      stored = [...moments, ...retired.filter((moment) => !ids.includes(moment.id))];
+    }
+    assert.ok(seen.size > 40);
+  });
+});
+
+describe("lifecycle", () => {
+  const time = at("2026-11-01T00:00:00Z");
+  const base = (id: string, keys: string[], patch: Partial<Moment> = {}): Moment => ({
+    id,
+    kind: "notable",
+    stage: "closed",
+    reasons: ["rare"],
+    score: 0.2,
+    factors: { intensity: 0.3, localRarity: 0.5, exposure: 0.1, confidence: 1 },
+    anchor: { eventId: keys[0]!, time, position: [10, 10], depthKm: 10, magnitude: 5, place: null, sources: ["usgs"], review: "reviewed" },
+    openedAt: time,
+    updatedAt: time,
+    eventCount: keys.length,
+    observationKeys: keys,
+    evidence: {},
+    revision: 1,
+    ...patch,
+  });
+
+  it("never hands the same id to two moments when a group splits", () => {
+    const stored = base("usgs:Y", ["usgs:X", "usgs:Y", "usgs:Z"], { kind: "sequence", anchor: { ...base("", ["usgs:X"]).anchor, eventId: "usgs:X" } });
+    const first = base("usgs:Z", ["usgs:Y", "usgs:Z"]);
+    const second = base("usgs:Y", ["usgs:X"], { anchor: { ...base("", ["usgs:X"]).anchor, eventId: "usgs:X" } });
+    const { moments } = reconcile([stored], [first, second]);
+    const ids = moments.map((moment) => moment.id);
+    assert.equal(new Set(ids).size, 2);
+    assert.equal(moments[1]!.id, "usgs:Y");
+  });
+
+  it("retires a moment that was absorbed by another and points to the one that replaced it", () => {
+    const a = base("usgs:A", ["usgs:A"]);
+    const b = base("usgs:B", ["usgs:B"], { anchor: { ...base("", ["usgs:B"]).anchor, magnitude: 4.6 } });
+    const merged = base("usgs:A", ["usgs:A", "usgs:B"], { kind: "sequence" });
+    const { moments, retired } = reconcile([a, b], [merged]);
+    assert.deepEqual(moments.map((moment) => moment.id), ["usgs:A"]);
+    assert.equal(retired.length, 1);
+    assert.equal(retired[0]!.id, "usgs:B");
+    assert.equal(retired[0]!.stage, "retired");
+    assert.equal(retired[0]!.replacedBy, "usgs:A");
+    assert.equal(retired[0]!.revision, 2);
+  });
+
+  it("does not reuse an id that belongs to a frozen moment", () => {
+    const fresh = base("usgs:A", ["usgs:A2"]);
+    const { moments } = reconcile([], [fresh], new Set(["usgs:A"]));
+    assert.equal(moments[0]!.id, "usgs:A-2");
+  });
+
+  it("freezes a settled moment after three days without activity, and still follows revisions of its main quake", () => {
+    const moment = base("usgs:A", ["usgs:A"]);
+    assert.equal(isFrozen(moment, time + 2 * 86_400_000), false);
+    assert.equal(isFrozen(moment, time + 4 * 86_400_000), true);
+    assert.equal(isFrozen({ ...moment, stage: "ongoing" }, time + 40 * 86_400_000), false);
+    const event = { id: "usgs:A", time, position: [10, 10] as [number, number], depthKm: 10, magnitude: 5.2, magnitudeType: "mww", place: null, review: "reviewed" as const, sources: ["usgs" as const], members: ["usgs:A"], feltReports: null, tsunamiFlag: null };
+    const refreshed = refreshFrozen(moment, [event]);
+    assert.equal(refreshed.anchor.magnitude, 5.2);
+    assert.equal(refreshed.stage, "revised");
+    assert.equal(refreshed.revision, 2);
+    assert.equal(refreshed.observationKeys, moment.observationKeys);
+    assert.equal(refreshFrozen(refreshed, [event]), refreshed);
   });
 });

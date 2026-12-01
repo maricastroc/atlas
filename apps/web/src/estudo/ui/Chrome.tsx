@@ -42,7 +42,7 @@ export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive }: {
         </span>
       ) : (
         <button type="button" className="hora-state hora-back" onClick={onLive}>
-          {Math.abs(realNow - time) > 400 * 86_400_000 ? "No arquivo" : ago(realNow - time)} · voltar para agora
+          {Math.abs(realNow - time) > 400 * 86_400_000 ? "No arquivo · voltar para agora" : "Voltar para agora"}
         </button>
       )}
     </section>

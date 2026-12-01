@@ -1,94 +1,148 @@
+import { timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { fuseObservations, SOURCES } from "@atlas/domain";
-import { archiveEvents, archiveList, archivePoints, archiveRecord, type ArchiveQuery } from "./archive.ts";
-import { loadMoment, loadMoments, loadObservations, readStatus, recentObservations, type Db } from "./db.ts";
-import { describedPage, momentPage, summarize, type ContextData } from "./detection.ts";
+import { fuseObservations, SOURCES, type Moment } from "@atlas/domain";
+import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
+import { loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
+import { pageEvents, summarize, type MomentPage } from "./detection.ts";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+const NOW_CACHE_MS = 30_000;
 
-const clamp = (value: string | null, fallback: number, min: number, max: number) => {
+export class BadRequest extends Error {}
+
+export const decimal = (query: URLSearchParams, name: string, fallback: number, min: number, max: number) => {
+  const value = query.get(name);
+  if (value === null || value === "") return fallback;
   const parsed = Number(value);
-  return value !== null && value !== "" && Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+  if (!Number.isFinite(parsed)) throw new BadRequest(`${name} must be a number`);
+  return Math.min(max, Math.max(min, parsed));
 };
 
-export function serve(db: Db, port: number, data: ContextData): Server {
-  const archivePage = async (id: string, now: number) => {
-    const record = await archiveRecord(db, id);
-    return record ? describedPage(data, record.moment, archiveEvents(record), false, now) : null;
-  };
+export const whole = (query: URLSearchParams, name: string, fallback: number, min: number, max: number) => Math.trunc(decimal(query, name, fallback, min, max));
+
+const sameSecret = (given: string | undefined, expected: string) => {
+  if (!given) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const visible = (row: StoredMoment) => row.moment.stage !== "retired" && row.description !== null;
+
+export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
+  const nowCache = new Map<string, { at: number; body: unknown }>();
+
+  async function livePage(found: StoredMoment, hops = 0): Promise<(MomentPage & { archive: false; replaced?: string }) | null> {
+    if (found.moment.stage === "retired") {
+      if (!found.moment.replacedBy || hops > 3) return null;
+      const next = await loadMoment(db, found.moment.replacedBy);
+      const page = next ? await livePage(next, hops + 1) : null;
+      return page ? { ...page, replaced: found.moment.id } : null;
+    }
+    if (!found.description) return null;
+    const events = fuseObservations(await loadObservationsByKeys(db, found.moment.observationKeys)).sort((a, b) => a.time - b.time);
+    return { moment: found.moment, inFeed: found.inFeed, description: found.description, events: pageEvents(events), archive: false };
+  }
+
+  async function nowBody(now: number, query: URLSearchParams) {
+    const hours = whole(query, "hours", 27, 1, 24 * 7);
+    const today = new Date(now);
+    const month = whole(query, "month", today.getUTCMonth() + 1, 1, 12);
+    const day = whole(query, "day", today.getUTCDate(), 1, 31);
+    const key = `${hours}:${month}:${day}`;
+    const cached = nowCache.get(key);
+    if (cached && now - cached.at < NOW_CACHE_MS) return cached.body;
+    const events = fuseObservations(await loadObservations(db, now - hours * HOUR))
+      .filter((event) => event.magnitude >= 2.5 && event.time <= now)
+      .map((event) => ({ id: event.id, time: event.time, position: event.position, depthKm: event.depthKm, magnitude: event.magnitude, place: event.place }));
+    const moments = (await loadMoments(db, now - 3 * DAY))
+      .filter((row) => visible(row) && row.inFeed && row.moment.anchor.time >= now - DAY)
+      .sort((a, b) => b.moment.anchor.time - a.moment.anchor.time)
+      .map((row) => summarize(row.moment, row.description!, row.inFeed, false));
+    const [onThisDay] = await archiveList(db, { mode: "day", month, day, minMagnitude: 7, limit: 1 });
+    const body = { now, events, moments, onThisDay: onThisDay ? summarize(onThisDay.moment, onThisDay.description, false, true) : null };
+    nowCache.set(key, { at: now, body });
+    if (nowCache.size > 64) nowCache.delete(nowCache.keys().next().value!);
+    return body;
+  }
+
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? "/", "http://localhost");
-    const query = url.searchParams;
-    const send = (status: number, body: unknown) => {
-      response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+    const send = (status: number, body: unknown, cache = "no-store", extra: Record<string, string> = {}) => {
+      response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": cache, ...extra });
       response.end(JSON.stringify(body));
     };
     if (request.method !== "GET") return send(405, { error: "method not allowed" });
+    if (secret && !sameSecret(request.headers["x-atlas-key"] as string | undefined, secret)) return send(401, { error: "missing or wrong key" });
+    const url = new URL(request.url ?? "/", "http://localhost");
+    const query = url.searchParams;
     const now = Date.now();
     const single = /^\/moments\/([^/]+)$/.exec(url.pathname);
     const work = (async () => {
       if (url.pathname === "/status") return send(200, { now: new Date(now).toISOString(), sources: SOURCES, ...(await readStatus(db)) });
       if (url.pathname === "/observations") {
-        const entries = await recentObservations(db, clamp(query.get("hours"), 24, 1, 24 * 30), clamp(query.get("minmag"), 2.5, -2, 10), 2000);
+        const entries = await recentObservations(db, whole(query, "hours", 24, 1, 24 * 30), decimal(query, "minmag", 2.5, -2, 10), 2000);
         return send(200, { basis: "observed", count: entries.length, entries });
       }
-      if (url.pathname === "/now") {
-        const hours = clamp(query.get("hours"), 27, 1, 24 * 7);
-        const events = fuseObservations(await loadObservations(db, now - hours * HOUR))
-          .filter((event) => event.magnitude >= 2.5 && event.time <= now)
-          .map((event) => ({ id: event.id, time: event.time, position: event.position, depthKm: event.depthKm, magnitude: event.magnitude, place: event.place }));
-        const rows = (await loadMoments(db, now - 3 * DAY)).filter((row) => row.inFeed && row.moment.anchor.time >= now - DAY).sort((a, b) => b.moment.anchor.time - a.moment.anchor.time);
-        const moments = [];
-        for (const row of rows) moments.push(summarize(await momentPage(db, data, row.moment, row.inFeed, now), false));
-        const today = new Date(now);
-        const [onThisDay] = await archiveList(db, { mode: "day", month: today.getUTCMonth() + 1, day: today.getUTCDate(), minMagnitude: 7, limit: 1 });
-        const archive = onThisDay ? summarize(describedPage(data, onThisDay.moment, archiveEvents(onThisDay), false, now), true) : null;
-        return send(200, { now, events, moments, onThisDay: archive });
-      }
+      if (url.pathname === "/now") return send(200, await nowBody(now, query));
       if (url.pathname === "/archive/points") {
-        const points = await archivePoints(db, clamp(query.get("minmag"), 6.5, 4.5, 10));
-        return send(200, { count: points.length, points });
+        const version = (await archiveVersion(db)) ?? "none";
+        const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
+        const etag = `"${version}:${minMagnitude}"`;
+        if (request.headers["if-none-match"] === etag) {
+          response.writeHead(304, { etag, "cache-control": "public, max-age=3600" });
+          return response.end();
+        }
+        const points = await archivePoints(db, minMagnitude);
+        return send(200, { count: points.length, points }, "public, max-age=3600", { etag });
       }
       if (url.pathname === "/archive/list") {
-        const minMagnitude = clamp(query.get("minmag"), 6.5, 4.5, 10);
-        const limit = clamp(query.get("limit"), 12, 1, 40);
+        const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
+        const limit = whole(query, "limit", 12, 1, 40);
         const mode = query.get("mode") ?? "top";
         const requested = query.get("kind");
-        const kind = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
+        const kind: Moment["kind"] | null = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
         const spec: ArchiveQuery =
           mode === "year"
-            ? { mode, year: clamp(query.get("year"), 2024, 1900, 2100), minMagnitude, limit, kind }
+            ? { mode, year: whole(query, "year", 2024, 1900, 2100), minMagnitude, limit, kind }
             : mode === "day"
-              ? { mode, month: clamp(query.get("month"), 1, 1, 12), day: clamp(query.get("day"), 1, 1, 31), minMagnitude, limit, kind }
+              ? { mode, month: whole(query, "month", 1, 1, 12), day: whole(query, "day", 1, 1, 31), minMagnitude, limit, kind }
               : mode === "place"
-                ? { mode, lon: clamp(query.get("lon"), 0, -180, 180), lat: clamp(query.get("lat"), 0, -90, 90), radiusKm: clamp(query.get("radius"), 300, 10, 2000), minMagnitude, limit, kind }
+                ? { mode, lon: decimal(query, "lon", 0, -180, 180), lat: decimal(query, "lat", 0, -90, 90), radiusKm: decimal(query, "radius", 300, 10, 2000), minMagnitude, limit, kind }
                 : { mode: "top", minMagnitude, limit, kind };
-        const records = await archiveList(db, spec);
-        const moments = records.map((record) => summarize(describedPage(data, record.moment, archiveEvents(record), false, now), true));
+        const moments = (await archiveList(db, spec)).map((record) => summarize(record.moment, record.description, false, true));
         return send(200, { count: moments.length, moments });
       }
       if (url.pathname === "/moments") {
-        const rows = await loadMoments(db, now - clamp(query.get("days"), 7, 1, 60) * DAY);
+        const rows = await loadMoments(db, now - whole(query, "days", 7, 1, 60) * DAY);
         const feedOnly = query.get("feed") !== "all";
-        const listed = rows.filter((row) => !feedOnly || row.inFeed).sort((a, b) => b.moment.anchor.time - a.moment.anchor.time);
-        const items = [];
-        for (const row of listed) items.push(summarize(await momentPage(db, data, row.moment, row.inFeed, now), false));
+        const items = rows
+          .filter((row) => visible(row) && (!feedOnly || row.inFeed))
+          .sort((a, b) => b.moment.anchor.time - a.moment.anchor.time)
+          .map((row) => summarize(row.moment, row.description!, row.inFeed, false));
         return send(200, { now, count: items.length, moments: items });
       }
       if (single) {
-        const id = decodeURIComponent(single[1]!);
+        let id: string;
+        try {
+          id = decodeURIComponent(single[1]!);
+        } catch {
+          throw new BadRequest("malformed id");
+        }
         if (/^a-\d{12}/.test(id)) {
-          const page = await archivePage(id, now);
-          return page ? send(200, { ...page, archive: true }) : send(404, { error: "moment not found" });
+          const record = await archiveRecord(db, id);
+          if (!record) return send(404, { error: "moment not found" });
+          const page: MomentPage & { archive: true } = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
+          return send(200, page);
         }
         const found = await loadMoment(db, id);
-        if (!found) return send(404, { error: "moment not found" });
-        return send(200, { ...(await momentPage(db, data, found.moment, found.inFeed, now)), archive: false });
+        const page = found ? await livePage(found) : null;
+        return page ? send(200, page) : send(404, { error: "moment not found" });
       }
       return send(404, { error: "not found" });
     })();
     work.catch((error: unknown) => {
+      if (error instanceof BadRequest) return send(400, { error: error.message });
       console.error(error);
       send(500, { error: "internal error" });
     });

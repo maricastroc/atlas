@@ -3,7 +3,7 @@ import type { ReviewStatus, SourceId } from "./basis.ts";
 
 export type MomentKind = "notable" | "sequence" | "swarm";
 
-export type MomentStage = "candidate" | "confirmed" | "ongoing" | "closed" | "revised";
+export type MomentStage = "candidate" | "confirmed" | "ongoing" | "closed" | "revised" | "retired";
 
 export type MomentReason = "strong" | "rare" | "exposed" | "sequence" | "swarm";
 
@@ -45,4 +45,5 @@ export interface Moment {
   observationKeys: string[];
   evidence: Record<string, number>;
   revision: number;
+  replacedBy?: string | null;
 }
