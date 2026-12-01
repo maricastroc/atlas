@@ -597,3 +597,17 @@
     text-transform: uppercase;
   }
 }
+
+.vigilia .rail-open-short {
+  display: none;
+}
+
+@media (max-width: 760px), (max-height: 500px) and (min-width: 761px) {
+  .vigilia .rail-open-long {
+    display: none;
+  }
+
+  .vigilia .rail-open-short {
+    display: inline;
+  }
+}

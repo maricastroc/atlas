@@ -60,6 +60,8 @@ const platePose = (page: MomentPage): CameraPose => ({ lon: page.moment.anchor.p
 
 const ownEvents = (page: MomentPage, realNow: number) => page.archive || realNow - page.moment.anchor.time >= DAY;
 
+const LIVE_FLOOR = 3.5;
+const STALE_MS = 15 * MINUTE;
 const ARCHIVE_TOP = 60;
 const archivePanelHeight = (h: number) => 120 + 0.42 * h;
 
@@ -176,6 +178,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [viewport, setViewport] = useState(0);
+  const opening = useRef(false);
+  const touched = useRef(false);
+  const leadRef = useRef<MomentSummary | null>(null);
   const pickedRef = useRef<string | null>(null);
   const archiveMatch = useMemo(() => (archiveMode.mode === "top" ? null : (point: ArchivePoint) => inMode(archiveMode, point)), [archiveMode]);
   const framed = useRef("");
@@ -301,6 +306,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     [showMomentQuakes, leavePlate],
   );
 
+  const homePose = (time: number): CameraPose => {
+    const lead = leadRef.current;
+    return lead ? { lon: lead.position[0], lat: lead.position[1], rangeKm: 9000, heading: 0, tilt: 30 } : heroPose(time);
+  };
+
   const goHome = useCallback(
     async (options: { fromHistory?: boolean } = {}) => {
       const a = api.current;
@@ -318,7 +328,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       returnFocus.current?.focus({ preventScroll: true });
       returnFocus.current = null;
       const target = a.clock.realNow();
-      const arrived = await a.director.fly({ to: heroPose(target), padding: paddingFor("agora"), time: target, seconds: reduced.current ? 0.001 : undefined });
+      const arrived = await a.director.fly({ to: homePose(target), padding: paddingFor("agora"), time: target, seconds: reduced.current ? 0.001 : undefined });
       if (arrived && current(ticket)) a.clock.goLive();
     },
     [showLive, leavePlate],
@@ -442,6 +452,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       if (!data) return;
       nowRef.current = data;
       setNow(data);
+      leadRef.current = data.moments[0] ?? null;
+      const a = api.current;
+      if (!opening.current && a && sceneRef.current === "agora") {
+        opening.current = true;
+        if (leadRef.current && !touched.current) void a.director.fly({ to: homePose(a.clock.realNow()), padding: paddingFor("agora"), seconds: reduced.current ? 0.001 : undefined });
+      }
       if (sceneRef.current === "agora" || (sceneRef.current === "momento" && selectedRef.current && !ownEvents(selectedRef.current, Date.now()))) showLive(data);
     };
 
@@ -487,6 +503,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       setStat((previous) => ({ ...previous, total: stations.length }));
 
       engine.onInteraction(() => {
+        touched.current = true;
         director.touch(performance.now());
         setProbe(null);
       });
@@ -547,7 +564,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
           if (point && node.dataset.rank !== undefined) shown.push({ node, point });
           if (point) {
-            const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 8.4 + 24 : 0;
+            const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 10 + 24 : 0;
             const x = size && point[0] + size > window.innerWidth - 8 ? point[0] - size : point[0];
             node.style.transform = `translate3d(${x.toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
             if (node.dataset.on !== "true") {
@@ -816,7 +833,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         ticks.push({ time: t, label: hour % 3 === 0 && !near ? (hour === 0 ? dayMonth(t, axisZone) : hourOnly(t, axisZone)) : null });
       }
     }
-    const floor = inReplay ? 3 : 3.6;
+    const floor = inReplay ? 3 : selected && !recent ? 3.6 : LIVE_FLOOR;
     const numbered = new Map(listed.map((moment, index) => [moment.time, { moment, index }]));
     const source = selected && !recent ? selected.events : (live?.events ?? []);
     for (const event of source) {
@@ -836,10 +853,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis };
   }, [selected, inReplay, scene, listed, live, anchorTime, zone]);
 
-  const lead = listed[0] ?? live?.onThisDay ?? null;
+  const lead = listed[0] ?? null;
+  const stale = live !== null && (live.collectedAt === null || tick.realNow - live.collectedAt > STALE_MS);
+  const dayCard = !lead && live && !stale ? live.day : null;
   const place: LonLat = selected ? selected.moment.anchor.position : center;
   const zoneWord = selected?.archive ? "hora local" : "seu horário";
-  const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Luz em ${shortCoordinates(center)}, o centro da imagem · seu horário`;
+  const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
   const flag =
     inReplay && scene !== "prancha" && selected
       ? timecode((tick.time - selected.moment.anchor.time) / 1000)
@@ -980,7 +999,15 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
             </section>
           ) : lead ? (
             <section className="card" key={lead.id}>
-              <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} country={lead.country ?? null} realNow={tick.realNow} timeZone={momentZone(lead)} />
+              {lead.stage === "ongoing" ? (
+                <p className="kicker">
+                  <span>Em andamento</span>
+                  <span>começou {ago(tick.realNow - lead.time)}</span>
+                  {lead.country && <span>{lead.country}</span>}
+                </p>
+              ) : (
+                <Kicker kind={lead.kind} time={lead.time} archive={lead.archive} country={lead.country ?? null} realNow={tick.realNow} timeZone={momentZone(lead)} />
+              )}
               <h1 className="title" data-long={lead.title.length > 40}>
                 {lead.title}
               </h1>
@@ -992,16 +1019,42 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
                 </button>
               </div>
             </section>
+          ) : stale && live ? (
+            <section className="card">
+              <p className="kicker">
+                <span>Agora</span>
+                <span>USGS e EMSC</span>
+              </p>
+              <h1 className="title">Os registros das fontes estão atrasados</h1>
+              <p className="lede">{live.collectedAt === null ? "O motor ainda não buscou nenhum registro." : `A última busca bem-sucedida foi ${ago(tick.realNow - live.collectedAt)}.`} Sem registros novos, não dá para dizer se o dia está calmo.</p>
+            </section>
+          ) : dayCard ? (
+            <section className="card">
+              <p className="kicker">
+                <span>Agora</span>
+                <span>magnitude {magnitude(dayCard.minMagnitude)} ou mais</span>
+                <span>USGS e EMSC</span>
+              </p>
+              <h1 className="title">{dayCard.count.toLocaleString("pt-BR")} tremores registrados nas últimas 24 horas</h1>
+              <p className="lede">{dayCard.largest ? `Nenhum foi fora do comum. O maior foi ${dayCard.largest.where}.` : "Nenhum foi fora do comum."}</p>
+              <Highlights
+                facts={[
+                  ...(dayCard.largest ? [{ id: "largest", basis: "observed" as const, label: "magnitude do maior", display: magnitude(dayCard.largest.magnitude), detail: "" }] : []),
+                  { id: "strong", basis: "observed", label: `de magnitude ${magnitude(dayCard.strongMagnitude)} ou mais`, display: dayCard.strong.toLocaleString("pt-BR"), detail: "" },
+                ]}
+              />
+              {dayCard.largest && (
+                <div className="actions">
+                  <button type="button" className="action action-main" onClick={() => void api.current?.director.fly({ to: { lon: dayCard.largest!.position[0], lat: dayCard.largest!.position[1], rangeKm: 9000, heading: 0, tilt: 30 }, padding: paddingFor("agora"), seconds: reduced.current ? 0.001 : undefined })}>
+                    Ver o maior no globo
+                  </button>
+                </div>
+              )}
+            </section>
           ) : (
             <section className="card">
-              <h1 className="title">{offline ? "O motor não está respondendo" : now ? "Um dia calmo" : "Buscando os momentos"}</h1>
-              <p className="lede">
-                {offline
-                  ? "Sem o motor, o globo mostra só o dia, a noite e a Estação Espacial. Tente de novo em alguns minutos."
-                  : now
-                    ? "Nenhum tremor se destacou nas últimas 24 horas."
-                    : "O globo já mostra o dia e a noite. Os tremores chegam em instantes."}
-              </p>
+              <h1 className="title">{offline ? "O motor não está respondendo" : "Buscando os momentos"}</h1>
+              <p className="lede">{offline ? "Sem o motor, o globo mostra só o dia, a noite e a Estação Espacial. Tente de novo em alguns minutos." : "O globo já mostra o dia e a noite. Os tremores chegam em instantes."}</p>
             </section>
           )}
           {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}

@@ -46,7 +46,7 @@ export function Highlights({ facts }: { facts: Fact[] }) {
 export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive }: { moments: MomentSummary[]; onThisDay: MomentSummary | null; activeId: string | null; realNow: number; onOpen: (moment: MomentSummary) => void; onArchive: () => void }) {
   return (
     <nav className="rail" aria-label="Momentos">
-      <p className="rail-title">{moments.length ? "Momentos das últimas 24 horas" : "Nenhum momento nas últimas 24 horas"}</p>
+      {moments.length > 0 && <p className="rail-title">Momentos recentes</p>}
       <ol>
         {moments.map((moment, index) => (
           <li key={moment.id}>
@@ -54,7 +54,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[moment.kind]} · magnitude {magnitude(moment.magnitude)} · {ago(realNow - moment.time)}
+                  {KIND[moment.kind]} · magnitude {magnitude(moment.magnitude)} · {moment.stage === "ongoing" ? "em andamento" : ago(realNow - moment.time)}
                 </span>
                 <span className="rail-name">{moment.title}</span>
               </span>
@@ -75,7 +75,8 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
         )}
       </ol>
       <button type="button" className="action rail-open" onClick={onArchive}>
-        Abrir o arquivo
+        <span className="rail-open-long">Os maiores desde 1900</span>
+        <span className="rail-open-short">Arquivo</span>
       </button>
     </nav>
   );
