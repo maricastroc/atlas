@@ -14,7 +14,7 @@ Sobe o Postgres com PostGIS em Docker, só na sua máquina, na porta 54329.
 pnpm engine collect
 ```
 
-Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao banco, começa a coletar e abre o estado em `http://127.0.0.1:4310/status`. Roda a detecção 20 s depois de começar e a cada 5 minutos. Para parar, Ctrl+C: o coletor espera as buscas e a detecção em andamento antes de fechar o banco.
+Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao banco, começa a coletar e abre o estado em `http://127.0.0.1:4310/status`. Roda a detecção 20 s depois de começar e a cada 5 minutos. Num banco vazio, busca antes os últimos 30 dias. Depois da primeira detecção, remonta o Arquivo se ele não existe ou foi montado com outros métodos ou outros dados de contexto (D63). Para parar, Ctrl+C: o coletor espera as buscas e a detecção em andamento antes de fechar o banco.
 
 | Comando | O que faz |
 |---|---|
@@ -43,12 +43,14 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | Variável | Para quê |
 |---|---|
 | `DATABASE_URL` | Endereço do Postgres. Padrão: o banco local do Docker |
-| `ENGINE_PORT` | Porta da API. Padrão 4310 |
-| `ENGINE_SECRET` | Quando definida, a API só responde a pedidos com o cabeçalho `x-atlas-key` igual a ela. O site manda o cabeçalho quando a mesma variável existe do lado dele. Obrigatória antes de pôr o motor numa VPS |
-| `ATLAS_DATA_DIR` | Pasta das capturas. Padrão `var/` |
+| `ENGINE_PORT` | Porta da API. Sem ela, vale a `PORT`, que a Railway define. Padrão 4310 |
+| `ENGINE_HOST` | Onde a API atende. Padrão `127.0.0.1`. Na Railway, `::` (D63) |
+| `ENGINE_SECRET` | Quando definida, a API só responde a pedidos com o cabeçalho `x-atlas-key` igual a ela. O site manda o cabeçalho quando a mesma variável existe do lado dele. `/live` e `/health` respondem sem ela. Obrigatória com o motor publicado |
+| `ATLAS_DATA_DIR` | Pasta das capturas e do cache do ComCat. Padrão `var/` |
+| `ATLAS_CATALOG_DIR` | Pasta do catálogo histórico (`usgs/history.json.gz`). Padrão `fixtures/`. Fora dela, o motor copia o catálogo do repositório quando a pasta está vazia ou tem um catálogo mais antigo, e a atualização mensal grava ali (D63) |
 | `ENGINE_USER_AGENT` | Como o motor se apresenta às fontes. Padrão `quake-collector/0.1` |
 
-A configuração da VPS, as variáveis da Vercel e a primeira carga estão em [publicacao.md](publicacao.md).
+A Railway, as variáveis da Vercel, o custo e as cópias de segurança estão em [publicacao.md](publicacao.md).
 
 ## O caminho de um dado
 
@@ -130,7 +132,8 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 | Leitura | O que traz |
 |---|---|
-| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50). Inclui a data final do catálogo histórico, atrasado depois de 45 dias (D56) |
+| `GET /live` | Responde 200 quando o processo e o banco respondem, e 503 quando o banco não responde. Não pede a chave. Serve ao healthcheck do deploy (D63) |
+| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50). Inclui a data final do catálogo histórico, atrasado depois de 45 dias (D56). Não pede a chave, para o monitor externo (D63) |
 | `GET /now?month=M&day=D` | Tremores de magnitude 2,5 ou mais das últimas 27 horas, já juntando as fontes; os momentos atuais (tremor principal nas últimas 24 horas, ou sequência com tremor nas últimas 48 horas); o resumo das últimas 24 horas exatas (`day`: quantos, quantos de 4,5 ou mais e onde foi o maior); a hora da última busca bem-sucedida no USGS ou no EMSC (`collectedAt`); e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
 | `GET /moments/:id/replay` | O pacote da reconstituição, no formato 1: o roteiro, as legendas, os tremores observados e a chegada estimada da onda P a cada estação. A versão sai do conteúdo e vai no `ETag`, com resposta 304 quando não mudou. O cache é de um dia no Arquivo, uma hora num momento encerrado e um minuto num momento em andamento (D57) |

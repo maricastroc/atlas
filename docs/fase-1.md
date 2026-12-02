@@ -164,7 +164,7 @@ A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [ident
 | 4. O globo a serviço do momento | Feito em 30/11: a tela principal lê o motor. Agora com os momentos das últimas 24 horas e o "neste dia"; Momento com voo, eixo fechado, reconstituição e Prancha com o texto real; Arquivo com eixo de décadas, filtros de magnitude e tipo, "neste lugar" e "neste dia" | Navegar pelos momentos reais e pelo arquivo em `/`. A tela antiga segue em `/?shot=...` e `/?bench=...`, para as medições |
 | 5. Reconstituição | Feito em 02/12, em sete passos (D52 a D60, plano em [etapa-5.md](etapa-5.md)): ondas pelo ak135 com a profundidade, a reconstituição em cinco capítulos com controles, o catálogo com a profundidade e a atualização mensal, o pacote com versão, o link da cena, a imagem de compartilhamento e o cartão do momento no HTML | Abrir um momento pelo link no celular e rever a cena |
 | Busca geográfica | Feita em 02/12, antes da segunda categoria (D62): países, mares e cidades pelo nome, com o Arquivo filtrado pelo lugar, o contorno do país e a costa de 300 km | Buscar "Japão" no cabeçalho de `/` |
-| 6. Opcional | Sismograma real, e o motor rodando 24 horas por dia numa VPS por duas semanas para validar a detecção ao vivo | Momentos aparecendo sozinhos, com atraso medido |
+| 6. Opcional | Sismograma real, e o motor rodando 24 horas por dia na Railway (D63) por duas semanas para validar a detecção ao vivo | Momentos aparecendo sozinhos, com atraso medido |
 
 ## Riscos
 
@@ -179,7 +179,7 @@ A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [ident
 
 ## Decisões que preciso de você
 
-1. **Motor numa VPS ainda nesta fase**, para validar a detecção ao vivo por duas semanas (cerca de €9 por mês)? Recomendo que sim, na etapa 6.
+1. **Motor no ar ainda nesta fase**, hoje na Railway em vez de uma VPS (D63), para validar a detecção ao vivo por duas semanas (cerca de US$ 5 por mês na Railway, D63)? Recomendo que sim, na etapa 6.
 2. **Só português nesta fase**, com os modelos de texto prontos para o inglês depois? Recomendo que sim.
 3. **Profundidade do arquivo:** magnitude 5 ou mais desde 2000 e 6,5 ou mais desde 1900? Recomendo que sim.
 4. **Sismograma real** dentro da fase 1 (etapa 6) ou na fase 2?

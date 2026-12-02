@@ -606,3 +606,35 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Achado no caminho:** a camada do rastro da Estação Espacial era reenviada ao deck.gl depois de descartada, quando a Estação sumia e voltava, e ele recusava. A camada agora vai como cópia nova a cada quadro.
 - **Fica de fora:** o lugar no endereço da página, estados e províncias, e os outros nomes de mares suspeitos (Mar Arábico, Mar de Andamão e Mar de Alborão), que só mudam com uma fonte brasileira.
 - **Detalhes:** [revisao/busca.md](revisao/busca.md) e ficha 5.13 em [como-funciona.md](como-funciona.md).
+
+### D63. O motor e o banco na Railway, no lugar de uma VPS
+
+- **Decisão:** sua, em 02/12/2026. O site continua na Vercel. O motor, o coletor e o PostgreSQL com PostGIS vão para a Railway, onde você já tem conta, sem VPS para contratar ou administrar.
+  - **Dois serviços:**
+    - o `motor`, do repositório, com um volume em `/data` para as capturas, o catálogo histórico e o cache do ComCat;
+    - o `PostGIS`, da imagem `postgis/postgis:17-3.7`, com as mesmas versões do banco local e um volume próprio.
+  - **A conexão** entre os dois passa pela rede privada. O HTTPS público é o da Railway.
+  - **As cópias de segurança** são as da Railway: diária e semanal nos dois volumes. O monitoramento usa as métricas e os logs da Railway, um alerta de gastos e um monitor externo no `/health`.
+  - **A configuração fica no painel,** descrita em [publicacao.md](publicacao.md). O `railway.json` foi descontinuado, e o substituto pediria uma dependência nova.
+- **O que mudou no motor:**
+  - **Onde atende:** a porta e o endereço vêm do ambiente (`PORT`, `ENGINE_HOST`).
+  - **O catálogo:** pode morar fora do repositório (`ATLAS_CATALOG_DIR`). Ele é copiado do repositório quando a pasta está vazia ou tem um catálogo mais antigo.
+  - **As rotas abertas:** `/live`, nova, serve ao healthcheck do deploy. `/health` passa a responder sem a chave, para o monitor externo. As duas só dizem se o motor, a coleta e o catálogo estão em dia.
+  - **A carga inicial:** num banco vazio, o coletor busca os últimos 30 dias antes de começar. Depois da primeira detecção, ele remonta o Arquivo se a versão gravada não for a dos métodos e dados atuais. A primeira carga e a remontagem depois de um merge deixam de ser comandos manuais.
+- **Por quê:**
+  - **Conta e familiaridade:** você já usa a Railway.
+  - **Sem servidor para administrar:** a Railway cuida do HTTPS, dos volumes, das cópias e dos reinícios.
+  - **Custo:** pelo consumo medido, cabe nos US$ 5 de uso incluídos no plano Hobby.
+- **Medido localmente, com as variáveis da Railway e um banco vazio:**
+  - **A carga inicial:** do boot ao Arquivo pronto em 50 s, com 10.747 momentos no Arquivo;
+  - **Memória do motor:** de 60 a 130 MB no dia a dia, com um pico de 510 MB por cerca de 20 s na montagem do Arquivo;
+  - **A chave:** `/live` e `/health` respondem sem ela, e `/now` pede;
+  - **Testes:** os 208 passam, com 6 novos.
+- **Custo estimado:**
+  - **O uso:** de US$ 3,50 a 5,00 por mês;
+  - **A fatura:** US$ 5, o valor do plano Hobby, enquanto o uso ficar abaixo do incluído.
+- **Fica para conferir no primeiro deploy:** o pnpm 11.24.0 e o Node 22.22.3 no build da Railway. Essa combinação não foi testada lá.
+- **Revê:**
+  - a VPS da proposta e do plano da fase 1;
+  - a parte de VPS do guia de publicação da D61;
+  - as cópias no R2. O R2 continua previsto para as imagens, os pacotes e as prévias (D52).
