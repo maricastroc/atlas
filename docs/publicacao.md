@@ -97,7 +97,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 | Root Directory | Vazio, a raiz do repositório. O motor usa `packages/` e `fixtures/` |
 | Branch | `main` |
 | Custom Build Command | `pnpm --filter @atlas/engine typecheck` |
-| Custom Start Command | `node apps/engine/src/main.ts collect`, com o Node direto, sem o pnpm na frente (D64) |
+| Custom Start Command | `node apps/engine/src/main.ts collect`, com o Node direto, sem o pnpm na frente (D65) |
 | Watch Paths | `/apps/engine/**`, `/packages/**`, `/fixtures/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/patches/**`, `/.nvmrc` |
 | Healthcheck Path | `/live` |
 | Restart Policy | Always |
@@ -118,7 +118,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 | `ATLAS_CATALOG_DIR` | `/data/catalog` |
 | `RAILPACK_NODE_VERSION` | `22.22.3`, a versão do `.nvmrc`. O `engines` da raiz é uma faixa e poderia levar a uma versão mais nova |
 | `ENGINE_USER_AGENT` | Um nome que identifique o Atlas e o endereço público, como as fontes pedem |
-| `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `ENDPOINT`, `REGION` | Referências ao bucket de cópias, como `${{atlas-backups.BUCKET}}`. Os valores ficam só na Railway (D64) |
+| `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `ENDPOINT`, `REGION` | Referências ao bucket de cópias, como `${{atlas-backups.BUCKET}}`. Os valores ficam só na Railway (D65) |
 
 **Na Vercel.**
 - **`ENGINE_URL`:** o domínio gerado do `motor`, com `https://`.
@@ -131,7 +131,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 - **No primeiro boot, com o volume vazio,** o motor copia o catálogo histórico do repositório para `/data/catalog`. Depois, mantém o mais novo entre os dois.
 - **Com o banco vazio,** ele cria as tabelas, busca os últimos 30 dias do USGS e do EMSC e começa a coletar.
-- **20 s depois de começar,** ele roda a detecção. Se o Arquivo não existe, ou foi montado com outros métodos ou outros dados de contexto, o motor o monta de novo num processo à parte, que devolve a memória ao terminar (D64). Na Railway, a montagem leva de 55 a 75 s.
+- **20 s depois de começar,** ele roda a detecção. Se o Arquivo não existe, ou foi montado com outros métodos ou outros dados de contexto, o motor o monta de novo num processo à parte, que devolve a memória ao terminar (D65). Na Railway, a montagem leva de 55 a 75 s.
 - **Por isso, depois de um merge** que muda a versão dos métodos ou dos textos, ninguém precisa rodar `pnpm engine archive`.
 - **Uma vez por mês,** ele atualiza o catálogo histórico no volume e remonta o Arquivo, também num processo à parte (D56). Na primeira vez, o cache do ComCat está vazio, e ele baixa o catálogo inteiro, cerca de 50 MB, em poucos minutos.
 - **Uma vez por dia,** ele faz a cópia de segurança no bucket (2.3).
@@ -146,7 +146,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 ### 2.3 Cópias de segurança e restauração
 
-**Por que uma rotina própria.** As cópias da Railway só existem no plano Pro: a API recusou o agendamento no Hobby em 02/12/2026. Em vez de mudar de plano, o motor faz a própria cópia num bucket da Railway, o `atlas-backups`, na região `iad` (D64).
+**Por que uma rotina própria.** As cópias da Railway só existem no plano Pro: a API recusou o agendamento no Hobby em 02/12/2026. Em vez de mudar de plano, o motor faz a própria cópia num bucket da Railway, o `atlas-backups`, na região `iad` (D65).
 
 **O que vai para o bucket, uma vez por dia:**
 
@@ -247,7 +247,7 @@ A cobrança é pelo uso de fato, por segundo.
 - **No Hobby:** cerca de US$ 12 a 13,50 por mês, contra US$ 5 sem o Atlas.
 - **No Pro:** US$ 20 por mês, enquanto o uso total ficar abaixo de US$ 20. O Pro também traz as cópias de segurança (2.3).
 
-**As três reduções de memória do motor (D64),** medidas uma de cada vez na Railway, em 02/12/2026. O protocolo foi sempre o mesmo:
+**As três reduções de memória do motor (D65),** medidas uma de cada vez na Railway, em 02/12/2026. O protocolo foi sempre o mesmo:
 1. reiniciar o motor;
 2. esperar a primeira detecção;
 3. fazer as mesmas 9 consultas que o site faz;

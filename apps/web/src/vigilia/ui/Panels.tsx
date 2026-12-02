@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ago } from "../format";
 import { BasisMark } from "../../identity/BasisMark";
-import { BASIS, KIND, NUMERALS } from "../../identity/words";
+import { BASIS, CATEGORY, KIND, NUMERALS } from "../../identity/words";
 import { magnitude } from "../format";
-import type { ArchiveMode, MomentPage, MomentSummary, RegionData } from "../data";
+import type { ArchiveMode, MomentPage, MomentSummary, PlaceResult, RegionData } from "../data";
 import { placeCount, placeKind } from "./PlaceSearch";
 
 export { KIND };
@@ -57,8 +57,8 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
     return () => observer.disconnect();
   }, [moments, onThisDay]);
   return (
-    <nav className="rail" aria-label="Momentos">
-      {moments.length > 0 && <p className="rail-title">Momentos recentes</p>}
+    <nav className="rail" aria-label={CATEGORY.recent}>
+      {moments.length > 0 && <p className="rail-title">{CATEGORY.recent}</p>}
       <ol ref={listRef}>
         {moments.map((moment, index) => (
           <li key={moment.id}>
@@ -66,7 +66,10 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[moment.kind]} · magnitude {magnitude(moment.magnitude)} · {moment.stage === "ongoing" ? "em andamento" : ago(realNow - moment.time)}
+                  <span>{KIND[moment.kind]}</span>
+                  <span>
+                    magnitude {magnitude(moment.magnitude)} · {moment.stage === "ongoing" ? "em andamento" : ago(realNow - moment.time)}
+                  </span>
                 </span>
                 <span className="rail-name">{moment.title}</span>
               </span>
@@ -75,11 +78,14 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
         ))}
         {onThisDay && (
           <li className="rail-archive">
-            <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia, ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
+            <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia em ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
               <span className="rail-numeral" aria-hidden>∗</span>
               <span className="rail-short" aria-hidden>Neste dia</span>
               <span className="rail-text">
-                <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()} · magnitude {magnitude(onThisDay.magnitude)}</span>
+                <span className="rail-kind">
+                  <span>Neste dia em {new Date(onThisDay.time).getUTCFullYear()}</span>
+                  <span>magnitude {magnitude(onThisDay.magnitude)}</span>
+                </span>
                 <span className="rail-name">{onThisDay.title}</span>
               </span>
             </button>
@@ -87,7 +93,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
         )}
       </ol>
       <button type="button" className="action rail-open" onClick={onArchive}>
-        <span className="rail-open-long">Os maiores desde 1900</span>
+        <span className="rail-open-long">Os maiores terremotos desde 1900</span>
         <span className="rail-open-short">Arquivo</span>
       </button>
     </nav>
@@ -188,7 +194,7 @@ export function Sheet({
           {nearby.length > 0 && (
             <section className="sheet-nearby" aria-labelledby="sheet-nearby-title">
               <h3 id="sheet-nearby-title">Antes, nesta área</h3>
-              <p className="sheet-nearby-note">Os maiores do Arquivo num raio de 300 km.</p>
+              <p className="sheet-nearby-note">Os maiores terremotos do Arquivo num raio de 300 km.</p>
               <ol>
                 {nearby.map((item) => (
                   <li key={item.id}>
@@ -230,13 +236,29 @@ export function Sheet({
 
 const MAGNITUDES = [6.5, 7, 7.5, 8];
 
+const monthName = (month: number) => new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, month - 1, 1));
+
 export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
   const floor = minMagnitude.toLocaleString("pt-BR");
-  if (mode.mode === "year") return `Os maiores de ${mode.year}`;
-  if (mode.mode === "day") return `Neste dia, ${mode.day} de ${new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, mode.month - 1, 1))}`;
+  if (mode.mode === "year") return `Os maiores terremotos de ${mode.year}`;
+  if (mode.mode === "day") return `Neste dia, ${mode.day} de ${monthName(mode.month)}`;
   if (mode.mode === "place") return `Num raio de 300 km de ${mode.label}`;
   if (mode.mode === "region") return mode.place.kind === "city" ? `Num raio de 300 km de ${mode.place.name}` : mode.place.name;
-  return `Os maiores desde 1900, de magnitude ${floor} ou mais`;
+  return `Os maiores terremotos desde 1900, com magnitude ${floor} ou mais`;
+}
+
+export function archiveHint(mode: ArchiveMode, minMagnitude: number): string {
+  const floor = minMagnitude.toLocaleString("pt-BR");
+  if (mode.mode === "region") return mode.year === null ? `Os maiores terremotos desde 1900, com magnitude ${floor} ou mais. Selecione um ano na linha do tempo para explorá-lo.` : `Os maiores terremotos de ${mode.year}, com magnitude ${floor} ou mais.`;
+  if (mode.mode === "place") return "Selecione outro ponto do globo para mudar o lugar.";
+  if (mode.mode === "day") return `Terremotos de magnitude ${floor} ou mais que aconteceram num ${mode.day} de ${monthName(mode.month)}, de 1900 até hoje.`;
+  return "Selecione um ponto do globo ou um ano na linha do tempo para explorar o Arquivo.";
+}
+
+function placeRule(place: PlaceResult): string {
+  if (place.kind === "country") return "Os terremotos são associados ao país da cidade de referência. Quando não há um país identificado, são associados ao país costeiro mais próximo, desde que estejam a até 300 km da costa.";
+  if (place.kind === "sea") return "Entram os terremotos com epicentro dentro dos limites deste mar, segundo o Natural Earth.";
+  return `Entram os terremotos com epicentro a até 300 km de ${place.name}.`;
 }
 
 export function ArchivePanel({
@@ -281,7 +303,6 @@ export function ArchivePanel({
   const today = new Date();
   const place = mode.mode === "region" ? mode.place : null;
   const recent = mode.mode === "region" && mode.year === null && region?.place.id === mode.place.id ? region.recent : [];
-  const floor = minMagnitude.toLocaleString("pt-BR");
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (picked) list.current?.querySelector('[data-picked="true"]')?.scrollIntoView({ block: "nearest" });
@@ -291,7 +312,7 @@ export function ArchivePanel({
       <p className="kicker">
         <span>Arquivo</span>
         {place ? <span>{placeKind(place)}</span> : <span>Catálogo do USGS desde 1900</span>}
-        {place && <span>{placeCount(place.count, place.kind === "city")}</span>}
+        {place && <span>{placeCount(place.count, place.kind === "city", false)}</span>}
       </p>
       <h1 className="arquivo-title">{archiveTitle(mode, minMagnitude)}</h1>
       {mode.mode === "region" ? (
@@ -307,9 +328,7 @@ export function ArchivePanel({
           <button type="button" className="arquivo-clear" onClick={onClearPlace}>
             Todos os lugares
           </button>
-          <span className="arquivo-hint">
-            {mode.year === null ? `Os maiores desde 1900, de magnitude ${floor} ou mais. Toque no eixo para ver um ano.` : `Os maiores de ${mode.year}, de magnitude ${floor} ou mais.`}
-          </span>
+          <span className="arquivo-hint">{archiveHint(mode, minMagnitude)}</span>
         </div>
       ) : (
       <div className="arquivo-modes" role="group" aria-label="O que mostrar">
@@ -319,10 +338,13 @@ export function ArchivePanel({
         <button type="button" className="chip" aria-pressed={mode.mode === "day"} onClick={() => onMode({ mode: "day", month: today.getMonth() + 1, day: today.getDate() })}>
           Neste dia
         </button>
-        <span className="arquivo-hint">{mode.mode === "place" ? "Toque em outro ponto do globo para mudar o lugar." : "Toque no globo para ver um lugar. Toque no eixo para ver um ano."}</span>
+        <span className="arquivo-hint">{archiveHint(mode, minMagnitude)}</span>
       </div>
       )}
       <div className="arquivo-filters" role="group" aria-label="Magnitude mínima">
+        <span className="arquivo-filters-label" aria-hidden>
+          Magnitude
+        </span>
         {MAGNITUDES.map((value) => (
           <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
             {value.toLocaleString("pt-BR")}+
@@ -330,23 +352,26 @@ export function ArchivePanel({
         ))}
       </div>
       <ol ref={list} className="arquivo-list" data-loading={loading}>
-        {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}
-        {recent.length > 0 && <li className="arquivo-section">Recentes, ao vivo</li>}
+        {failed && <li className="arquivo-empty">O Arquivo não respondeu. Tente de novo em instantes.</li>}
+        {recent.length > 0 && <li className="arquivo-section">Recentes</li>}
         {recent.map((item) => (
           <li key={item.id} className="arquivo-recent">
             <button type="button" className="rail-item" onClick={() => onOpenRecent(item)}>
               <span className="rail-numeral" aria-hidden>·</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[item.kind]} · magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, false, realNow)}
+                  <span>{KIND[item.kind]}</span>
+                  <span>
+                    magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, false, realNow)}
+                  </span>
                 </span>
                 <span className="rail-name">{item.title}</span>
               </span>
             </button>
           </li>
         ))}
-        {recent.length > 0 && <li className="arquivo-section">Desde 1900</li>}
-        {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
+        {recent.length > 0 && <li className="arquivo-section">Os maiores desde 1900</li>}
+        {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum terremoto do Arquivo com esses filtros.</li>}
         {items.map((item, index) => (
           <li key={item.id} data-picked={item.id === picked} onMouseEnter={() => onHover(item.id)} onMouseLeave={() => onHover(null)}>
             <button
@@ -361,7 +386,10 @@ export function ArchivePanel({
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[item.kind]} · magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, true, 0, item.timeZone)}
+                  <span>{KIND[item.kind]}</span>
+                  <span>
+                    magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, true, 0, item.timeZone)}
+                  </span>
                 </span>
                 <span className="rail-name">{item.title}</span>
               </span>
@@ -374,20 +402,19 @@ export function ArchivePanel({
           </li>
         ))}
       </ol>
-      {place && (
+      <details className="arquivo-about">
+        <summary>Sobre os dados</summary>
+        {place && (
+          <p className="arquivo-note">
+            <BasisMark basis="calculated" />
+            {placeRule(place)}
+          </p>
+        )}
         <p className="arquivo-note">
-          <BasisMark basis="calculated" />
-          {place.kind === "country"
-            ? "O país de cada momento é o da cidade de referência, o mesmo da linha de cima. Momentos sem país entram no país mais próximo, a até 300 km da costa."
-            : place.kind === "sea"
-              ? "Entram os momentos com epicentro dentro dos limites deste mar, pelo Natural Earth."
-              : `Entram os momentos com epicentro a até 300 km de ${place.name}.`}
+          <BasisMark basis="observed" />
+          Entre 1900 e 1972, o catálogo histórico utilizado inclui apenas terremotos de magnitude 6,5 ou superior.
         </p>
-      )}
-      <p className="arquivo-note">
-        <BasisMark basis="observed" />
-        De 1900 a 1972, o catálogo usado só tem tremores de magnitude 6,5 ou mais.
-      </p>
+      </details>
       <button type="button" className="action action-quiet" onClick={onClose}>
         Voltar para agora
       </button>

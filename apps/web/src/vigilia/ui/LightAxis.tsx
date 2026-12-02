@@ -33,6 +33,7 @@ interface Props {
   marks: AxisMark[];
   ticks: AxisTick[];
   caption: string;
+  note?: string | null;
   nowLabel: string;
   flag: string;
   flagNote?: string | null;
@@ -68,7 +69,7 @@ function shownLabels(ticks: AxisTick[], now: number | null, nowLabel: string, mi
   return shown;
 }
 
-export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment, valueTime = null }: Props) {
+export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, note = null, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment, valueTime = null }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const width = useRef(0);
@@ -150,13 +151,16 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
 
   return (
     <div className="luz">
-      <p className="luz-caption">{caption}</p>
+      <p className="luz-caption">
+        {caption}
+        {note && <span className="luz-caption-note">{note}</span>}
+      </p>
       <div ref={trackRef} className="luz-track" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
         <div
           className="luz-slider"
           role="slider"
           tabIndex={0}
-          aria-label="Eixo do tempo"
+          aria-label="Linha do tempo"
           aria-valuemin={min}
           aria-valuemax={max}
           aria-valuenow={Math.round(current.current)}

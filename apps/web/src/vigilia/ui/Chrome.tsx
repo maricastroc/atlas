@@ -3,8 +3,21 @@
 import type { Basis } from "@atlas/domain";
 import type { LonLat, Quake } from "@atlas/core";
 import { BasisMark } from "../../identity/BasisMark";
-import { BASIS } from "../../identity/words";
+import { BASIS, type Category } from "../../identity/words";
 import { ago, coordinates, lightLine, magnitude, solarClock, utcClock, utcDate } from "../format";
+
+export function CategoryLabel({ category }: { category: Category }) {
+  return (
+    <p className="categoria" data-category={category.id}>
+      <svg className="categoria-mark" viewBox="-10 -10 20 20" width="20" height="20" aria-hidden>
+        <circle r="7.5" className="categoria-halo" />
+        <circle r="5" className="categoria-ring" />
+        <circle r="1.8" className="categoria-core" />
+      </svg>
+      {category.name}
+    </p>
+  );
+}
 
 export function Wordmark({ fraction, angle, children }: { fraction: number; angle: number; children?: React.ReactNode }) {
   const r = 7;
@@ -44,7 +57,8 @@ export function Readout({ time, live, realNow, zoneLabel, zoneClock, onLive, sta
         </span>
       ) : (
         <button type="button" className="hora-state hora-back" onClick={onLive}>
-          {Math.abs(realNow - time) > 400 * 86_400_000 ? "No arquivo · voltar para agora" : "Voltar para agora"}
+          {Math.abs(realNow - time) > 400 * 86_400_000 && <span className="hora-back-where">No Arquivo · </span>}
+          Voltar para agora
         </button>
       )}
     </section>
