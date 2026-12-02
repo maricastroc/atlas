@@ -56,7 +56,6 @@ export const vigilia: Look = {
     lightsGain: 1.9,
     golden: 0.15,
     warm: [255, 168, 112],
-    cool: [26, 46, 110],
     bloom: 0.5,
     core: 0.7,
     fullNight: -0.9,

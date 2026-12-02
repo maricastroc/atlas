@@ -3,13 +3,22 @@ import type { Look } from "./maplibre/looks";
 
 export type EngineName = "maplibre";
 
+export const MARK_LIFT_M = 2000;
+
+export interface ArchiveBuffer {
+  positions: Float32Array;
+  radii: Float32Array;
+  weights?: Float32Array;
+  outline?: number;
+}
+
 export interface EngineData {
   quakes: Quake[];
   station: Orbit | null;
   tracks: SyntheticTracks | null;
   trailSeconds: number;
   nightLights: ImageBitmap;
-  archive: { positions: Float32Array; radii: Float32Array } | null;
+  archive: ArchiveBuffer | null;
 }
 
 export interface EngineFrame {
@@ -72,8 +81,9 @@ export interface GlobeEngine {
   diagnostics?(): Record<string, number>;
   setLook?(look: Look): void;
   setScene?(scene: EngineScene): void;
+  setOrbit?(visible: boolean): void;
   setQuakes?(quakes: Quake[]): void;
-  setArchive?(archive: { positions: Float32Array; radii: Float32Array } | null): void;
+  setArchive?(archive: ArchiveBuffer | null): void;
   setPadding?(padding: Padding): void;
   pick?(x: number, y: number): Pick;
   visible?(lon: number, lat: number, altitudeMeters?: number): boolean;

@@ -1,3 +1,4 @@
+export * from "./api.ts";
 export * from "./basis.ts";
 export * from "./capture.ts";
 export * from "./catalog.ts";
@@ -8,6 +9,7 @@ export * from "./describe/format.ts";
 export * from "./describe/geodata.ts";
 export * from "./history.ts";
 export * from "./describe/light.ts";
+export * from "./describe/named.ts";
 export * from "./describe/place.ts";
 export * from "./describe/plates.ts";
 export * from "./detect.ts";

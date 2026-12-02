@@ -15,6 +15,9 @@ import {
   localHistory,
   localLight,
   marineAreas,
+  NAMED_QUAKES,
+  nameNote,
+  namedQuake,
   referenceCity,
   regionName,
   momentEvents,
@@ -90,7 +93,7 @@ describe("building blocks", () => {
 
   it("names the five great quakes of the reference by the city a reader knows", () => {
     const short = (position: [number, number], magnitude: number) => spaces(describePlace(position, cities, marine, countries, magnitude).short);
-    assert.equal(short([-122.55, 37.75], 7.9), "perto de San Francisco, Estados Unidos");
+    assert.equal(short([-122.55, 37.75], 7.9), "perto de São Francisco, Estados Unidos");
     assert.equal(short([-147.34, 60.91], 9.2), "a 142 km de Anchorage, Estados Unidos");
     assert.equal(short([-72.9, -36.12], 8.8), "no mar, a 80 km de Concepción, Chile");
     assert.equal(short([142.37, 38.3], 9.1), "no mar, a 131 km de Sendai, Japão");
@@ -176,12 +179,15 @@ describe("building blocks", () => {
 describe("moment descriptions", () => {
   it("tells the Noto story with the numbers from the data", () => {
     const story = full(noto);
-    assert.equal(spaces(noto.title), "Tremor de 7,5 e réplicas a 88 km de Toyama, Japão");
-    assert.equal(noto.lede, "Segunda-feira, 1 de janeiro de 2024, às 16h10, hora local.");
+    assert.equal(spaces(noto.title), "Um grande terremoto e suas réplicas a 88 km de Toyama");
+    assert.equal(noto.country, "Japão");
+    assert.equal(spaces(noto.lede), "Até agora, foram registradas 99 réplicas de magnitude 4 ou mais. A maior teve magnitude 6,2.");
+    assert.equal(noto.facts.find((fact) => fact.id === "localTime")!.display, "Segunda-feira, 1 de janeiro de 2024, às 16h10, hora local");
+    assert.ok(!noto.highlights.some((fact) => fact.id === "aftershocks"));
     assert.match(story, /Um tremor de magnitude 5,8 tinha atingido a mesma área 4 minutos antes\./);
     assert.match(story, /as fontes registraram 99 réplicas de magnitude 4 ou mais\./);
     assert.match(story, /Desde 1900, o catálogo do USGS tem um só tremor de magnitude 7,5 ou mais num raio de 300 km, sem contar réplicas\. Foi em 1964, de magnitude 7,6\./);
-    assert.match(story, /O USGS recebeu 426 relatos de quem sentiu o tremor\./);
+    assert.match(story, /No questionário do USGS, 426 pessoas disseram ter sentido o tremor\./);
   });
 
   it("tells the Yukon and Molucca Sea stories", () => {
@@ -241,11 +247,42 @@ describe("moment descriptions", () => {
       }
       if (moment.evidence.historyCount === 0) assert.ok(none && !count, description.title);
       else assert.equal(count?.display.replace(/\./g, ""), String(moment.evidence.historyCount), description.title);
-      if (/raro/.test(description.title)) assert.ok(none && moment.reasons.includes("rare"), description.title);
+      if (/raro/.test(description.title)) assert.ok(moment.reasons.includes("rare"), description.title);
     }
   });
 
+  it("keeps the magnitude first among the card numbers and never repeats the opening or the top line", () => {
+    for (const description of all) {
+      assert.equal(description.highlights[0]!.id, "magnitude", description.title);
+      for (const fact of description.highlights.slice(1)) assert.ok(!spaces(description.lede).includes(spaces(fact.display)), `${fact.display} in "${description.lede}"`);
+      if (description.country) assert.ok(!description.title.includes(description.country), description.title);
+      assert.ok(!/^Tremor de magnitude|Vieram|de quem sentiu|deste tamanho a até/.test(`${description.title} ${description.lede}`), description.title);
+    }
+  });
+
+  it("uses the name the USGS gives to the great quakes of the archive", () => {
+    assert.equal(namedQuake({ time: Date.parse("2011-03-11T05:46:00Z"), position: [142.37, 38.3], magnitude: 9.1 })!.name, "O grande terremoto de Tōhoku");
+    assert.equal(namedQuake({ time: Date.parse("2004-12-26T00:59:00Z"), position: [95.98, 3.3], magnitude: 9.1 })!.name, "O terremoto de Sumatra-Andamã");
+    assert.equal(namedQuake({ time: Date.parse("2011-03-11T05:46:00Z"), position: [142.37, 38.3], magnitude: 7.9 }), null);
+    assert.equal(namedQuake({ time: Date.parse("2011-03-11T06:15:00Z"), position: [142.37, 38.3], magnitude: 9.1 }), null);
+  });
+
+  it("uses the Portuguese name when reliable sources support it and keeps the USGS event as the basis", () => {
+    const kanto = namedQuake({ time: Date.parse("1923-09-01T02:58:35Z"), position: [139.34, 35.27], magnitude: 7.96 })!;
+    assert.equal(kanto.name, "O grande terremoto de Kantō");
+    assert.equal(nameNote(kanto), "Nome consagrado em português, usado na Wikipédia em português e na Agência Brasil. O USGS identifica o evento iscgem911526 na tabela de terremotos significativos como Kanto, Japan.");
+    assert.equal(namedQuake({ time: Date.parse("1989-10-18T00:04:15Z"), position: [-121.88, 37.04], magnitude: 6.9 })!.name, "O terremoto de Loma Prieta");
+    assert.equal(nameNote(namedQuake({ time: Date.parse("1952-11-04T16:58:30Z"), position: [159.78, 52.62], magnitude: 9 })!), "Nome dado pelo USGS ao evento official19521104165830_30 na lista dos 20 maiores terremotos desde 1900: Kamchatka, Russia.");
+  });
+
+  it("keeps one name and one USGS event per entry", () => {
+    const names = NAMED_QUAKES.map((quake) => quake.name);
+    assert.equal(new Set(names).size, names.length);
+    assert.equal(new Set(NAMED_QUAKES.map((quake) => quake.usgsId)).size, NAMED_QUAKES.length);
+    for (const quake of NAMED_QUAKES) assert.match(quake.name, /^O (grande )?terremoto (de|do|da|das|dos) /);
+  });
+
   it("writes every date with its year, so the text does not depend on the day it is read", () => {
-    for (const description of all) assert.match(description.lede, /de \d{4}, às \d{1,2}h\d{2}(, hora local| UTC)\.$/);
+    for (const description of all) assert.match(description.facts.find((fact) => fact.id === "localTime")!.display, /de \d{4}, às \d{1,2}h\d{2}(, hora local| UTC)$/);
   });
 });

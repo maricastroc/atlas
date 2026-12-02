@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readMoment } from "../../../momentos/engine";
 import { readSheets } from "../../../momentos/fichas";
-import { BasisMark, Offline, PageFrame } from "../../../momentos/Page";
-import { BASIS, KIND, STAGE } from "../../../momentos/words";
+import { BasisMark } from "../../../identity/BasisMark";
+import { Offline, PageFrame } from "../../../momentos/Page";
+import { BASIS, KIND, STAGE } from "../../../identity/words";
 
 export const dynamic = "force-dynamic";
 
@@ -58,7 +59,7 @@ export default async function MomentPage({ params }: Props) {
             <div key={fact.id}>
               <dt>{fact.display}</dt>
               <dd>
-                <BasisMark basis={fact.basis} />
+                <BasisMark hidden basis={fact.basis} />
                 {fact.label}
               </dd>
             </div>
@@ -69,7 +70,7 @@ export default async function MomentPage({ params }: Props) {
             <p key={paragraph.text}>
               <span className="momento-bases" aria-label={paragraph.bases.map((basis) => BASIS[basis]).join(", ")}>
                 {paragraph.bases.map((basis) => (
-                  <BasisMark key={basis} basis={basis} />
+                  <BasisMark hidden key={basis} basis={basis} />
                 ))}
               </span>
               {paragraph.text}
@@ -81,7 +82,7 @@ export default async function MomentPage({ params }: Props) {
           <p className="basis-legend">
             {bases.map((basis) => (
               <span key={basis}>
-                <BasisMark basis={basis} />
+                <BasisMark hidden basis={basis} />
                 {BASIS[basis]}
               </span>
             ))}
@@ -89,7 +90,7 @@ export default async function MomentPage({ params }: Props) {
           <ul className="momento-notas">
             {notes.map((note) => (
               <li key={note.detail}>
-                <BasisMark basis={note.basis} />
+                <BasisMark hidden basis={note.basis} />
                 <span>
                   <b>{note.title.charAt(0).toUpperCase() + note.title.slice(1)}.</b> {note.detail}
                 </span>

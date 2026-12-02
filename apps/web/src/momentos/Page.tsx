@@ -33,7 +33,3 @@ export function Offline() {
     </section>
   );
 }
-
-export function BasisMark({ basis }: { basis: "observed" | "calculated" | "approximate" }) {
-  return <i className={`basis basis-${basis}`} aria-hidden />;
-}

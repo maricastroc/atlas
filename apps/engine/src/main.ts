@@ -5,7 +5,8 @@ import { normalizeEmsc, normalizeUsgs, type Capture } from "@atlas/domain";
 import { buildArchive, liveStart, saveArchive } from "./archive.ts";
 import { createCollector } from "./collect.ts";
 import { config } from "./config.ts";
-import { connect, holdLock, loadCatalog, migrate, readStatus, reset, storedCaptureLines, storedRevisionLines, type Db, type Lock } from "./db.ts";
+import { connect, holdLock, lastSuccesses, loadCatalog, migrate, readStatus, reset, storedCaptureLines, storedRevisionLines, type Db, type Lock } from "./db.ts";
+import { collectionHealth } from "./health.ts";
 import { detectIn, loadContextData, planDetection, runDetection, type DetectionPlan } from "./detection.ts";
 import { serve } from "./http.ts";
 import { ingestCapture } from "./pipeline.ts";
@@ -79,7 +80,18 @@ async function main(): Promise<number> {
       for (const source of status.bySource) console.log(`  ${source.source.padEnd(6)} ${String(source.observations).padStart(6)} events, latest at ${source.latestEvent ?? "none"}`);
       console.log(`captures   ${status.captures}, recorded days: ${(await recordedDays(config.dataDir)).join(", ") || "none"}`);
       for (const endpoint of status.endpoints) console.log(`  ${`${endpoint.source}:${endpoint.endpoint}`.padEnd(16)} ${String(endpoint.captures).padStart(6)} captures, last ${endpoint.lastStatus} at ${endpoint.lastFetchedAt}`);
-      return 0;
+      const health = collectionHealth(await lastSuccesses(db), Date.now());
+      const late = health.endpoints.filter((endpoint) => endpoint.late);
+      if (!late.length) {
+        console.log("collection up to date");
+        return 0;
+      }
+      console.log("COLLECTION LATE");
+      for (const endpoint of late) {
+        const age = endpoint.lastSuccess === null ? "never succeeded" : `last success ${Math.round((Date.now() - endpoint.lastSuccess) / 60_000)} min ago`;
+        console.log(`  ${endpoint.endpoint.padEnd(16)} ${age}, late after ${Math.round(endpoint.lateAfterMs / 60_000)} min`);
+      }
+      return 1;
     }
     if (command === "report") {
       await migrate(db, config.migrationsDir);

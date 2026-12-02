@@ -19,7 +19,7 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | Comando | O que faz |
 |---|---|
 | `pnpm engine collect --once` | Busca cada endereço uma vez e sai |
-| `pnpm engine status` | Quantos eventos, revisões e capturas há, e a última busca de cada endereço |
+| `pnpm engine status` | Quantos eventos, revisões e capturas há, a última busca de cada endereço e, no fim, se a coleta está em dia. Com algum endereço atrasado, lista os atrasados e sai com código 1 (D50) |
 | `pnpm engine replay` | Refaz o catálogo só a partir das capturas gravadas, sem banco, e mostra a assinatura. Aceita `--from=AAAA-MM-DD` e `--to=AAAA-MM-DD` |
 | `pnpm engine verify` | Compara o banco com o replay das capturas em três partes: catálogo, lista de capturas e lista de revisões. Sai com erro se alguma for diferente |
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
@@ -30,6 +30,8 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `pnpm engine report` | Escreve a lista de 30 dias para revisão, sem gravar nada. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo (caminho absoluto, porque o comando roda dentro de `apps/engine`) |
 | `pnpm engine migrate` | Só aplica as migrações |
 | `pnpm db:down` | Desliga o banco. Os dados ficam no volume `atlas-db` |
+
+**Leituras que resistem a uma queda do banco.** As leituras (`select`) tentam de novo até 4 vezes, com espera de 0,5, 1 e 1,5 s, quando a conexão cai ou o Postgres está em recuperação. As escritas nunca são repetidas (D49).
 
 **Um escritor por vez.** `collect`, `detect`, `backfill` e `rebuild` seguram uma trava no Postgres (`pg_try_advisory_lock`). Se um deles estiver rodando, os outros avisam e saem. `archive` tem a sua própria trava. `report`, `verify`, `status` e `serve` só leem.
 
@@ -97,7 +99,7 @@ De onde vêm os números de contexto:
 | Dado | Arquivo | Origem |
 |---|---|---|
 | Raridade e histórico do lugar | `fixtures/usgs/history.json.gz` | 296.933 tremores do catálogo do USGS: 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026. As réplicas saem na carga, pelo mesmo agrupamento dos momentos. Refeito por `node scripts/context-data.ts history` |
-| Cidades e população | `fixtures/geonames/cities15000.json` | 31.804 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0), sem bairros, distritos nem lugares abandonados. Refeito por `node scripts/context-data.ts cities` |
+| Cidades e população | `fixtures/geonames/cities15000.json` | 31.803 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0), sem bairros, distritos nem lugares abandonados, e sem a entrada 11250625, uma cópia de Arifwala posta no Baluchistão (D45). Refeito por `node scripts/context-data.ts cities` |
 
 ## O texto de cada momento
 
@@ -107,7 +109,8 @@ O texto sai de `describeMoment`, em `packages/domain`. Primeiro são calculados 
 
 | O que o texto diz | Base | De onde vem |
 |---|---|---|
-| Magnitude, profundidade, réplicas de magnitude 4 ou mais (4,5 ou 6,5 no Arquivo, conforme a época), relatos de quem sentiu, indicador de tsunami | Observado | USGS e EMSC |
+| Magnitude, profundidade, réplicas de magnitude 4 ou mais (4,5 ou 6,5 no Arquivo, conforme a época), pessoas que disseram ter sentido, indicador de tsunami | Observado | USGS e EMSC |
+| Título, abertura e linha de cima: o fato principal, a característica mais interessante que o título não diz e o país, sem repetir uma peça na outra. Nomes consagrados só quando o USGS dá nome ao evento | Calculado | Fatos do próprio texto. Regra em [como-funciona.md](como-funciona.md), 4.10 |
 | Onde fica: no título, a cidade de referência, a de maior população dividida pelo quadrado da distância, a até 50, 100 ou 200 km e depois até 300 km; no mar longe de cidades, a região que a fonte manda, traduzida, ou o mar; na frase, a cidade mais próxima no mesmo país | Calculado | GeoNames, países e mares do Natural Earth, região Flinn-Engdahl das fontes |
 | Data com o ano e hora local, ou UTC no mar longe de cidades | Calculado | Fuso da cidade de referência |
 | Quantos tremores de magnitude igual ou maior houve num raio de 300 km, sem contar réplicas, e o último, ou que não houve nenhum, só nos anos em que o catálogo é completo. É a mesma busca da raridade | Calculado | Catálogo do USGS: magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026 |
@@ -123,7 +126,8 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 | Leitura | O que traz |
 |---|---|
-| `GET /now?month=M&day=D` | Tremores das últimas 27 horas, já juntando as fontes; os momentos do destaque das últimas 24 horas; e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
+| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50) |
+| `GET /now?month=M&day=D` | Tremores de magnitude 2,5 ou mais das últimas 27 horas, já juntando as fontes; os momentos atuais (tremor principal nas últimas 24 horas, ou sequência com tremor nas últimas 48 horas); o resumo das últimas 24 horas exatas (`day`: quantos, quantos de 4,5 ou mais e onde foi o maior); a hora da última busca bem-sucedida no USGS ou no EMSC (`collectedAt`); e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
 | `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota. Pode ficar em cache por uma hora, com `etag` pela versão do Arquivo |
 | `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km) |

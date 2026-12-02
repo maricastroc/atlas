@@ -325,3 +325,132 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - A subducção sem limite trocava a falha de Mendocino por uma fossa a 59 km. Com 25 km, mudam 15 dos 329 tremores rasos do mês, quase todos empates.
 - **Fica como limite:** o tipo vem do modelo, e erra na Turquia em 2023 e no sul da China.
 - **Detalhes:** ficha 4.9 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: títulos e aberturas
+
+### D43. Cada peça do cartão diz uma coisa só, e a magnitude fica sempre à vista
+
+- **Decisão:** a linha de cima diz o tipo, a data e o país. O título diz o fato principal e o lugar, sem magnitude e sem país, em até duas linhas. A abertura diz a característica mais interessante que o título não disse, e não a data e a hora. Os números do cartão começam sempre pela magnitude e não repetem a abertura. Os grandes terremotos usam o nome que o USGS dá ao evento. O cartão passa a ter `min(44vw, 720px)` de largura nas telas largas.
+- **Por quê:** os títulos eram mecânicos e repetiam o lugar da linha de cima (R3). Toda abertura falava da hora ou da luz (R4). Com a magnitude fora do título, ela precisa continuar visível em todos os tamanhos, inclusive onde a fileira de números some.
+- **Aprovado:** em duas rodadas de proposta, com as palavras de tamanho ligadas a faixas objetivas (abaixo de 6, de 6 a 6,9, a partir de 7), os nomes "do Alasca" e "de Sumatra-Andamã", e a largura A.
+- **Medido:** os 4.707 títulos cabem em duas linhas de 1024 a 1920 px de largura. No Safari, Agora a 60 quadros por segundo e Arquivo a 59.
+- **Detalhes:** ficha 4.10 em [como-funciona.md](como-funciona.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: elementos gráficos (R12)
+
+### D44. Menos elementos, cada um com nome e finalidade
+
+- **Decisão:**
+  - A órbita da Estação Espacial aparece só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome.
+  - O véu azul do crepúsculo sai da Vigília.
+  - Na reconstituição, a linha do cartão diz só o que os pontos que acendem são e que a chegada é estimada: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas", com a marca de reconstrução aproximada. As distâncias das ondas ficam só nos anéis do globo.
+  - As marcas de base continuam.
+  - O "Como ler" fica para depois.
+- **Por quê:** avaliados como por quem abre o Atlas pela primeira vez, a linha inteira da órbita cruzava o texto e não dizia o que era, o véu parecia defeito e a linha da reconstituição repetia os anéis em código. As chegadas às estações são calculadas pela tabela aproximada de tempos de percurso, não observadas, e o texto antigo não dizia isso.
+- **Aprovado:** com capturas comparativas da interface real, em [revisao/r12-elementos-graficos.md](revisao/r12-elementos-graficos.md).
+- **Medido:** Safari a 59,8 e 58,9 quadros por segundo, depois da mudança.
+- **Pendente antes da publicação:** a emenda em 180° (D36) e os anéis da onda que às vezes aparecem quebrados.
+
+## 2026-12-01 · Revisão da fase 1, onda 3: usabilidade
+
+### D45. Texto legível sobre qualquer terra, nenhuma letra abaixo de 12 px e um Arquivo com hierarquia
+
+- **Decisão:**
+  - Todo texto da Vigília leva um halo escuro e difuso. O véu continua como estava.
+  - Nenhum texto fica abaixo de 12 px. A legenda dos números vai a 15 px, e as legendas apagadas passam de 46% para 62% de opacidade.
+  - A coluna do Arquivo passa a ter até 560 px, ou 40% da tela, e perde o filtro de tipo. O enquadramento do globo acompanha a coluna.
+  - As marcas do Arquivo ganham tamanho e brilho pela magnitude. Os maiores ficam por baixo, com preenchimento leve, e todas levam um contorno escuro.
+  - No celular, o nome da base fica sempre ao lado da legenda do número. No computador, aparece ao passar o cursor.
+  - A entrada 11250625 do GeoNames, uma cópia de Arifwala posta no Baluchistão, sai das cidades.
+- **Por quê:**
+  - **Contraste.** De dia sobre deserto, a abertura caía para 2,8:1 e a legenda dos números para 2,7:1. O halo resolve sem escurecer a fotografia, que o véu escureceria.
+  - **Tamanho.** A Archivo Narrow em maiúsculas espaçadas mal passava de 7 px de altura em 10,5 px.
+  - **Coluna.** A coluna tinha três fileiras de botões e cabiam quatro itens. O filtro de tipo era um detalhe do método que esvaziava o globo sem aviso.
+  - **Marcas.** Os anéis eram iguais: entre um tremor de 7,0 e um de 9,1, a diferença era de 6 px de raio.
+- **Recusado:** o diâmetro do círculo como comprimento aproximado da ruptura. Aumenta a sobreposição e pode ser lido como área afetada. Pode voltar na visualização de um terremoto só, onde dá para explicar.
+- **Aprovado:** com capturas comparativas da interface real, em [revisao/usabilidade.md](revisao/usabilidade.md).
+- **Medido:** no pior caso, dia sobre deserto, o pior contraste de cada grupo de texto passou de 2,7 a 4,7:1 para 5,7 a 11:1. Nenhum texto abaixo de 12 px. Safari a 59,8 quadros por segundo em Agora e 58,6 no Arquivo.
+- **Corrigido de passagem:** as marcas do Arquivo gravavam profundidade e escondiam pedaços umas das outras. É a próxima hipótese para os anéis quebrados da reconstituição.
+
+## 2026-12-01 · Revisão da fase 1, onda 3: o Arquivo (R13)
+
+### D46. O Arquivo abre onde a lista está, e a lista e o globo mostram a mesma coisa
+
+- **Decisão:**
+  - **Abertura.** O globo abre no centro que mostra mais itens da lista, com peso maior para os primeiros, e vira de novo quando a lista muda. No modo lugar, fica onde a pessoa tocou.
+  - **Numerais.** Os da lista aparecem no globo e chegam em ordem, de I a XII. Quando dois ficam a menos de 34 px, o de baixo na lista mostra só o anel.
+  - **Cursor e foco.** Destacam o item e o anel, sem mover a câmera.
+  - **Localizar e abrir.** Clique, toque ou Enter localiza: destaca e vira o globo. "Ver o momento" abre. Esc limpa.
+  - **O que o globo mostra.** Só o que o título descreve. O eixo das décadas destaca os resultados e apaga o resto.
+  - **Celular.** O globo fica mais distante no Arquivo.
+- **Por quê:** o Arquivo abria onde Agora estava. Às 17h50 UTC, era a África, sem nenhum dos doze da lista à vista e sem numerais no globo. Em "Neste dia", a lista tinha um tremor e o globo, 3.680.
+- **Recusado:** girar a câmera ao passar o cursor, que move o globo sem querer. O botão "Ver no globo" em cada linha, que no celular cobria a data. O resto do catálogo como contexto apagado no globo, que quase não aparecia de dia e pedia explicação.
+- **Movimento reduzido:** voos instantâneos e numerais sem sequência.
+- **Medido:** Safari a 60 quadros por segundo no Arquivo e 59,9 em Agora.
+- **Detalhes:** [revisao/r13-arquivo.md](revisao/r13-arquivo.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: celular (R17)
+
+### D47. Nada sai da tela nem se sobrepõe no celular, e o Arquivo cabe acima do painel
+
+- **Decisão:**
+  - **Rótulos nas bordas.** A hora do eixo e os nomes das ondas viram para o lado de dentro quando sairiam da tela. As horas do eixo que encostariam em "AGORA" ou na borda perdem o rótulo, e a marca continua.
+  - **Relógio.** Fica em 12 px abaixo de 400 px de largura.
+  - **Telas baixas (até 500 px).** O título fica menor, a abertura sai e o cartão ganha a altura e a largura que precisa. Na horizontal, a fileira compacta de momentos vai para a linha do cabeçalho.
+  - **Fileira compacta.** O chip "∗" passa a dizer "Neste dia".
+  - **Arquivo no celular.** O globo é dimensionado para caber entre o relógio e o painel, uns 286 px num iPhone, e os anéis diminuem na mesma proporção, até 55%. Ajustado na aprovação: a primeira versão tinha deixado o globo e os anéis menores pequenos e apagados demais.
+  - **Área segura.** A interface fica dentro da área segura do aparelho.
+  - **Giro do aparelho.** Ao girar, o globo volta ao enquadramento da cena.
+- **Por quê:** em 360 px o nome encostava no relógio. A hora, os nomes das ondas e os minutos da reconstituição saíam da tela. Deitado, o cartão perdia os números e os botões. No Arquivo, o globo ficava atrás do cabeçalho e os anéis formavam manchas brancas.
+- **Medido:** nenhum texto fora da tela em 390 e 360 px. Safari a 60 e 59 quadros por segundo.
+- **Detalhes:** [revisao/r17-celular.md](revisao/r17-celular.md).
+
+## 2026-12-01 · Revisão da fase 1, onda 3: a primeira impressão em Agora (R14)
+
+### D48. Agora fala do presente, e o globo abre nele
+
+- **Decisão:**
+  - **A manchete é sempre atual.** É o momento atual mais relevante: tremor principal nas últimas 24 horas, ou sequência e enxame com tremor nas últimas 48 horas, conferido a cada pedido. O "Neste dia" fica só na coluna ao lado.
+  - **Dia calmo.** Sem momento atual e com as fontes em dia, a manchete é "N tremores registrados nas últimas 24 horas", com o critério e as fontes na linha de cima, o lugar do maior e a contagem dos de 4,5 ou mais na mesma janela.
+  - **Fontes atrasadas.** Se a última busca bem-sucedida no USGS ou no EMSC passou de 15 minutos, a tela diz que os registros estão atrasados, e não que o dia está calmo.
+  - **Câmera.** Abre no acontecimento em destaque uma vez, quando os dados chegam, se a pessoa ainda não mexeu no globo. Atualizações nunca movem a câmera. Sem momento atual, a abertura continua na linha do anoitecer. Isso fecha a decisão 7.
+  - **Textos.** "Abrir o arquivo" vira "Os maiores desde 1900" ("Arquivo" no celular). A legenda do eixo diz "Tremores de magnitude 3,5 ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem", e o corte do eixo passou de 3,6 para 3,5.
+- **Por quê:** avaliada por quem nunca ouviu falar do Atlas, a tela abria com um terremoto de 1928 como manchete e "Nenhum momento nas últimas 24 horas" ao lado. Enquanto isso, uma sequência de 7,4 seguia ativa no Mar de Bering, fora da janela de 24 horas porque tinha começado 40 horas antes. O globo olhava para a Europa à noite.
+- **Medido:** a janela do dia calmo é testada nas bordas. No Chrome do projeto, Agora e Arquivo a 60 quadros por segundo.
+- **Fica para o R19:** o coletor ficou 29 horas parado sem ninguém saber. O aviso a quem mantém o motor e a marca de fonte atrasada também no cartão de um momento entram no R19.
+- **Detalhes:** [revisao/r14-primeira-impressao.md](revisao/r14-primeira-impressao.md).
+
+## 2026-12-01 · Revisão da fase 1: defeitos de antes da publicação
+
+### D49. Marcas acima da superfície, emenda consertada na imagem e leituras que resistem a uma queda do banco
+
+- **Decisão:**
+  - **Marcas.** As marcas dos tremores, os anéis das ondas e as marcas do Arquivo não gravam profundidade e ficam 2 km acima da superfície do globo.
+  - **Emenda.** A camada do dia passa por um protocolo próprio que cobre a faixa escura no fim dos ladrilhos que terminam em 180°.
+  - **Banco.** No motor, as leituras tentam de novo até 4 vezes quando a conexão cai ou o banco está em recuperação. As escritas nunca são repetidas.
+- **Por quê:** os anéis quebrados vinham das marcas escondendo umas às outras e disputando profundidade com a superfície. A emenda vem das próprias imagens da NASA, com uma faixa sem dado que dobra de largura a cada zoom. A queda do motor vinha de um reinício de 4 s do Postgres.
+- **Prancha (escolha sua):** a câmera chega ao enquadramento, o globo espera os ladrilhos por até 1,2 s e só então mistura as cores. O relevo do papel aparece em 300 ms quando chega atrasado, porque, sem cache, os ladrilhos levam de 3 a 5 s.
+- **Hora no mar:** sem cidade de referência perto, a tela mostra a hora em UTC, como a descrição já fazia, e não chama de hora local.
+- **Detalhes:** [revisao/defeitos.md](revisao/defeitos.md).
+
+## 2026-12-01 · Revisão da fase 1: coletor parado (R19, parte da coleta)
+
+### D50. A coleta atrasada é dita para quem mantém o motor e para quem olha a tela
+
+- **Decisão:** um endereço da coleta está atrasado quando a última busca bem-sucedida passou de três intervalos dele, com um mínimo de 15 minutos. O motor expõe isso em `GET /health` (200 ou 503) e no fim de `pnpm engine status`, que sai com código 1 quando há atraso. Na tela, com os registros atrasados, o relógio troca o "● Agora" por "Últimos registros há N", também quando há um momento atual.
+- **Por quê:** o coletor ficou 29 horas parado sem aviso, e a tela continuava dizendo "Agora".
+- **O resto do R19** (`verify` das revisões e capturas, `report` só de leitura, `rebuild` sem tocar nos momentos e a trava de um escritor por vez) já estava feito num commit anterior desta revisão (`d2d991b`) e foi conferido no banco local. O R19 está completo.
+- **Detalhes:** [revisao/r19-coleta.md](revisao/r19-coleta.md).
+
+## 2026-12-01 · Revisão da fase 1: opcionais da onda 3
+
+### D51. Nomes consagrados com base no USGS, Prancha que se folheia com volta, e sem ícones de tipo
+
+- **Decisão:**
+  - **Nomes (O1).** 49 tremores do Arquivo levam o nome consagrado. Os 20 maiores desde 1900 e os de 3 mil mortes ou mais são o ponto de partida, sem ser critério excludente: Loma Prieta e Northridge entraram por serem historicamente reconhecidos. O USGS identifica cada evento. O nome em português vale quando fontes confiáveis o sustentam, como em "O grande terremoto de Kantō", "O terremoto de Haiyuan", "O terremoto do México de 1985" e "O terremoto de Mianmar de 2025". A nota do nome declara a fonte.
+  - **Antes, nesta área (O2).** O fim da Prancha mostra os três maiores momentos do Arquivo num raio de 300 km, anteriores ao momento aberto. Tocar num deles folheia a Prancha. "Prancha anterior", no topo, e o voltar do navegador refazem o percurso para trás sem sair da Prancha.
+  - **Ícones (O3).** Os ícones dos tipos de momento não voltam. O rótulo basta, e o globo já desenha o padrão de cada tipo.
+- **Por quê:** os nomes são como o público conhece os grandes terremotos, e o Arquivo tinha só quatro. A Prancha passa a contar a história sísmica de uma região a partir de qualquer momento, inclusive um em andamento. Os ícones se repetiam em quase toda linha e liam como outra coisa.
+- **Medido:** os 49 nomes casam com um momento do Arquivo. No Chrome sem janela, Agora e Arquivo a 60 quadros por segundo.
+- **Detalhes:** [revisao/opcionais.md](revisao/opcionais.md).
+

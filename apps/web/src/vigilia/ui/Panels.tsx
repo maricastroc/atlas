@@ -1,26 +1,28 @@
 "use client";
 
+import { angularDistance, DEG, EARTH_RADIUS_KM, type LonLat } from "@atlas/core";
 import type { Basis, Fact, MomentKind } from "@atlas/domain";
 import Link from "next/link";
-import { ago } from "../../estudo/format";
-import { BasisMark } from "../../estudo/ui/Chrome";
+import { useEffect, useRef } from "react";
+import { ago } from "../format";
+import { BasisMark } from "../../identity/BasisMark";
+import { BASIS, KIND, NUMERALS } from "../../identity/words";
+import { magnitude } from "../format";
 import type { ArchiveMode, MomentPage, MomentSummary } from "../data";
 
-export const KIND: Record<MomentKind, string> = { notable: "Notável", sequence: "Sequência", swarm: "Enxame" };
-const BASIS: Record<Basis, string> = { observed: "Observado", calculated: "Calculado", approximate: "Reconstrução aproximada" };
-const NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+export { KIND };
 export const numeral = (index: number) => NUMERALS[index] ?? String(index + 1);
 
 const dateLabel = (time: number, timeZone: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone }).format(time).replace(/\./g, "").replace(/ de /g, " ");
 export const whenLabel = (time: number, archive: boolean, realNow: number, timeZone = "UTC") => (archive ? dateLabel(time, timeZone) : ago(realNow - time));
 
-export function Kicker({ kind, time, archive, place, realNow, timeZone }: { kind: MomentKind; time: number; archive: boolean; place: string; realNow: number; timeZone?: string }) {
+export function Kicker({ kind, time, archive, country, realNow, timeZone }: { kind: MomentKind; time: number; archive: boolean; country: string | null; realNow: number; timeZone?: string }) {
   return (
     <p className="kicker">
       <span>{archive ? "Arquivo" : KIND[kind]}</span>
       {archive && <span>{KIND[kind]}</span>}
       <span>{whenLabel(time, archive, realNow, timeZone)}</span>
-      <span>{place}</span>
+      {country && <span>{country}</span>}
     </p>
   );
 }
@@ -32,8 +34,9 @@ export function Highlights({ facts }: { facts: Fact[] }) {
         <li key={fact.id}>
           <b>{fact.display}</b>
           <span>
-            <BasisMark basis={fact.basis} />
+            <BasisMark basis={fact.basis} hidden />
             {fact.label}
+            <em className="basis-name"> · {BASIS[fact.basis].toLowerCase()}</em>
           </span>
         </li>
       ))}
@@ -44,7 +47,7 @@ export function Highlights({ facts }: { facts: Fact[] }) {
 export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive }: { moments: MomentSummary[]; onThisDay: MomentSummary | null; activeId: string | null; realNow: number; onOpen: (moment: MomentSummary) => void; onArchive: () => void }) {
   return (
     <nav className="rail" aria-label="Momentos">
-      <p className="rail-title">{moments.length ? "Momentos das últimas 24 horas" : "Nenhum momento nas últimas 24 horas"}</p>
+      {moments.length > 0 && <p className="rail-title">Momentos recentes</p>}
       <ol>
         {moments.map((moment, index) => (
           <li key={moment.id}>
@@ -52,7 +55,7 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[moment.kind]} · {ago(realNow - moment.time)}
+                  {KIND[moment.kind]} · magnitude {magnitude(moment.magnitude)} · {moment.stage === "ongoing" ? "em andamento" : ago(realNow - moment.time)}
                 </span>
                 <span className="rail-name">{moment.title}</span>
               </span>
@@ -63,8 +66,9 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
           <li className="rail-archive">
             <button type="button" className="rail-item" aria-current={onThisDay.id === activeId} aria-label={`Neste dia, ${new Date(onThisDay.time).getUTCFullYear()}: ${onThisDay.title}`} onClick={() => onOpen(onThisDay)}>
               <span className="rail-numeral" aria-hidden>∗</span>
+              <span className="rail-short" aria-hidden>Neste dia</span>
               <span className="rail-text">
-                <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()}</span>
+                <span className="rail-kind">Neste dia · {new Date(onThisDay.time).getUTCFullYear()} · magnitude {magnitude(onThisDay.magnitude)}</span>
                 <span className="rail-name">{onThisDay.title}</span>
               </span>
             </button>
@@ -72,7 +76,8 @@ export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive 
         )}
       </ol>
       <button type="button" className="action rail-open" onClick={onArchive}>
-        Abrir o arquivo
+        <span className="rail-open-long">Os maiores desde 1900</span>
+        <span className="rail-open-short">Arquivo</span>
       </button>
     </nav>
   );
@@ -90,7 +95,35 @@ function groupedNotes(facts: Fact[]) {
   return [...groups].map(([detail, group]) => ({ detail, basis: group.basis, title: group.labels.join(", ") }));
 }
 
-export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | null; open: boolean; realNow: number; onClose: () => void }) {
+export interface PlateStep {
+  id: string;
+  title: string;
+  time: number;
+  timeZone: string;
+}
+
+const yearOf = (time: number, timeZone: string) => new Intl.DateTimeFormat("pt-BR", { year: "numeric", timeZone }).format(time);
+const nearbyKm = (from: LonLat, to: LonLat) => `${(Math.max(10, Math.round((angularDistance(from, to) * DEG * EARTH_RADIUS_KM) / 10) * 10)).toLocaleString("pt-BR")} km`;
+
+export function Sheet({
+  page,
+  open,
+  realNow,
+  nearby,
+  previous,
+  onNearby,
+  onPrevious,
+  onClose,
+}: {
+  page: MomentPage | null;
+  open: boolean;
+  realNow: number;
+  nearby: MomentSummary[];
+  previous: PlateStep | null;
+  onNearby: (moment: MomentSummary) => void;
+  onPrevious: () => void;
+  onClose: () => void;
+}) {
   const description = page?.description;
   return (
     <aside className="sheet" data-atlas-theme="prancha" data-open={open} aria-hidden={!open} inert={!open}>
@@ -103,7 +136,17 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               Voltar ao globo
             </button>
           </header>
-          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} place={description.place} realNow={realNow} timeZone={description.timeZone} />
+          {previous && (
+            <button type="button" className="sheet-previous" onClick={onPrevious} tabIndex={open ? 0 : -1}>
+              <span className="sheet-previous-label">
+                <span aria-hidden>← </span>Prancha anterior
+              </span>
+              <span className="sheet-previous-name">
+                <span className="nearby-year">{yearOf(previous.time, previous.timeZone)}</span> {previous.title}
+              </span>
+            </button>
+          )}
+          <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} country={description.country ?? null} realNow={realNow} timeZone={description.timeZone} />
           <h2 className="sheet-title" tabIndex={-1}>
             {description.title}
           </h2>
@@ -131,6 +174,25 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               </div>
             ))}
           </dl>
+          {nearby.length > 0 && (
+            <section className="sheet-nearby" aria-labelledby="sheet-nearby-title">
+              <h3 id="sheet-nearby-title">Antes, nesta área</h3>
+              <p className="sheet-nearby-note">Os maiores do Arquivo num raio de 300 km.</p>
+              <ol>
+                {nearby.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => onNearby(item)} tabIndex={open ? 0 : -1}>
+                      <span className="nearby-year">{yearOf(item.time, item.timeZone)}</span>
+                      <span className="nearby-name">{item.title}</span>
+                      <span className="nearby-meta">
+                        magnitude {magnitude(item.magnitude)} · a {nearbyKm(page.moment.anchor.position, item.position)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <ul className="sheet-notes sheet-sources">
             {groupedNotes(description.facts).map((note) => (
               <li key={note.detail}>
@@ -156,8 +218,6 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
 }
 
 const MAGNITUDES = [6.5, 7, 7.5, 8];
-const KINDS: (MomentKind | null)[] = [null, "notable", "sequence"];
-const KIND_FILTER: Record<string, string> = { all: "Todos", notable: "Notáveis", sequence: "Sequências", swarm: "Enxames" };
 
 export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
   const floor = minMagnitude.toLocaleString("pt-BR");
@@ -170,29 +230,37 @@ export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
 export function ArchivePanel({
   mode,
   minMagnitude,
-  kind,
   items,
   loading,
   failed,
   onMode,
   onMagnitude,
-  onKind,
   onOpen,
   onClose,
+  hovered,
+  picked,
+  onHover,
+  onPick,
 }: {
   mode: ArchiveMode;
   minMagnitude: number;
-  kind: MomentKind | null;
   items: MomentSummary[];
   loading: boolean;
   failed: boolean;
   onMode: (mode: ArchiveMode) => void;
   onMagnitude: (value: number) => void;
-  onKind: (value: MomentKind | null) => void;
   onOpen: (moment: MomentSummary) => void;
   onClose: () => void;
+  hovered: string | null;
+  picked: string | null;
+  onHover: (id: string | null) => void;
+  onPick: (moment: MomentSummary) => void;
 }) {
   const today = new Date();
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (picked) list.current?.querySelector('[data-picked="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
   return (
     <section className="arquivo-panel">
       <p className="kicker">
@@ -209,36 +277,40 @@ export function ArchivePanel({
         </button>
         <span className="arquivo-hint">{mode.mode === "place" ? "Toque em outro ponto do globo para mudar o lugar." : "Toque no globo para ver um lugar. Toque no eixo para ver um ano."}</span>
       </div>
-      <div className="arquivo-filters">
-        <div role="group" aria-label="Magnitude mínima">
-          {MAGNITUDES.map((value) => (
-            <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
-              {value.toLocaleString("pt-BR")}+
-            </button>
-          ))}
-        </div>
-        <div role="group" aria-label="Tipo de momento">
-          {KINDS.map((value) => (
-            <button key={value ?? "all"} type="button" className="chip" aria-pressed={kind === value} onClick={() => onKind(value)}>
-              {KIND_FILTER[value ?? "all"]}
-            </button>
-          ))}
-        </div>
+      <div className="arquivo-filters" role="group" aria-label="Magnitude mínima">
+        {MAGNITUDES.map((value) => (
+          <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
+            {value.toLocaleString("pt-BR")}+
+          </button>
+        ))}
       </div>
-      <ol className="arquivo-list" data-loading={loading}>
+      <ol ref={list} className="arquivo-list" data-loading={loading}>
         {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}
         {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
         {items.map((item, index) => (
-          <li key={item.id}>
-            <button type="button" className="rail-item" onClick={() => onOpen(item)}>
+          <li key={item.id} data-picked={item.id === picked} onMouseEnter={() => onHover(item.id)} onMouseLeave={() => onHover(null)}>
+            <button
+              type="button"
+              className="rail-item"
+              data-hover={item.id === hovered || item.id === picked}
+              aria-expanded={item.id === picked}
+              onFocus={() => onHover(item.id)}
+              onBlur={() => onHover(null)}
+              onClick={() => onPick(item)}
+            >
               <span className="rail-numeral" aria-hidden>{numeral(index)}</span>
               <span className="rail-text">
                 <span className="rail-kind">
-                  {KIND[item.kind]} · {whenLabel(item.time, true, 0, item.timeZone)}
+                  {KIND[item.kind]} · magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, true, 0, item.timeZone)}
                 </span>
                 <span className="rail-name">{item.title}</span>
               </span>
             </button>
+            {item.id === picked && (
+              <button type="button" className="action arquivo-open" onClick={() => onOpen(item)} onFocus={() => onHover(item.id)} onBlur={() => onHover(null)}>
+                Ver o momento
+              </button>
+            )}
           </li>
         ))}
       </ol>

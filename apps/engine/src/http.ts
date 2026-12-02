@@ -1,13 +1,36 @@
+import type { LonLat } from "@atlas/core";
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { fuseObservations, SOURCES, type Moment } from "@atlas/domain";
+import { describePlace, fuseObservations, RULES, SOURCES, wherePhrase, type Moment, type MomentPage, type NowDay } from "@atlas/domain";
 import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
-import { loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
-import { pageEvents, summarize, type MomentPage } from "./detection.ts";
+import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
+import { config } from "./config.ts";
+import { collectionHealth } from "./health.ts";
+import { loadContextData, pageEvents, summarize, type ContextData } from "./detection.ts";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const NOW_CACHE_MS = 30_000;
+export const NOW_DAY = { minMagnitude: 2.5, strongMagnitude: 4.5 };
+
+type DayEvent = { time: number; magnitude: number; position: LonLat };
+
+export function summarizeDay(events: readonly DayEvent[], now: number, where: (position: LonLat, magnitude: number) => string): NowDay {
+  const recent = events.filter((event) => event.time >= now - DAY && event.time <= now && event.magnitude >= NOW_DAY.minMagnitude);
+  const largest = recent.reduce<DayEvent | null>((best, event) => (!best || event.magnitude > best.magnitude ? event : best), null);
+  return {
+    from: now - DAY,
+    to: now,
+    minMagnitude: NOW_DAY.minMagnitude,
+    count: recent.length,
+    strong: recent.filter((event) => event.magnitude >= NOW_DAY.strongMagnitude).length,
+    strongMagnitude: NOW_DAY.strongMagnitude,
+    largest: largest ? { magnitude: largest.magnitude, time: largest.time, position: largest.position, where: where(largest.position, largest.magnitude) } : null,
+  };
+}
+
+export const isCurrent = (moment: Pick<Moment, "stage" | "anchor">, lastEventTime: number, now: number) =>
+  moment.anchor.time >= now - DAY || (moment.stage === "ongoing" && now - lastEventTime < RULES.ongoingHours * HOUR);
 
 export class BadRequest extends Error {}
 
@@ -30,10 +53,27 @@ const sameSecret = (given: string | undefined, expected: string) => {
 
 const visible = (row: StoredMoment) => row.moment.stage !== "retired" && row.description !== null;
 
+export function archiveQuery(query: URLSearchParams): ArchiveQuery {
+  const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
+  const limit = whole(query, "limit", 12, 1, 40);
+  const mode = query.get("mode") ?? "top";
+  const requested = query.get("kind");
+  const kind: Moment["kind"] | null = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
+  if (mode === "year") return { mode, year: whole(query, "year", 2024, 1900, 2100), minMagnitude, limit, kind };
+  if (mode === "day") return { mode, month: whole(query, "month", 1, 1, 12), day: whole(query, "day", 1, 1, 31), minMagnitude, limit, kind };
+  if (mode === "place") {
+    const before = query.has("before") ? decimal(query, "before", 0, -8.64e15, 8.64e15) : null;
+    return { mode, lon: decimal(query, "lon", 0, -180, 180), lat: decimal(query, "lat", 0, -90, 90), radiusKm: decimal(query, "radius", 300, 10, 2000), before, minMagnitude, limit, kind };
+  }
+  return { mode: "top", minMagnitude, limit, kind };
+}
+
 export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
   const nowCache = new Map<string, { at: number; body: unknown }>();
+  let context: Promise<ContextData> | null = null;
+  const places = () => (context ??= loadContextData(config.fixturesDir));
 
-  async function livePage(found: StoredMoment, hops = 0): Promise<(MomentPage & { archive: false; replaced?: string }) | null> {
+  async function livePage(found: StoredMoment, hops = 0): Promise<MomentPage | null> {
     if (found.moment.stage === "retired") {
       if (!found.moment.replacedBy || hops > 3) return null;
       const next = await loadMoment(db, found.moment.replacedBy);
@@ -45,6 +85,11 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
     return { moment: found.moment, inFeed: found.inFeed, description: found.description, events: pageEvents(events), archive: false };
   }
 
+  async function lastEventTime(moment: Moment): Promise<number> {
+    const events = fuseObservations(await loadObservationsByKeys(db, moment.observationKeys));
+    return events.reduce((last, event) => Math.max(last, event.time), moment.anchor.time);
+  }
+
   async function nowBody(now: number, query: URLSearchParams) {
     const hours = whole(query, "hours", 27, 1, 24 * 7);
     const today = new Date(now);
@@ -54,14 +99,18 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
     const cached = nowCache.get(key);
     if (cached && now - cached.at < NOW_CACHE_MS) return cached.body;
     const events = fuseObservations(await loadObservations(db, now - hours * HOUR))
-      .filter((event) => event.magnitude >= 2.5 && event.time <= now)
+      .filter((event) => event.magnitude >= NOW_DAY.minMagnitude && event.time <= now)
       .map((event) => ({ id: event.id, time: event.time, position: event.position, depthKm: event.depthKm, magnitude: event.magnitude, place: event.place }));
-    const moments = (await loadMoments(db, now - 3 * DAY))
-      .filter((row) => visible(row) && row.inFeed && row.moment.anchor.time >= now - DAY)
-      .sort((a, b) => b.moment.anchor.time - a.moment.anchor.time)
-      .map((row) => summarize(row.moment, row.description!, row.inFeed, false));
+    const current: StoredMoment[] = [];
+    for (const row of await loadMoments(db, now - 3 * DAY)) {
+      if (!visible(row) || !row.inFeed) continue;
+      if (isCurrent(row.moment, row.moment.anchor.time, now) || (row.moment.stage === "ongoing" && isCurrent(row.moment, await lastEventTime(row.moment), now))) current.push(row);
+    }
+    const moments = current.sort((a, b) => b.moment.anchor.time - a.moment.anchor.time).map((row) => summarize(row.moment, row.description!, row.inFeed, false));
     const [onThisDay] = await archiveList(db, { mode: "day", month, day, minMagnitude: 7, limit: 1 });
-    const body = { now, events, moments, onThisDay: onThisDay ? summarize(onThisDay.moment, onThisDay.description, false, true) : null };
+    const data = events.length ? await places() : null;
+    const daySummary = summarizeDay(events, now, (position, magnitude) => (data ? wherePhrase(describePlace(position, data.cities, data.marine, data.countries, magnitude)) : ""));
+    const body = { now, events, moments, onThisDay: onThisDay ? summarize(onThisDay.moment, onThisDay.description, false, true) : null, day: daySummary, collectedAt: await lastCollection(db) };
     nowCache.set(key, { at: now, body });
     if (nowCache.size > 64) nowCache.delete(nowCache.keys().next().value!);
     return body;
@@ -85,6 +134,10 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         return send(200, { basis: "observed", count: entries.length, entries });
       }
       if (url.pathname === "/now") return send(200, await nowBody(now, query));
+      if (url.pathname === "/health") {
+        const health = collectionHealth(await lastSuccesses(db), now);
+        return send(health.ok ? 200 : 503, health);
+      }
       if (url.pathname === "/archive/points") {
         const version = (await archiveVersion(db)) ?? "none";
         const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
@@ -97,19 +150,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         return send(200, { count: points.length, points }, "public, max-age=3600", { etag });
       }
       if (url.pathname === "/archive/list") {
-        const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
-        const limit = whole(query, "limit", 12, 1, 40);
-        const mode = query.get("mode") ?? "top";
-        const requested = query.get("kind");
-        const kind: Moment["kind"] | null = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
-        const spec: ArchiveQuery =
-          mode === "year"
-            ? { mode, year: whole(query, "year", 2024, 1900, 2100), minMagnitude, limit, kind }
-            : mode === "day"
-              ? { mode, month: whole(query, "month", 1, 1, 12), day: whole(query, "day", 1, 1, 31), minMagnitude, limit, kind }
-              : mode === "place"
-                ? { mode, lon: decimal(query, "lon", 0, -180, 180), lat: decimal(query, "lat", 0, -90, 90), radiusKm: decimal(query, "radius", 300, 10, 2000), minMagnitude, limit, kind }
-                : { mode: "top", minMagnitude, limit, kind };
+        const spec = archiveQuery(query);
         const moments = (await archiveList(db, spec)).map((record) => summarize(record.moment, record.description, false, true));
         return send(200, { count: moments.length, moments });
       }
@@ -132,7 +173,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         if (/^a-\d{12}/.test(id)) {
           const record = await archiveRecord(db, id);
           if (!record) return send(404, { error: "moment not found" });
-          const page: MomentPage & { archive: true } = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
+          const page: MomentPage = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
           return send(200, page);
         }
         const found = await loadMoment(db, id);

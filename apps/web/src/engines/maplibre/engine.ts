@@ -2,16 +2,18 @@ import { lonLatToUnit, quakeRadiusPx, smallCircle, type CameraPose, type LonLat,
 import { TripsLayer } from "@deck.gl/geo-layers";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { MapLibreOverlay } from "@deck.gl/maplibre";
-import { Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
+import { addProtocol, Map as MapLibreMap, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { PALETTE, PULSE_MAX_AGE, PULSE_PERIOD_MS, quakeOpacity } from "../palette";
-import { webglInfo, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
+import { MARK_LIFT_M, webglInfo, type ArchiveBuffer, type CreateEngine, type EngineFrame, type EngineScene, type GlobeEngine } from "../types";
 import { cameraToPose, lightPositionForSun, poseToCamera } from "./camera";
 import { AtmosphereLayer } from "./atmosphere-layer";
 import { NightLayer } from "./night-layer";
 import { TrailLinesLayer } from "./trail-lines-layer";
 import { vigilia } from "./looks";
-import { applyLook, atlasStyle, FIRST_LABEL_LAYER, lookPaint } from "./style";
+import { applyLook, atlasStyle, FIRST_LABEL_LAYER, GIBS, lookPaint } from "./style";
+
+const STATION_TRAIL_POINTS = 13;
 
 function fillHeads(source: Float32Array, target: Float32Array): Float32Array {
   for (let i = 0, n = source.length / 2; i < n; i++) {
@@ -44,9 +46,51 @@ function dashes(points: LonLat[], on: number, off: number): { path: LonLat[] }[]
   return list;
 }
 
+const ARCHIVE = { fill: [8, 36], line: [115, 255], halo: [1, 3, 10, 140] as [number, number, number, number], haloWidth: 3 };
+
+function archiveShape(archive: ArchiveBuffer) {
+  return { length: archive.radii.length, attributes: { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } } };
+}
+
+function archiveAttributes(archive: ArchiveBuffer, rgb: readonly [number, number, number] | null) {
+  const shape = archiveShape(archive);
+  if (!rgb || !archive.weights) return shape;
+  const fill = new Uint8Array(shape.length * 4);
+  const line = new Uint8Array(shape.length * 4);
+  for (let i = 0; i < shape.length; i++) {
+    const weight = archive.weights[i]!;
+    fill.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.fill[0]! + (ARCHIVE.fill[1]! - ARCHIVE.fill[0]!) * weight)], i * 4);
+    line.set([rgb[0], rgb[1], rgb[2], Math.round(ARCHIVE.line[0]! + (ARCHIVE.line[1]! - ARCHIVE.line[0]!) * weight)], i * 4);
+  }
+  return { length: shape.length, attributes: { ...shape.attributes, getFillColor: { value: fill, size: 4, normalized: true }, getLineColor: { value: line, size: 4, normalized: true } } };
+}
+
+let gibsReady = false;
+
+function registerGibs() {
+  if (gibsReady) return;
+  gibsReady = true;
+  addProtocol("gibs", async (params, abort) => {
+    const [layer, z, y, x] = params.url.slice("gibs://".length).split("/") as [string, string, string, string];
+    const response = await fetch(GIBS(layer, z, y, x), { signal: abort.signal });
+    if (!response.ok) throw new Error(`GIBS ${response.status}`);
+    const bitmap = await createImageBitmap(await response.blob());
+    const zoom = Number(z);
+    if (Number(x) !== 2 ** zoom - 1 || zoom < 4) return { data: bitmap };
+    const edge = 2 ** Math.max(0, zoom - 5) + 1;
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    context.drawImage(bitmap, bitmap.width - edge - 1, 0, 1, bitmap.height, bitmap.width - edge, 0, edge, bitmap.height);
+    bitmap.close();
+    return { data: await createImageBitmap(canvas) };
+  });
+}
+
 export const createEngine: CreateEngine = async (container, data, options) => {
   const debug = new Set(new URLSearchParams(location.search).get("debug")?.split(",") ?? []);
   setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
+  registerGibs();
   const glStats = debug.has("glstats") ? installGlStats() : null;
   let statFrames = 0;
   let look = options.look ?? vigilia;
@@ -93,9 +137,10 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     : null;
   const heads3 = data.tracks ? new Float32Array(data.tracks.phases.length * 3) : null;
   let quakeBucket = Number.NaN;
-  let archive = data.archive;
+  let archive: ArchiveBuffer | null = data.archive;
   let archiveVersion = 0;
-  let archiveData = archive ? { length: archive.radii.length, attributes: { getPosition: { value: archive.positions, size: 3 }, getRadius: { value: archive.radii, size: 1 } } } : null;
+  let archiveData = archive ? archiveAttributes(archive, refined ? look.station : null) : null;
+  let archiveHaloData = archive ? archiveShape(archive) : null;
 
   let firstFrameResolve: (t: number) => void = () => {};
   let readyResolve: (t: number) => void = () => {};
@@ -105,7 +150,8 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   let ready = false;
   let lastLight: [number, number] | null = null;
   let lastTrackCenter = -1;
-  let stationLayers: (PathLayer | null)[] = [null, null];
+  let stationLayers: (PathLayer | null)[] = [null];
+  let orbitOn = true;
 
   const overlay = new MapLibreOverlay({
     interleaved: !debug.has("overlaid"),
@@ -144,29 +190,22 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     lastTrackCenter = track.center;
     const withAltitude = (points: [number, number][], altitudes: number[]) =>
       points.map(([lon, lat], i) => [lon, lat, (altitudes[i] ?? 420) * 1000]);
+    const recent = track.past.slice(-STATION_TRAIL_POINTS);
+    const recentAltitudes = track.pastAltitudesKm.slice(-STATION_TRAIL_POINTS);
     stationLayers = [
       new PathLayer({
         id: "station-past",
-        data: [{ path: withAltitude(track.past, track.pastAltitudesKm) }],
+        data: [{ path: withAltitude(recent, recentAltitudes) }],
         getPath: (d: { path: number[][] }) => d.path as never,
         getColor: [...look.orbit, 120],
         getWidth: 1.4,
         widthUnits: "pixels",
         parameters: { depthCompare: "less-equal" },
       }),
-      new PathLayer({
-        id: "station-future",
-        data: [{ path: withAltitude(track.future, track.futureAltitudesKm) }],
-        getPath: (d: { path: number[][] }) => d.path as never,
-        getColor: [...look.orbit, 48],
-        getWidth: 1,
-        widthUnits: "pixels",
-        parameters: { depthCompare: "less-equal" },
-      }),
     ];
   }
 
-  const depth = { depthCompare: debug.has("noDepth") ? ("always" as const) : ("less-equal" as const) };
+  const depth = { depthCompare: debug.has("noDepth") ? ("always" as const) : ("less-equal" as const), depthWriteEnabled: false };
 
   function classicMarks(phase: number, recent: QuakeDatum[]) {
     return [
@@ -208,7 +247,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         ? new PathLayer<{ path: LonLat[] }>({
             id,
             data: dashes(smallCircle(wave.origin, degrees, 360), on, off),
-            getPath: (d) => d.path as never,
+            getPath: (d) => d.path.map((point) => [point[0], point[1], MARK_LIFT_M]) as never,
             getColor: [...(look.wave ?? look.quake), Math.round(alpha * wave.strength)],
             getWidth: width,
             widthUnits: "pixels",
@@ -220,7 +259,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-halos",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius * 2.1,
         radiusUnits: "pixels",
         getFillColor: (d) => [...look.quake, Math.round(26 * d.opacity)],
@@ -230,7 +269,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-rings",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius,
         radiusUnits: "pixels",
         filled: false,
@@ -244,7 +283,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       new ScatterplotLayer<QuakeDatum>({
         id: "quake-cores",
         data: visibleQuakes,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => Math.max(1.1, d.radius * 0.2),
         radiusUnits: "pixels",
         getFillColor: (d) => [...look.quake, Math.round(255 * Math.min(1, d.opacity * 1.4))],
@@ -254,7 +293,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       !debug.has("noPulse") && new ScatterplotLayer<QuakeDatum>({
         id: "quake-pulses",
         data: recent,
-        getPosition: (d) => d.position,
+        getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius * (1.2 + 2.6 * phase),
         radiusUnits: "pixels",
         filled: false,
@@ -271,7 +310,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         new ScatterplotLayer<{ position: LonLat; reached: number }>({
           id: "seismic-stations",
           data: scene.stations,
-          getPosition: (d) => d.position,
+          getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
           getRadius: (d) => 2 + 1.1 * d.reached,
           radiusUnits: "pixels",
           stroked: true,
@@ -314,7 +353,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       buildStationTrack(input);
       const station = frame.station;
       const t = frame.time;
-      const stationVisible = !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
+      const stationVisible = orbitOn && !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
       const bucket = Math.floor(t / 30_000);
       if (bucket !== quakeBucket) {
         quakeBucket = bucket;
@@ -368,6 +407,19 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         }),
         ...(refined ? refinedMarks(t, phase, recent) : classicMarks(phase, recent)),
         archive &&
+          refined &&
+          new ScatterplotLayer({
+            id: `archive-halo-${archiveVersion}`,
+            data: archiveHaloData!,
+            radiusUnits: "pixels",
+            filled: false,
+            stroked: true,
+            getLineColor: ARCHIVE.halo,
+            lineWidthUnits: "pixels",
+            getLineWidth: archive.outline ?? ARCHIVE.haloWidth,
+            parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
+          }),
+        archive &&
           new ScatterplotLayer({
             id: `archive-${archiveVersion}`,
             data: archiveData!,
@@ -377,7 +429,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             getLineColor: [...look.station, 210],
             lineWidthUnits: "pixels",
             getLineWidth: 1,
-            parameters: { depthCompare: "less-equal" },
+            parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
           }),
         ...(stationVisible ? stationLayers : []),
         station &&
@@ -485,8 +537,12 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     },
     setArchive(next) {
       archive = next;
-      archiveData = next ? { length: next.radii.length, attributes: { getPosition: { value: next.positions, size: 3 }, getRadius: { value: next.radii, size: 1 } } } : null;
+      archiveData = next ? archiveAttributes(next, refined ? look.station : null) : null;
+      archiveHaloData = next ? archiveShape(next) : null;
       archiveVersion++;
+    },
+    setOrbit(visible) {
+      orbitOn = visible;
     },
     setPadding(padding) {
       map.setPadding(padding);

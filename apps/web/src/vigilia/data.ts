@@ -1,56 +1,9 @@
 import type { LonLat, Quake } from "@atlas/core";
-import type { Moment, MomentDescription, MomentKind, MomentStage } from "@atlas/domain";
+import type { ArchivePoint, MomentPage, MomentSummary, NowResponse } from "@atlas/domain";
 
-export interface MomentSummary {
-  id: string;
-  kind: MomentKind;
-  stage: MomentStage;
-  score: number;
-  inFeed: boolean;
-  archive: boolean;
-  time: number;
-  position: LonLat;
-  magnitude: number;
-  title: string;
-  place: string;
-  lede: string;
-  timeZone?: string;
-}
+export type { ArchivePoint, LiveEvent, MomentPage, MomentSummary, NowResponse as NowData } from "@atlas/domain";
 
-export interface LiveEvent {
-  id: string;
-  time: number;
-  position: LonLat;
-  depthKm: number | null;
-  magnitude: number;
-  place: string | null;
-}
-
-export interface NowData {
-  now: number;
-  events: LiveEvent[];
-  moments: MomentSummary[];
-  onThisDay: MomentSummary | null;
-}
-
-export interface MomentPage {
-  moment: Moment;
-  inFeed: boolean;
-  archive: boolean;
-  description: MomentDescription;
-  events: { id: string; time: number; position: LonLat; depthKm: number | null; magnitude: number }[];
-  replaced?: string;
-}
-
-export interface ArchivePoint {
-  id: string;
-  kind: MomentKind;
-  time: number;
-  lon: number;
-  lat: number;
-  magnitude: number;
-  score: number;
-}
+export const PLACE_RADIUS_KM = 300;
 
 export type ArchiveMode = { mode: "top" } | { mode: "year"; year: number } | { mode: "day"; month: number; day: number } | { mode: "place"; lon: number; lat: number; label: string };
 
@@ -63,13 +16,12 @@ async function read<T>(path: string): Promise<T | null> {
   }
 }
 
-export const readNow = (month: number, day: number) => read<NowData>(`now?month=${month}&day=${day}`);
+export const readNow = (month: number, day: number) => read<NowResponse>(`now?month=${month}&day=${day}`);
 export const readMoment = (id: string) => read<MomentPage>(`moments/${encodeURIComponent(id)}`);
 export const readArchivePoints = (minMagnitude: number) => read<{ points: ArchivePoint[] }>(`archive/points?minmag=${minMagnitude}`);
 
-export function readArchiveList(mode: ArchiveMode, minMagnitude: number, kind: MomentKind | null) {
+export function readArchiveList(mode: ArchiveMode, minMagnitude: number) {
   const query = new URLSearchParams({ mode: mode.mode, minmag: String(minMagnitude), limit: "12" });
-  if (kind) query.set("kind", kind);
   if (mode.mode === "year") query.set("year", String(mode.year));
   if (mode.mode === "day") {
     query.set("month", String(mode.month));
@@ -78,7 +30,23 @@ export function readArchiveList(mode: ArchiveMode, minMagnitude: number, kind: M
   if (mode.mode === "place") {
     query.set("lon", mode.lon.toFixed(3));
     query.set("lat", mode.lat.toFixed(3));
+    query.set("radius", String(PLACE_RADIUS_KM));
   }
+  return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
+}
+
+export const NEARBY = { count: 3, minMagnitude: 4.5 };
+
+export function readNearby(position: LonLat, before: number) {
+  const query = new URLSearchParams({
+    mode: "place",
+    minmag: String(NEARBY.minMagnitude),
+    limit: String(NEARBY.count + 1),
+    lon: position[0].toFixed(3),
+    lat: position[1].toFixed(3),
+    radius: String(PLACE_RADIUS_KM),
+    before: String(before),
+  });
   return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
 }
 

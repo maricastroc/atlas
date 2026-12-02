@@ -9,20 +9,20 @@ const YEAR = 365.2425 * 86_400_000;
 const start = Date.UTC(FROM, 0, 1);
 const span = Date.UTC(TO, 0, 1) - start;
 
-const Stems = memo(function Stems({ points }: { points: ArchivePoint[] }) {
+const Stems = memo(function Stems({ points, matches }: { points: ArchivePoint[]; matches: ((point: ArchivePoint) => boolean) | null }) {
   return (
     <svg className="decadas-stems" viewBox={`0 0 1000 40`} preserveAspectRatio="none" aria-hidden>
       <rect x={0} y={0} width={((Date.UTC(1973, 0, 1) - start) / span) * 1000} height={40} className="decadas-sparse" />
       {points.map((point) => {
         const x = ((point.time - start) / span) * 1000;
         const height = Math.min(38, 4 + (point.magnitude - 6) * 11);
-        return <line key={point.id} x1={x} x2={x} y1={40} y2={40 - height} className={`decadas-stem decadas-${point.kind}`} />;
+        return <line key={point.id} x1={x} x2={x} y1={40} y2={40 - height} className={`decadas-stem decadas-${point.kind}${matches ? (matches(point) ? " decadas-match" : " decadas-context") : ""}`} />;
       })}
     </svg>
   );
 });
 
-export function DecadeAxis({ points, year, onYear }: { points: ArchivePoint[]; year: number | null; onYear: (year: number) => void }) {
+export function DecadeAxis({ points, matches, year, onYear }: { points: ArchivePoint[]; matches: ((point: ArchivePoint) => boolean) | null; year: number | null; onYear: (year: number) => void }) {
   const track = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const yearAt = (clientX: number) => {
@@ -56,7 +56,7 @@ export function DecadeAxis({ points, year, onYear }: { points: ArchivePoint[]; y
     <div className="decadas">
       <p className="luz-caption">Momentos do arquivo, por ano · a altura é a magnitude · antes de 1973, só os de 6,5 ou mais</p>
       <div ref={track} className="decadas-track" role="slider" tabIndex={0} aria-label="Ano" aria-valuemin={FROM} aria-valuemax={TO - 1} aria-valuenow={year ?? undefined} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
-        <Stems points={points} />
+        <Stems points={points} matches={matches} />
         <div className="decadas-ticks" aria-hidden>
           {decades.map((value) => (
             <span key={value} style={{ left: `${(((Date.UTC(value, 0, 1) - start) / span) * 100).toFixed(2)}%` }}>

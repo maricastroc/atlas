@@ -27,7 +27,7 @@ Três regras decorrem daí:
 | Rampa de cor da luz do dia | `apps/web/src/identity/light.ts` |
 | Tratamentos do globo `vigilia` e `prancha`, e a mistura entre os dois | `apps/web/src/engines/maplibre/looks.ts` |
 | Tratamentos que ficaram só como estudo | `apps/web/src/engines/maplibre/looks-study.ts` |
-| Direção de câmera, replay e fusão | `apps/web/src/estudo/director.ts` |
+| Direção de câmera, replay e fusão | `apps/web/src/vigilia/director.ts` |
 
 Um elemento entra no sistema com o atributo `data-atlas-theme="vigilia"` ou `data-atlas-theme="prancha"`. As variáveis de cor mudam sozinhas.
 
@@ -40,6 +40,7 @@ O motor usa o tratamento `vigilia` quando ninguém pede outro. A tela da fase 0,
 | Noite | `#01030a` | Fundo da Vigília. É o preto do espaço, sem gradiente |
 | Tela | `#f1ece2` | Texto e traços na Vigília |
 | Névoa | `#b9c0cb` | Texto secundário na Vigília |
+| Tela apagada | `#f1ece2` a 62% | Legendas discretas na Vigília, como a do eixo |
 | Sódio | `#ffbe6e` | Único acento da Vigília: o momento escolhido, o cursor do eixo, o primeiro rótulo |
 | Papel | `#efe9db` | Fundo da Prancha |
 | Tinta | `#1c2a3f` | Texto e traços na Prancha, e a aguada da noite |
@@ -59,9 +60,13 @@ Três famílias, hospedadas no projeto, todas com licença OFL. O texto da licen
 | A voz que narra | Newsreader itálico | De 16 a 20 px no cartão, de 19 a 26 px na legenda do replay |
 | Leitura | Newsreader 400 | 17 px, entrelinha 1,5, na folha da Prancha |
 | Número de fato | Newsreader 400 | 30 px no cartão, 34 px na folha |
-| Rótulo e ação | Archivo Narrow 600 | 11,5 a 12 px, maiúsculas, espaçamento 0,18 a 0,2 em |
-| Texto de apoio | Archivo Narrow 400 | 13,5 px |
-| Tempo e medida | Fragment Mono | 11 a 12 px. No código de tempo do replay, de 34 a 56 px |
+| Rótulo e ação | Archivo Narrow 600 | 12 a 13 px, maiúsculas, espaçamento 0,16 a 0,2 em |
+| Texto de apoio | Archivo Narrow 400 | 15 px na legenda dos números, 13,5 px nas notas |
+| Tempo e medida | Fragment Mono | 12 a 13 px. No código de tempo do replay, de 34 a 56 px |
+
+Nenhum texto fica abaixo de 12 px, nem no celular (D45). A Archivo Narrow é estreita e, em maiúsculas espaçadas, abaixo disso a letra mal passa de 7 px de altura.
+
+Sobre o globo, todo texto da Vigília leva um halo escuro e difuso (`--halo`). É a convenção dos mapas para pôr nome sobre imagem: some sobre o fundo escuro e só aparece onde a terra é clara, sem escurecer a fotografia. A Prancha tem fundo próprio e não usa halo (D45).
 
 O nome fica em Archivo Narrow, maiúsculas, espaçamento 0,42 em, seguido do subtítulo fixo "o planeta agora" em Newsreader itálico. Ao lado, um disco mostra quanto do hemisfério à vista está iluminado.
 
@@ -77,6 +82,8 @@ Vale o que a D16 decide. O traço é o mesmo no cartão, no eixo, sobre o globo 
 
 Sobre o globo, a frente de onda é só a linha tracejada. Não leva brilho nem preenchimento.
 
+No cartão, o nome da base aparece ao lado da legenda do número: no computador, ao passar o cursor; no celular, sempre, porque lá não há cursor e só um número aparece (D45).
+
 ## O globo
 
 Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
@@ -84,9 +91,11 @@ Os números ficam em `looks.ts`. Aqui fica o motivo de cada escolha.
 **Vigília**
 - **Base de dia:** Blue Marble da NASA com relevo e batimetria, um pouco dessaturado. O fundo do mar mostra dorsais e fossas, que é onde a terra treme.
 - **Atmosfera:** uma casca calculada pelo raio de visão. Azul no limbo de dia, quente onde o Sol está baixo, uma linha fina de brilho do ar à noite. A espessura é de 150 km, ampliada em relação aos cerca de 100 km visíveis numa foto.
-- **Dia e noite:** o escurecer segue a altura do Sol em cada ponto e termina em −9°. Não há faixa colorida desenhada no terminador.
+- **Dia e noite:** o escurecer segue a altura do Sol em cada ponto e termina em −9°. Não há faixa colorida desenhada no terminador. O véu azul do crepúsculo saiu da Vigília em 01/12/2026 (D44).
+- **Estação Espacial:** só em Agora, com os últimos 6 minutos da trajetória, o ponto e o nome. Fora de Agora, a órbita de agora não tem relação com o que se vê (D44).
 - **Luzes:** Black Marble de 2016, em tom de sódio, com núcleo mais branco nas áreas mais intensas e um halo curto.
 - **Tremores:** anel fino, núcleo e um halo leve. Abaixo de magnitude 2,5, sem o anel.
+- **Arquivo:** o globo mostra só o que o título descreve, e a lista leva os mesmos numerais no globo (D46). Um anel por tremor, com tamanho e brilho pela magnitude. O raio vai de 2,2 px (6,5) a 18 px (9,5), e a linha de 45% a 100%. Os maiores ficam por baixo, com preenchimento leve, para não cobrir os menores. Um contorno escuro deixa os menores visíveis sobre terra clara (D45).
 
 **Prancha**
 - Terra e mar em papel, relevo em cinza, litoral em tinta, fronteiras tracejadas e gratícula a cada 15°.
@@ -97,9 +106,10 @@ A passagem de um tratamento para o outro mistura todos os valores ao vivo, no me
 
 ## Câmera
 
-- **Abertura:** sobre a linha do anoitecer, calculada pela posição do Sol (99° a leste do ponto subsolar, 34° N), a 6.600 km, inclinada 45° e olhando para o lado da noite. É onde as cidades estão acendendo.
+- **Abertura:** sobre o acontecimento em destaque quando há um momento atual, a 9.000 km e inclinada 30°. A câmera vai até ele uma vez, quando os dados chegam, e as atualizações não a movem (D48). Sem momento atual, sobre a linha do anoitecer, calculada pela posição do Sol (99° a leste do ponto subsolar, 34° N), a 6.600 km, inclinada 45° e olhando para o lado da noite. É onde as cidades estão acendendo.
 - **Momento:** perto e em ângulo, de 760 a 3.300 km, inclinada de 50° a 56°, com o horizonte no quadro. Cada momento escolhe para onde olha.
 - **Prancha:** hemisfério inteiro centrado no acontecimento, a 19.000 km, sem inclinação, norte para cima.
+- **Arquivo:** hemisfério inteiro no centro que mostra mais itens da lista, a 21.000 km, ou a 42.000 km no celular, sem inclinação. Vira quando a lista muda e quando alguém seleciona um item, nunca só com o cursor (D46).
 - **Parada:** depois de 9 s sem toque, deriva lenta de 0,32° por segundo em torno do ponto central.
 - Qualquer toque no globo interrompe a câmera dirigida.
 
@@ -146,9 +156,12 @@ Anil, Gravura e a didone continuam abertos em `/estudo` por parâmetro, para con
 ## Em aberto
 
 - **Hospedagem da imagem de dia.** O protótipo busca os tiles direto no GIBS da NASA. Antes de publicar, precisa de uma cópia nossa (R2) e de uma decisão registrada.
-- **Sonda de 10 s no Safari** com a identidade nova. A D15 exige; a medição ainda não foi feita com a janela visível.
-- **Movimento reduzido:** corte seco no lugar do voo e do replay para quem pede menos movimento.
+- **Movimento reduzido no replay.** Os voos já são instantâneos para quem pede menos movimento (D46, D48). Falta o corte seco na reconstituição.
 - **Sonda por teclado e por toque.**
-- **Celular:** conferido, não desenhado em detalhe.
-- **Contraste do texto sobre a imagem:** hoje depende de um degradê fixo. Falta medir nos piores casos, como o deserto de dia.
-- **Ícones dos tipos de momento:** a primeira rodada desenhou quatro. A segunda usa só o rótulo. Falta decidir se voltam.
+
+## Fechado na revisão da fase 1
+
+- **Ícones dos tipos de momento:** não voltam. O rótulo basta, e o globo já desenha o padrão de cada tipo (D51).
+- **Sonda de 10 s no Safari:** 60 e 59 quadros por segundo na onda 3. As sondas seguintes rodam no Chrome sem janela.
+- **Celular:** desenhado no R17 (D47).
+- **Contraste sobre a imagem:** medido nos piores casos, de dia sobre deserto, e resolvido com o halo nas letras (D45).

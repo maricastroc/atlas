@@ -23,11 +23,12 @@
   --page: var(--night);
   --fg: var(--screen);
   --fg-soft: var(--mist);
-  --fg-faint: rgba(241, 236, 226, 0.46);
+  --fg-faint: rgba(241, 236, 226, 0.62);
   --rule: rgba(241, 236, 226, 0.18);
   --rule-strong: rgba(241, 236, 226, 0.42);
   --accent: var(--sodium);
   --surface: rgba(2, 5, 12, 0.5);
+  --halo: 0 0 2px rgba(1, 3, 10, 0.75), 0 0 10px rgba(1, 3, 10, 0.7), 0 0 24px rgba(1, 3, 10, 0.5);
 }
 
 [data-atlas-theme="prancha"] {
@@ -39,6 +40,7 @@
   --rule-strong: rgba(28, 42, 63, 0.5);
   --accent: var(--cinnabar);
   --surface: rgba(239, 233, 219, 0.7);
+  --halo: none;
 }
 
 [data-atlas-theme] .basis {
