@@ -123,7 +123,7 @@ As mesmas mudanças. A fileira compacta passa a mostrar o numeral do momento atu
 - **"Fora do comum"** simplifica os critérios de detecção: quer dizer que nenhum tremor do dia virou momento. Num dia calmo de verdade, é exato. Nesta simulação, não é, porque a réplica de 5,2 pertence a uma sequência em andamento.
 - **A contagem do dia** usa os tremores de 2,5 ou mais das duas fontes juntas, nas últimas 24 horas. É dado observado.
 - **"Em andamento"** segue o ciclo de vida do motor: a sequência sai do presente quando o motor a fecha.
-- **Fica para a consolidação:** a sequência em andamento quase não se vê no globo, porque as réplicas ficam escondidas sob o anel do tremor principal. Dá para resolver depois, sem elemento novo.
+- **Fica para a consolidação:** a sequência em andamento quase não se vê no globo, porque as réplicas ficam escondidas sob o anel do tremor principal. Dá para resolver depois, sem elemento novo. **Conferido em 01/12:** desde a D49, as marcas não disputam profundidade, e as réplicas aparecem como anéis sobrepostos dentro do halo ([captura](capturas-onda-3/fechamento/agora-1440.jpg)).
 
 ## Achado de passagem
 
