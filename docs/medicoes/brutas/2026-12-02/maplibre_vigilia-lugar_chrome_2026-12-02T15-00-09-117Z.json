@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "kind": "bench",
+ "engine": "maplibre",
+ "browser": "chrome",
+ "scenario": {
+  "id": "vigilia-lugar",
+  "label": "Tela principal"
+ },
+ "look": "vigilia",
+ "fpsMean": 60,
+ "frameMs": {
+  "mean": 16.67,
+  "p95": 16.7,
+  "max": 16.80000000000109
+ },
+ "frames": 600,
+ "viewport": [
+  1440,
+  900,
+  1
+ ],
+ "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+ "recordedAt": "2026-12-02T15:00:09.103Z"
+}

@@ -204,7 +204,7 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
 
 ## 7. Depois da etapa 5: busca geográfica
 
-Proposta sua, de 02/12/2026. Avaliada aqui e ainda não desenhada.
+Proposta sua, de 02/12/2026. **Desenhada e consolidada no mesmo dia (D62)**, com o contorno do país e a costa de 300 km. Proposta e capturas em [revisao/busca.md](revisao/busca.md).
 
 **Veredito: entra, e cabe nas decisões tomadas.**
 - **Não é um quarto estado da tela.** O Arquivo já tem o "neste lugar", escolhido tocando no globo. A busca escolhe o mesmo lugar pelo nome e acrescenta países e mares.

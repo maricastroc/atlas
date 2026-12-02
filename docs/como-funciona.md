@@ -99,6 +99,7 @@ Cada processo tem um número de versão em `packages/domain/src/versions.ts`. O 
 | Texto | 8 | Nomes romenos com vírgula embaixo (Brașov), Golmud no lugar do nome em pinyin, e São Francisco |
 | Texto | 10 | Título, abertura e linha de cima da ficha 4.10, nomes consagrados do USGS e nomes curtos de cidades. A versão 9 foi um passo intermediário e não chegou a ser publicada |
 | Texto | 11 | 49 nomes consagrados, com a fonte do nome na nota e o nome em português quando fontes confiáveis o sustentam (D51) |
+| Texto | 12 | "Mar do Caribe" no lugar de "Mar das Caraíbas", a grafia de Portugal que vinha do Natural Earth (D62) |
 
 A versão 1 de cada processo é a descrita no diagnóstico.
 
@@ -962,6 +963,49 @@ Feito no passo 5.5 da etapa 5, em 02/12/2026 (D59). Proposta e capturas em [revi
 - **Mesma imagem:** o mesmo pedido gera a mesma imagem byte a byte, no desenvolvimento e no build de produção.
 - **Um leitor de cartões local,** montado só com as etiquetas da página, mostrou as três prévias certas.
 - **Testes:** a projeção e o recorte do mapa.
+
+### 5.13 Busca geográfica
+
+Feita depois da etapa 5, em 02/12/2026 (D62). Proposta e capturas em [revisao/busca.md](revisao/busca.md).
+
+**A pergunta.** Como chegar aos momentos de um lugar pelo nome, sem precisar achá-lo no globo?
+
+**O que se busca.**
+- **Países:** os 239 contornos do Natural Earth, com o nome em português do Brasil.
+- **Mares e oceanos:** os 182 nomes do Natural Earth.
+- **Cidades:** as 31.803 do GeoNames, de 15 mil habitantes ou mais.
+- **A busca** ignora acentos e maiúsculas e acha o começo de qualquer palavra. Mostra até 8 lugares: até 3 países, 3 mares e 5 cidades, com países e mares primeiro.
+
+**Quais momentos são de um lugar.** Esta conta é **calculada**.
+- **Um país** reúne:
+  - os momentos cujo país, na linha de cima do cartão, é ele. É o país da cidade de referência, por isso Tōhoku é do Japão, mesmo com o epicentro no mar;
+  - os momentos sem país, quando o país de costa mais próxima fica a até 300 km.
+- **Territórios desenhados como parte de outro país,** como Guadalupe e Reunião, entram no país do contorno, a França.
+- **Um mar** reúne os momentos com epicentro dentro dos limites dele.
+- **Uma cidade** usa o raio de 300 km de sempre.
+- **Onde fica a conta:** o código do país de cada momento do Arquivo é gravado na montagem (`archive_moment.country_code`). Nos momentos ao vivo, a mesma regra é aplicada na hora da leitura.
+
+**Os números do Arquivo.**
+- **Com país:** 9.530 dos 10.746 momentos. Desses, 8.020 pelo cartão e 1.510 pela costa.
+- **Sem país:** 1.216, que só aparecem buscando o mar ou o oceano.
+
+**O enquadramento.**
+- **O centro e o raio** saem dos contornos, na esfera, por isso países que cruzam 180°, como Fiji, não giram o globo.
+- **Partes pequenas e distantes** ficam fora do enquadramento: só contam as partes com pelo menos 20% da área da maior. O Alasca entra, e o Havaí não.
+- **A distância da câmera** vem do raio e da área livre da tela, ao lado do painel ou acima dele no celular.
+
+**O contorno.** O país escolhido ganha uma linha fina e clara, desenhada por cima da noite. Vão só as bordas externas. O maior contorno, o do Canadá, tem 151 KB, ou 48 KB comprimido.
+
+**Os limites.**
+- **Mares entre dois países:** um momento sem país vai só para a costa mais próxima.
+- **Os limites dos mares** no Natural Earth são aproximados. O Mar das Filipinas, por exemplo, chega ao sul do Japão.
+- **Estados e províncias** não entram, porque pediriam dados novos.
+- **O lugar não vai para o endereço** da página.
+
+**A validação.**
+- **Testes:** a busca, o enquadramento, a regra da costa, os territórios e o filtro do site.
+- **A lista de revisão de 30 dias** ficou igual.
+- **A sonda de 10 s** no build de produção deu 60 quadros por segundo com o Japão escolhido.
 
 ## 6. Adiado
 

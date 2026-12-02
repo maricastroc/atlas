@@ -24,7 +24,7 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `pnpm engine verify` | Compara o banco com o replay das capturas em três partes: catálogo, lista de capturas e lista de revisões. Sai com erro se alguma for diferente |
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
 | `pnpm engine serve` | Só serve a leitura, sem coletar |
-| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o início do ao vivo, e grava os momentos do Arquivo com o texto. Leva cerca de 15 s |
+| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o início do ao vivo, e grava os momentos do Arquivo com o texto e o país de cada um, para a busca geográfica (D62). Leva cerca de 17 s |
 | `pnpm engine catalog` | Atualiza o catálogo histórico: baixa de novo do ComCat os anos dos últimos 60 dias, refaz `fixtures/usgs/history.json.gz` até hoje, com a profundidade, e remonta o Arquivo. O coletor faz o mesmo sozinho quando o catálogo passa de 31 dias (D56) |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, grava o que mudou e mostra os momentos dos últimos 3 dias |
@@ -78,7 +78,7 @@ Os passos 4 e 5 são funções puras em `packages/domain`. Por isso o replay das
 | `observation_revision` | Toda revisão, com os campos que mudaram e a captura de onde veio |
 | `moment` | O estado atual de cada momento: tipo, estágio, nota, se entra no destaque, os dados completos e o texto gravado com as versões |
 | `moment_revision` | Cada versão de cada momento |
-| `archive_moment` | Os momentos do Arquivo, com os tremores de cada um e o texto |
+| `archive_moment` | Os momentos do Arquivo, com os tremores de cada um, o texto e o código do país para a busca (`country_code`, D62) |
 | `archive_build` | Quando o Arquivo foi montado, com que versão e até que data. Serve de versão para o cache de `/archive/points` |
 
 Um mesmo terremoto aparece duas vezes em `observation`, uma por fonte. A fusão acontece na detecção, sem alterar as observações.
@@ -135,7 +135,9 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
 | `GET /moments/:id/replay` | O pacote da reconstituição, no formato 1: o roteiro, as legendas, os tremores observados e a chegada estimada da onda P a cada estação. A versão sai do conteúdo e vai no `ETag`, com resposta 304 quando não mudou. O cache é de um dia no Arquivo, uma hora num momento encerrado e um minuto num momento em andamento (D57) |
 | `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota. Pode ficar em cache por uma hora, com `etag` pela versão do Arquivo |
-| `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km) |
+| `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km). Com `mode=region&place=`, os de um lugar da busca, com `year` opcional |
+| `GET /places?q=` | A busca geográfica: até 8 países, mares e cidades, com o número de momentos de cada um no Arquivo. Guardado por 5 minutos |
+| `GET /places/:id` | Um lugar da busca: o enquadramento, os ids dos momentos dele no Arquivo, até 3 momentos recentes do ao vivo e, para países, o contorno (D62) |
 
 Parâmetros que deveriam ser inteiros são truncados (`limit=12.5` vira 12). Parâmetros que não são números, e ids malformados, recebem 400.
 
