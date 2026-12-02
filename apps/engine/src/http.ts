@@ -53,6 +53,21 @@ const sameSecret = (given: string | undefined, expected: string) => {
 
 const visible = (row: StoredMoment) => row.moment.stage !== "retired" && row.description !== null;
 
+export function archiveQuery(query: URLSearchParams): ArchiveQuery {
+  const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
+  const limit = whole(query, "limit", 12, 1, 40);
+  const mode = query.get("mode") ?? "top";
+  const requested = query.get("kind");
+  const kind: Moment["kind"] | null = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
+  if (mode === "year") return { mode, year: whole(query, "year", 2024, 1900, 2100), minMagnitude, limit, kind };
+  if (mode === "day") return { mode, month: whole(query, "month", 1, 1, 12), day: whole(query, "day", 1, 1, 31), minMagnitude, limit, kind };
+  if (mode === "place") {
+    const before = query.has("before") ? decimal(query, "before", 0, -8.64e15, 8.64e15) : null;
+    return { mode, lon: decimal(query, "lon", 0, -180, 180), lat: decimal(query, "lat", 0, -90, 90), radiusKm: decimal(query, "radius", 300, 10, 2000), before, minMagnitude, limit, kind };
+  }
+  return { mode: "top", minMagnitude, limit, kind };
+}
+
 export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
@@ -135,19 +150,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         return send(200, { count: points.length, points }, "public, max-age=3600", { etag });
       }
       if (url.pathname === "/archive/list") {
-        const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
-        const limit = whole(query, "limit", 12, 1, 40);
-        const mode = query.get("mode") ?? "top";
-        const requested = query.get("kind");
-        const kind: Moment["kind"] | null = requested === "notable" || requested === "sequence" || requested === "swarm" ? requested : null;
-        const spec: ArchiveQuery =
-          mode === "year"
-            ? { mode, year: whole(query, "year", 2024, 1900, 2100), minMagnitude, limit, kind }
-            : mode === "day"
-              ? { mode, month: whole(query, "month", 1, 1, 12), day: whole(query, "day", 1, 1, 31), minMagnitude, limit, kind }
-              : mode === "place"
-                ? { mode, lon: decimal(query, "lon", 0, -180, 180), lat: decimal(query, "lat", 0, -90, 90), radiusKm: decimal(query, "radius", 300, 10, 2000), minMagnitude, limit, kind }
-                : { mode: "top", minMagnitude, limit, kind };
+        const spec = archiveQuery(query);
         const moments = (await archiveList(db, spec)).map((record) => summarize(record.moment, record.description, false, true));
         return send(200, { count: moments.length, moments });
       }

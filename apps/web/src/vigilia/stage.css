@@ -951,6 +951,114 @@
   color: var(--ink-soft);
 }
 
+.stage .sheet-previous {
+  justify-self: start;
+  display: grid;
+  gap: 4px;
+  margin-top: -6px;
+  text-align: left;
+}
+
+.stage .sheet-previous-label {
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cinnabar);
+}
+
+.stage .sheet-previous-name {
+  font-family: var(--f-display);
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.stage .sheet-previous .nearby-year {
+  margin-right: 6px;
+}
+
+.stage .sheet-previous:hover .sheet-previous-name,
+.stage .sheet-previous:focus-visible .sheet-previous-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.stage .sheet-nearby {
+  display: grid;
+  gap: 6px;
+}
+
+.stage .sheet-nearby h3 {
+  margin: 0;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--cinnabar);
+}
+
+.stage .sheet-nearby-note {
+  margin: 0;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.stage .sheet-nearby ol {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.stage .sheet-nearby button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 14px;
+  row-gap: 3px;
+  padding: 11px 0;
+  text-align: left;
+  border-top: 1px solid var(--rule);
+}
+
+.stage .sheet-nearby li:last-child button {
+  border-bottom: 1px solid var(--rule);
+}
+
+.stage .nearby-year {
+  grid-row: span 2;
+  font-family: var(--f-data);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+
+.stage .nearby-name {
+  font-family: var(--f-display);
+  font-size: 19px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.stage .nearby-meta {
+  font-family: var(--f-label);
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.stage .sheet-nearby button:hover .nearby-name,
+.stage .sheet-nearby button:focus-visible .nearby-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
 .stage .sheet-notes {
   list-style: none;
   margin: 0;

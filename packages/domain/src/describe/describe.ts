@@ -6,7 +6,7 @@ import { HISTORY, historyUntil, localHistory, type HistoryCatalog } from "../his
 import type { Moment } from "../moment.ts";
 import { capitalize, clock, duration, kilometers, longDate, magnitude, NBSP, number, times } from "./format.ts";
 import type { Country, MarineArea } from "./geodata.ts";
-import { namedQuake } from "./named.ts";
+import { nameNote, namedQuake } from "./named.ts";
 import { describePlace, type PlaceDescription } from "./place.ts";
 import { BOUNDARY_KM, BOUNDARY_TEXT, INTERIOR, PLATE_NAMES, plateInterior, SHALLOW_KM, tectonicSetting, type PlateData } from "./plates.ts";
 
@@ -261,7 +261,7 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const pager = (moment.evidence.pagerLevel ?? 0) > 0;
   const rareInText = moment.reasons.includes("rare") && (!local?.last || year(anchor.time) - year(local.last.time) >= TITLE.rareYears);
   const named = namedQuake(anchor);
-  if (named) add("name", "observed", "nome", named.name, `Nome dado pelo USGS ao evento ${named.usgsId}: ${named.usgsTitle}.`);
+  if (named) add("name", "observed", "nome", named.name, nameNote(named));
 
   const title = named
     ? named.name

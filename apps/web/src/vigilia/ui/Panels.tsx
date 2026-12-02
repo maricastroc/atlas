@@ -1,5 +1,6 @@
 "use client";
 
+import { angularDistance, DEG, EARTH_RADIUS_KM, type LonLat } from "@atlas/core";
 import type { Basis, Fact, MomentKind } from "@atlas/domain";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
@@ -94,7 +95,35 @@ function groupedNotes(facts: Fact[]) {
   return [...groups].map(([detail, group]) => ({ detail, basis: group.basis, title: group.labels.join(", ") }));
 }
 
-export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | null; open: boolean; realNow: number; onClose: () => void }) {
+export interface PlateStep {
+  id: string;
+  title: string;
+  time: number;
+  timeZone: string;
+}
+
+const yearOf = (time: number, timeZone: string) => new Intl.DateTimeFormat("pt-BR", { year: "numeric", timeZone }).format(time);
+const nearbyKm = (from: LonLat, to: LonLat) => `${(Math.max(10, Math.round((angularDistance(from, to) * DEG * EARTH_RADIUS_KM) / 10) * 10)).toLocaleString("pt-BR")} km`;
+
+export function Sheet({
+  page,
+  open,
+  realNow,
+  nearby,
+  previous,
+  onNearby,
+  onPrevious,
+  onClose,
+}: {
+  page: MomentPage | null;
+  open: boolean;
+  realNow: number;
+  nearby: MomentSummary[];
+  previous: PlateStep | null;
+  onNearby: (moment: MomentSummary) => void;
+  onPrevious: () => void;
+  onClose: () => void;
+}) {
   const description = page?.description;
   return (
     <aside className="sheet" data-atlas-theme="prancha" data-open={open} aria-hidden={!open} inert={!open}>
@@ -107,6 +136,16 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               Voltar ao globo
             </button>
           </header>
+          {previous && (
+            <button type="button" className="sheet-previous" onClick={onPrevious} tabIndex={open ? 0 : -1}>
+              <span className="sheet-previous-label">
+                <span aria-hidden>← </span>Prancha anterior
+              </span>
+              <span className="sheet-previous-name">
+                <span className="nearby-year">{yearOf(previous.time, previous.timeZone)}</span> {previous.title}
+              </span>
+            </button>
+          )}
           <Kicker kind={page.moment.kind} time={page.moment.anchor.time} archive={page.archive} country={description.country ?? null} realNow={realNow} timeZone={description.timeZone} />
           <h2 className="sheet-title" tabIndex={-1}>
             {description.title}
@@ -135,6 +174,25 @@ export function Sheet({ page, open, realNow, onClose }: { page: MomentPage | nul
               </div>
             ))}
           </dl>
+          {nearby.length > 0 && (
+            <section className="sheet-nearby" aria-labelledby="sheet-nearby-title">
+              <h3 id="sheet-nearby-title">Antes, nesta área</h3>
+              <p className="sheet-nearby-note">Os maiores do Arquivo num raio de 300 km.</p>
+              <ol>
+                {nearby.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => onNearby(item)} tabIndex={open ? 0 : -1}>
+                      <span className="nearby-year">{yearOf(item.time, item.timeZone)}</span>
+                      <span className="nearby-name">{item.title}</span>
+                      <span className="nearby-meta">
+                        magnitude {magnitude(item.magnitude)} · a {nearbyKm(page.moment.anchor.position, item.position)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <ul className="sheet-notes sheet-sources">
             {groupedNotes(description.facts).map((note) => (
               <li key={note.detail}>

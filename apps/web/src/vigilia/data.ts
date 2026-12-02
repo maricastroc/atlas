@@ -35,6 +35,21 @@ export function readArchiveList(mode: ArchiveMode, minMagnitude: number) {
   return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
 }
 
+export const NEARBY = { count: 3, minMagnitude: 4.5 };
+
+export function readNearby(position: LonLat, before: number) {
+  const query = new URLSearchParams({
+    mode: "place",
+    minmag: String(NEARBY.minMagnitude),
+    limit: String(NEARBY.count + 1),
+    lon: position[0].toFixed(3),
+    lat: position[1].toFixed(3),
+    radius: String(PLACE_RADIUS_KM),
+    before: String(before),
+  });
+  return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
+}
+
 export const toQuake = (event: { id: string; time: number; position: LonLat; depthKm: number | null; magnitude: number }, place: string | null = null): Quake => ({
   id: event.id,
   time: event.time,

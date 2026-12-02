@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { retryReads } from "../src/db.ts";
 import { collectionHealth } from "../src/health.ts";
-import { BadRequest, decimal, isCurrent, summarizeDay, whole } from "../src/http.ts";
+import { archiveQuery, BadRequest, decimal, isCurrent, summarizeDay, whole } from "../src/http.ts";
 
 describe("query parameters", () => {
   const query = (text: string) => new URLSearchParams(text);
@@ -21,6 +21,13 @@ describe("query parameters", () => {
   it("answers bad input with a 400, not a 500", () => {
     assert.throws(() => whole(query("limit=abc"), "limit", 12, 1, 40), BadRequest);
     assert.throws(() => decimal(query("lat=NaN"), "lat", 0, -90, 90), BadRequest);
+  });
+
+  it("cuts the place search before a moment only when asked", () => {
+    const tohoku = Date.UTC(2011, 2, 11, 5, 46);
+    assert.deepEqual(archiveQuery(query(`mode=place&lon=142.4&lat=38.3&radius=300&minmag=4.5&limit=3&before=${tohoku}`)), { mode: "place", lon: 142.4, lat: 38.3, radiusKm: 300, before: tohoku, minMagnitude: 4.5, limit: 3, kind: null });
+    assert.equal((archiveQuery(query("mode=place&lon=142.4&lat=38.3")) as { before: number | null }).before, null);
+    assert.throws(() => archiveQuery(query("mode=place&before=ontem")), BadRequest);
   });
 });
 

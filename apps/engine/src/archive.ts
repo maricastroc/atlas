@@ -155,7 +155,7 @@ export type ArchiveQuery =
   | ({ mode: "top" } & ArchiveFilter)
   | ({ mode: "year"; year: number } & ArchiveFilter)
   | ({ mode: "day"; month: number; day: number } & ArchiveFilter)
-  | ({ mode: "place"; lon: number; lat: number; radiusKm: number } & ArchiveFilter);
+  | ({ mode: "place"; lon: number; lat: number; radiusKm: number; before?: number | null } & ArchiveFilter);
 
 type ArchiveRow = { data: ArchiveRecord; description: StoredDescription | null };
 const described = (rows: ArchiveRow[]): DescribedArchiveRecord[] => rows.filter((row) => row.description !== null).map((row) => ({ ...row.data, description: row.description! }));
@@ -175,8 +175,8 @@ export async function archiveList(db: Db, query: ArchiveQuery): Promise<Describe
               [query.minMagnitude, query.limit, query.month, query.day],
             )
           : await db.query<ArchiveRow>(
-              `${base} and st_dwithin(position, st_setsrid(st_makepoint($3, $4), 4326)::geography, $5) ${order}`,
-              [query.minMagnitude, query.limit, query.lon, query.lat, query.radiusKm * 1000],
+              `${base} and st_dwithin(position, st_setsrid(st_makepoint($3, $4), 4326)::geography, $5) and anchor_time < $6 ${order}`,
+              [query.minMagnitude, query.limit, query.lon, query.lat, query.radiusKm * 1000, new Date(query.before ?? 8.64e15)],
             );
   return described(result.rows);
 }

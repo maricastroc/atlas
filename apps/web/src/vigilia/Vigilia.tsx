@@ -18,7 +18,7 @@ import {
   type FrameState,
   type LonLat,
 } from "@atlas/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
 import { loadNightLights, loadStation } from "../atlas/data";
@@ -33,10 +33,10 @@ import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/L
 import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
-import { readArchiveList, readArchivePoints, readMoment, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
+import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
 import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter } from "./archive";
 import { DecadeAxis } from "./ui/DecadeAxis";
-import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet } from "./ui/Panels";
+import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet, type PlateStep } from "./ui/Panels";
 
 type Scene = "agora" | "momento" | "replay" | "prancha" | "arquivo";
 type Theme = "vigilia" | "prancha";
@@ -119,13 +119,16 @@ function momentInUrl(): string | null {
   return new URLSearchParams(location.search).get("momento");
 }
 
-function writeUrl(id: string | null) {
+function writeUrl(id: string | null, plate = false) {
   if (momentInUrl() === id) return;
   const url = new URL(location.href);
   if (id) url.searchParams.set("momento", id);
   else url.searchParams.delete("momento");
-  history.pushState({ momento: id }, "", url);
+  history.pushState({ momento: id, prancha: plate }, "", url);
 }
+
+const noSubscription = () => () => {};
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 interface Api {
   engine: GlobeEngine;
@@ -161,8 +164,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const reduced = useRef(false);
   const offlineRef = useRef(false);
 
-  const [mounted, setMounted] = useState(false);
-  const [zone, setZone] = useState("UTC");
+  const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
+  const zone = useSyncExternalStore(noSubscription, localZone, () => "UTC");
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,6 +190,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [viewport, setViewport] = useState(0);
+  const [nearby, setNearby] = useState<{ id: string; items: MomentSummary[] }>({ id: "", items: [] });
+  const [trail, setTrail] = useState<PlateStep[]>([]);
+  const trailRef = useRef<PlateStep[]>([]);
   const opening = useRef(false);
   const touched = useRef(false);
   const leadRef = useRef<MomentSummary | null>(null);
@@ -299,6 +305,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       setNotice(null);
       await leavePlate(ticket);
       if (!current(ticket)) return;
+      setTrail([]);
       setProbe(null);
       clearWaves();
       setReplayed(false);
@@ -327,6 +334,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       const ticket = ++request.current;
       await leavePlate(ticket);
       if (!current(ticket)) return;
+      setTrail([]);
       clearWaves();
       setReplayed(false);
       select(null);
@@ -350,6 +358,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       const ticket = ++request.current;
       await leavePlate(ticket);
       if (!current(ticket)) return;
+      setTrail([]);
       clearWaves();
       setReplayed(false);
       select(null);
@@ -413,6 +422,30 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     document.querySelector<HTMLElement>(".sheet-title")?.focus({ preventScroll: true });
   }, []);
 
+  const turnPlate = useCallback(
+    async (id: string, options: { back?: boolean; fromHistory?: boolean } = {}) => {
+      const a = api.current;
+      const from = selectedRef.current;
+      if (!a || !from) return;
+      const ticket = ++request.current;
+      const page = await readMoment(id);
+      if (!current(ticket) || !page) return;
+      const step = { id: from.moment.id, title: from.description.title, time: from.moment.anchor.time, timeZone: from.description.timeZone };
+      setTrail((list) => (options.back ? list.slice(0, -1) : [...list, step]));
+      clearWaves();
+      setReplayed(false);
+      originRef.current = "arquivo";
+      setOrigin("arquivo");
+      showMomentQuakes(page);
+      select(page);
+      if (!options.fromHistory) writeUrl(page.moment.id, true);
+      document.querySelector(".sheet")?.scrollTo({ top: 0, behavior: reduced.current ? "auto" : "smooth" });
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(".sheet-title")?.focus({ preventScroll: true }));
+      await a.director.fly({ to: platePose(page), padding: paddingFor("prancha"), time: page.moment.anchor.time, seconds: seconds(2.4), lift: 0 });
+    },
+    [showMomentQuakes],
+  );
+
   const closePlate = useCallback(async () => {
     const a = api.current;
     const page = selectedRef.current;
@@ -431,8 +464,24 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   }, []);
 
   useEffect(() => {
-    setMounted(true);
-    setZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    trailRef.current = trail;
+  }, [trail]);
+
+  const selectedId = selected?.moment.id ?? null;
+  useEffect(() => {
+    const page = selectedRef.current;
+    if (!page || !selectedId) return;
+    let live = true;
+    readNearby(page.moment.anchor.position, page.moment.anchor.time).then((result) => {
+      const items = (result?.moments ?? []).filter((item) => item.id !== selectedId).slice(0, NEARBY.count);
+      if (live) setNearby({ id: selectedId, items: items.sort((a, b) => a.time - b.time) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [selectedId]);
+
+  useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     reduced.current = media.matches;
     const onChange = () => (reduced.current = media.matches);
@@ -677,9 +726,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         () => container.removeEventListener("pointercancel", onCancel),
         () => container.removeEventListener("pointerleave", onLeave),
       );
-      const onHistory = () => {
+      const onHistory = (event: PopStateEvent) => {
         const id = momentInUrl();
-        if (id) void openMoment(id, id.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
+        const inPlate = sceneRef.current === "prancha" && id !== null;
+        if (inPlate && trailRef.current.at(-1)?.id === id) void turnPlate(id, { back: true, fromHistory: true });
+        else if (inPlate && (event.state as { prancha?: boolean } | null)?.prancha) void turnPlate(id, { fromHistory: true });
+        else if (id) void openMoment(id, id.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
         else if (sceneRef.current !== "agora" && sceneRef.current !== "arquivo") {
           if (originRef.current === "arquivo") void openArchive({ fromHistory: true });
           else void goHome({ fromHistory: true });
@@ -707,7 +759,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       engine?.destroy();
       api.current = null;
     };
-  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, initialMoment]);
+  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, initialMoment]);
 
   const archiveKey = JSON.stringify([archiveMode, archiveMagnitude]);
   useEffect(() => {
@@ -1099,7 +1151,16 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           )}
         </div>
       )}
-      <Sheet page={selected} open={scene === "prancha"} realNow={tick.realNow} onClose={() => void closePlate()} />
+      <Sheet
+        page={selected}
+        open={scene === "prancha"}
+        realNow={tick.realNow}
+        nearby={nearby.id === selectedId ? nearby.items : []}
+        previous={trail.at(-1) ?? null}
+        onNearby={(item) => void turnPlate(item.id)}
+        onPrevious={() => history.back()}
+        onClose={() => void closePlate()}
+      />
       {error && (
         <div className="stage-error" role="alert">
           <p>{error}</p>

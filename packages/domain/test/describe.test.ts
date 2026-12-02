@@ -15,6 +15,8 @@ import {
   localHistory,
   localLight,
   marineAreas,
+  NAMED_QUAKES,
+  nameNote,
   namedQuake,
   referenceCity,
   regionName,
@@ -263,6 +265,21 @@ describe("moment descriptions", () => {
     assert.equal(namedQuake({ time: Date.parse("2004-12-26T00:59:00Z"), position: [95.98, 3.3], magnitude: 9.1 })!.name, "O terremoto de Sumatra-Andamã");
     assert.equal(namedQuake({ time: Date.parse("2011-03-11T05:46:00Z"), position: [142.37, 38.3], magnitude: 7.9 }), null);
     assert.equal(namedQuake({ time: Date.parse("2011-03-11T06:15:00Z"), position: [142.37, 38.3], magnitude: 9.1 }), null);
+  });
+
+  it("uses the Portuguese name when reliable sources support it and keeps the USGS event as the basis", () => {
+    const kanto = namedQuake({ time: Date.parse("1923-09-01T02:58:35Z"), position: [139.34, 35.27], magnitude: 7.96 })!;
+    assert.equal(kanto.name, "O grande terremoto de Kantō");
+    assert.equal(nameNote(kanto), "Nome consagrado em português, usado na Wikipédia em português e na Agência Brasil. O USGS identifica o evento iscgem911526 na tabela de terremotos significativos como Kanto, Japan.");
+    assert.equal(namedQuake({ time: Date.parse("1989-10-18T00:04:15Z"), position: [-121.88, 37.04], magnitude: 6.9 })!.name, "O terremoto de Loma Prieta");
+    assert.equal(nameNote(namedQuake({ time: Date.parse("1952-11-04T16:58:30Z"), position: [159.78, 52.62], magnitude: 9 })!), "Nome dado pelo USGS ao evento official19521104165830_30 na lista dos 20 maiores terremotos desde 1900: Kamchatka, Russia.");
+  });
+
+  it("keeps one name and one USGS event per entry", () => {
+    const names = NAMED_QUAKES.map((quake) => quake.name);
+    assert.equal(new Set(names).size, names.length);
+    assert.equal(new Set(NAMED_QUAKES.map((quake) => quake.usgsId)).size, NAMED_QUAKES.length);
+    for (const quake of NAMED_QUAKES) assert.match(quake.name, /^O (grande )?terremoto (de|do|da|das|dos) /);
   });
 
   it("writes every date with its year, so the text does not depend on the day it is read", () => {
