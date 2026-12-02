@@ -74,6 +74,7 @@ export interface ReplayPlan {
   originTime: number;
   depthKm: number;
   stations: SeismicStation[];
+  arrivals?: (number | null)[];
   close: CameraPose;
   aftershocks: CameraPose | null;
   reduced: boolean;
@@ -207,7 +208,7 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
     },
     replay(next: ReplayPlan, from = 0): Promise<boolean> {
       plan = next;
-      arrivals = stationArrivals(next.origin, next.stations, next.depthKm);
+      arrivals = next.arrivals ?? stationArrivals(next.origin, next.stations, next.depthKm);
       follow = true;
       playing = true;
       runStart = 0;

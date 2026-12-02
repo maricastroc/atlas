@@ -22,7 +22,7 @@ import {
   type LonLat,
   type Script,
 } from "@atlas/core";
-import { aftershocksUntil, CHAPTER_NAMES, quakeScript, replayCaption, type AftershockClock, type ReplayChapter } from "@atlas/domain";
+import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type ReplayChapter } from "@atlas/domain";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
@@ -38,7 +38,7 @@ import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/L
 import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
-import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
+import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, readReplay, type ServedReplay, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
 import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter } from "./archive";
 import { DecadeAxis } from "./ui/DecadeAxis";
 import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet, type PlateStep } from "./ui/Panels";
@@ -132,8 +132,6 @@ function aftershockPose(page: MomentPage): CameraPose | null {
   return { lon: origin[0], lat: origin[1], rangeKm: Math.min(9000, Math.max(800, spread * 6)), heading: 0, tilt: 0 };
 }
 
-const replayClock = (): AftershockClock => (new URLSearchParams(location.search).get("replicas") === "dias" ? "days" : "log");
-
 function momentInUrl(): string | null {
   return new URLSearchParams(location.search).get("momento");
 }
@@ -202,6 +200,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [stat, setStat] = useState<{ p: number | null; s: number | null; reached: number; total: number; chapter: ReplayChapter | null; aftershocks: number; at: number; speed: number; playing: boolean; done: boolean }>({ p: null, s: null, reached: 0, total: 0, chapter: null, aftershocks: 0, at: 0, speed: 0, playing: false, done: false });
   const [replayScript, setReplayScript] = useState<Script<ReplayChapter> | null>(null);
   const replayScriptRef = useRef<Script<ReplayChapter> | null>(null);
+  const replayRef = useRef<ServedReplay | null>(null);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
@@ -264,7 +263,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     else anchors.current.delete("wave-p");
     if (frame.sDegrees && frame.sDegrees > 3) anchors.current.set("wave-s", { position: destination(origin, 58, frame.sDegrees), altitude: 0 });
     else anchors.current.delete("wave-s");
-    const text = replayCaption(frame.point, page.description.facts, page.moment.anchor.depthKm, replayClock());
+    const served = replayRef.current;
+    const text = served ? packageCaption(served, frame.point) : page.description.lede;
     if (text !== captionRef.current) {
       captionRef.current = text;
       setCaption(text);
@@ -416,12 +416,31 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     captionRef.current = page.description.lede;
     setCaption(page.description.lede);
     clearWaves();
+    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await readReplay(page.moment.id);
+    if (!current(ticket)) return;
+    if (!served) {
+      setNotice("A reconstituição não pôde ser carregada. O motor não respondeu.");
+      setScene("momento");
+      setReplayed(false);
+      return;
+    }
+    replayRef.current = served;
     const anchor = page.moment.anchor;
-    const replay = quakeScript({ time: anchor.time, depthKm: anchor.depthKm, aftershocks: aftershockEvents(page).map((event) => event.time), until: a.clock.realNow() }, replayClock());
+    const replay = served.script;
     replayScriptRef.current = replay;
     setReplayScript(replay);
     const pose = momentPose(page);
-    const plan = { script: replay, origin: anchor.position, originTime: anchor.time, depthKm: anchor.depthKm ?? 0, stations: a.stations, close: pose, aftershocks: aftershockPose(page), reduced: reduced.current };
+    const plan = {
+      script: replay,
+      origin: anchor.position,
+      originTime: anchor.time,
+      depthKm: anchor.depthKm ?? 0,
+      stations: served.stations.map((station) => ({ code: station.code, position: station.position })),
+      arrivals: served.stations.map((station) => station.arrival),
+      close: pose,
+      aftershocks: aftershockPose(page),
+      reduced: reduced.current,
+    };
     a.director.prepare(plan);
     const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: anchor.time + replay.chapters[0]!.from * 1000, seconds: seconds(1.6) });
     if (!current(ticket)) return;

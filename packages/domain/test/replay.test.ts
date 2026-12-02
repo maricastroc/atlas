@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { scriptAt, travelSeconds } from "@atlas/core";
-import { aftershocksUntil, quakeScript, replayCaption, type Fact } from "../src/index.ts";
+import { aftershocksUntil, packageCaption, quakeScript, replayCaption, replayPackage, type Fact, type MomentPage } from "../src/index.ts";
 
 const DAY = 86_400_000;
 const origin = Date.parse("2026-11-30T03:07:41Z");
@@ -24,12 +24,9 @@ describe("replay script", () => {
     assert.ok(Math.abs(replay.chapters[1]!.to - (travelSeconds("P", 0, 598)! + 6)) < 1e-9);
   });
 
-  it("keeps sparse old aftershocks on screen with the log clock, and loses them in the first 3 days", () => {
+  it("keeps sparse old aftershocks on screen with the log clock", () => {
     const sanriku = { time: origin, depthKm: null, aftershocks: [origin + 108 * DAY, origin + 959 * DAY], until: origin + 4000 * DAY };
     assert.ok(quakeScript(sanriku).chapters[3]!.to > 959 * 86_400);
-    const days = quakeScript(sanriku, "days").chapters[3]!;
-    assert.equal(days.to, 3 * 86_400);
-    assert.ok(sanriku.aftershocks.every((time) => (time - origin) / 1000 > days.to));
   });
 });
 
@@ -54,5 +51,40 @@ describe("aftershock counter", () => {
     const events = [{ time: origin, magnitude: 7.4 }, { time: origin + 60_000, magnitude: 4.2 }, { time: origin + 120_000, magnitude: 3.1 }, { time: origin + DAY, magnitude: 4 }];
     assert.equal(aftershocksUntil(events, origin, 4, origin + 2 * DAY), 2);
     assert.equal(aftershocksUntil(events, origin, 4, origin + 90_000), 1);
+  });
+});
+
+describe("replay package", () => {
+  const facts = [fact("magnitude", "7,4"), fact("depth", "10 km"), fact("countFloor", "4"), fact("largestAftershock", "6,0"), fact("largestAftershockDelay", "5 minutos")];
+  const event = (id: string, minutes: number, magnitude: number) => ({ id, time: origin + minutes * 60_000, position: [178.7, 51.3] as [number, number], depthKm: 10, magnitude, sources: ["usgs" as const] });
+  const page = {
+    moment: { id: "usgs:test", anchor: { time: origin, position: [178.7, 51.3], depthKm: 10, magnitude: 7.4 } },
+    description: { facts, lede: "lede" },
+    events: [event("a", 0, 7.4), event("b", 5, 6), event("c", 90, 4.2), event("d", 1500, 3.1), event("e", 2800, 4.5)],
+  } as unknown as Pick<MomentPage, "moment" | "description" | "events">;
+  const stations = [{ code: "ANMO", position: [-106.46, 34.95] as [number, number] }, { code: "KONO", position: [9.6, 59.65] as [number, number] }];
+
+  it("is the same byte for byte, whatever the order of the events", () => {
+    const shuffled = { ...page, events: [...page.events].reverse() };
+    assert.equal(JSON.stringify(replayPackage(page, stations)), JSON.stringify(replayPackage(shuffled, stations)));
+  });
+
+  it("ends the script at the last quake of the moment, not at the clock of the computer", () => {
+    const replicas = replayPackage(page, stations).script.chapters.find((chapter) => chapter.id === "replicas")!;
+    assert.equal(replicas.to, 2800 * 60);
+  });
+
+  it("gives the same captions as the scene does", () => {
+    const replay = replayPackage(page, stations);
+    for (let s = 0; s <= replay.script.total; s += 0.5) {
+      const point = scriptAt(replay.script, s);
+      assert.equal(packageCaption(replay, point), replayCaption(point, facts, 10), `${s}`);
+    }
+  });
+
+  it("declares observed quakes and estimated arrivals", () => {
+    const replay = replayPackage(page, stations);
+    assert.deepEqual(replay.bases, { events: "observed", arrivals: "approximate", waves: "approximate" });
+    assert.ok(replay.stations.every((station) => station.arrival !== null && station.arrival > 0));
   });
 });
