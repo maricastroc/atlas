@@ -556,3 +556,18 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** de 0,05 a 0,6 s por imagem. Igual byte a byte no desenvolvimento e no build de produção.
 - **Detalhes:** [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md) e ficha 5.12 em [como-funciona.md](como-funciona.md).
 
+### D60. O cartão do momento vem pronto no HTML
+
+- **Decisão:**
+  - **O cartão no HTML.** Com `?momento=` no endereço, o servidor manda o cartão do momento já preenchido: a linha de cima, com a data por extenso, o título, a abertura e os números. No lugar dos botões, ele diz "O globo está carregando.".
+  - **A troca.** Quando o globo fica pronto, o cartão interativo aparece no mesmo lugar, e o provisório some.
+  - **Link com instante.** O pacote da reconstituição é pedido junto com o globo, e a cena vai direto ao instante, sem o voo de abertura.
+  - **O globo continua carregando por trás.** A alternativa de esperar um toque para carregá-lo fica para a publicação, se o custo de dados pedir.
+- **Por quê:** o critério, fixado antes de medir, era o texto legível em até 3 s. Num celular com 4G lento, a interface ficava invisível até o globo carregar: a tela preta durava 9 s, e o título só aparecia entre 9,1 e 12,6 s.
+- **Medido no mesmo perfil:**
+  - a primeira pintura com conteúdo e o título do momento em 1,1 s;
+  - a cena de um link com instante em 13,2 s, contra 21,4 s;
+  - o globo segue pronto em cerca de 9 s;
+  - Agora, Arquivo e a reconstituição a 60 quadros por segundo.
+- **Detalhes:** [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).
+

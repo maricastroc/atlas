@@ -1,6 +1,6 @@
 # Etapa 5: reconstituição
 
-02/12/2026. **Aprovado em 02/12/2026, com todas as recomendações da seção 6 e a busca geográfica logo depois da etapa (D52).** Fecha a primeira categoria, os terremotos, antes da segunda. O plano da fase 1 está em [fase-1.md](fase-1.md), e as pendências conferidas ao fechar a onda 3 estão em [revisao/plano.md](revisao/plano.md).
+02/12/2026. **Aprovado em 02/12/2026, com todas as recomendações da seção 6 e a busca geográfica logo depois da etapa (D52). Etapa concluída no mesmo dia, do passo 5.0 ao 5.6 (D53 a D60); fechamento em [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).** Fecha a primeira categoria, os terremotos, antes da segunda. O plano da fase 1 está em [fase-1.md](fase-1.md), e as pendências conferidas ao fechar a onda 3 estão em [revisao/plano.md](revisao/plano.md).
 
 ## Veredito
 
@@ -150,10 +150,16 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
   - **Proposta visual primeiro**, com as alternativas da decisão 6.
   - **Validação:** a imagem de três momentos, e a prévia do link num leitor de cartões de link.
 
-**5.6. Fechamento.**
-- **Celular:** o link compartilhado aberto num perfil de celular com rede lenta.
-- **Página leve:** a página leve do celular só entra se essa medição pedir (decisão 7).
-- **O resto:** sonda de 10 s, lista de revisão e capturas antes e depois.
+**5.6. Fechamento.** Feito em 02/12 (D60). Detalhes em [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).
+- **Resultado:**
+  - **A medição pediu a página leve:** num celular com 4G lento, o link deixava a tela preta até os 9 s.
+  - **O cartão no HTML:** o servidor passou a mandar o cartão do momento já preenchido, e o texto aparece em 1,1 s. O globo carrega por trás.
+  - **Link com instante:** o pacote é pedido junto com o globo, e a cena chega em 13,2 s, contra 21,4 s.
+  - **O resto:** a sonda, a reconstituição e a lista de revisão seguem iguais.
+- **Plano original:**
+  - **Celular:** o link compartilhado aberto num perfil de celular com rede lenta.
+  - **Página leve:** a página leve do celular só entra se essa medição pedir (decisão 7).
+  - **O resto:** sonda de 10 s, lista de revisão e capturas antes e depois.
 
 ## 5. O que serve às próximas categorias
 
