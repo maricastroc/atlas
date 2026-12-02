@@ -17,7 +17,7 @@ export interface EngineData {
   station: Orbit | null;
   tracks: SyntheticTracks | null;
   trailSeconds: number;
-  nightLights: ImageBitmap;
+  nightLights: ImageBitmap | null;
   archive: ArchiveBuffer | null;
 }
 

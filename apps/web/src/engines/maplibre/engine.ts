@@ -93,6 +93,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
   registerGibs();
   const glStats = debug.has("glstats") ? installGlStats() : null;
+  const nightLights = data.nightLights ?? (await createImageBitmap(new ImageData(1, 1)));
   let statFrames = 0;
   let look = options.look ?? vigilia;
   const refined = look.full === true;
@@ -372,7 +373,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       const layers = [
         !debug.has("noNight") && new NightLayer({
           id: "night",
-          image: data.nightLights,
+          image: nightLights,
           sunDirection: directionEcef,
           look: look.night,
           parameters: {
@@ -388,7 +389,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         }),
         !debug.has("noOccluder") && !debug.has("noNight") && new NightLayer({
           id: "occluder",
-          image: data.nightLights,
+          image: nightLights,
           sunDirection: directionEcef,
           elevation: -20000,
           resolution: 4,

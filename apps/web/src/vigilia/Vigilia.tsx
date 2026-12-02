@@ -30,7 +30,7 @@ import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type Fact, type Replay
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
-import { loadNightLights, loadStation } from "../atlas/data";
+import { loadNightLightsOrNone, loadStation } from "../atlas/data";
 import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
@@ -660,7 +660,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
     };
 
     (async () => {
-      const [lights, stationData, stationText] = await Promise.all([loadNightLights(), loadStation(), fetch("/fixtures/stations-2024-01-01.txt").then((response) => response.text())]);
+      const [lights, stationData, stationText] = await Promise.all([loadNightLightsOrNone(), loadStation(), fetch("/fixtures/stations-2024-01-01.txt").then((response) => response.text())]);
       if (cancelled) return;
       const seen = new Set<string>();
       const stations: SeismicStation[] = [];
@@ -677,7 +677,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       if (cancelled) return;
       engine = await createEngine(
         container,
-        { quakes: [], station: stationData.orbit, tracks: null, trailSeconds: 0, nightLights: lights.bitmap, archive: null },
+        { quakes: [], station: stationData.orbit, tracks: null, trailSeconds: 0, nightLights: lights?.bitmap ?? null, archive: null },
         { interactive: true, initialCamera: home, look: IDENTITY.vigilia },
       );
       if (cancelled) {
