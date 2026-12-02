@@ -204,8 +204,12 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
     },
     prepare(next: ReplayPlan) {
       plan = next;
+      arrivals = next.arrivals ?? stationArrivals(next.origin, next.stations, next.depthKm);
+      follow = true;
+      playing = false;
       screenNow = 0;
     },
+    following: () => follow,
     replay(next: ReplayPlan, from = 0): Promise<boolean> {
       plan = next;
       arrivals = next.arrivals ?? stationArrivals(next.origin, next.stations, next.depthKm);
@@ -232,7 +236,7 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
     },
     seek(screen: number, options: { follow?: boolean } = {}) {
       if (!plan) return;
-      if (options.follow) follow = true;
+      if (options.follow !== undefined) follow = options.follow;
       runStart = 0;
       runFrom = Math.min(Math.max(screen, 0), plan.script.total);
       this.showReplay(runFrom);

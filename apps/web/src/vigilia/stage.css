@@ -374,6 +374,23 @@
   margin-top: 4px;
 }
 
+@media (max-width: 760px) {
+  .stage .control-long {
+    display: none;
+  }
+}
+
+.stage .link-status {
+  flex-basis: 100%;
+  font-family: var(--f-label);
+  font-size: 13px;
+  color: var(--fg-soft);
+}
+
+.stage .link-status:empty {
+  display: none;
+}
+
 .stage .caption {
   margin: 0;
   min-height: 3.9em;

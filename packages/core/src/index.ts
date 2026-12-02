@@ -1,6 +1,7 @@
 export * from "./camera.ts";
 export * from "./frame.ts";
 export * from "./geo.ts";
+export * from "./link.ts";
 export * from "./orbit.ts";
 export * from "./provenance.ts";
 export * from "./quakes.ts";

@@ -13,13 +13,17 @@ import {
   MINUTE,
   solarState,
   sunElevationAt,
+  LINK_PARAMS,
+  readSceneLink,
   screenAt,
   scriptAt,
+  writeSceneLink,
   wrapLongitude,
   type CameraPose,
   type Clock,
   type FrameState,
   type LonLat,
+  type SceneLink,
   type Script,
 } from "@atlas/core";
 import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type ReplayChapter } from "@atlas/domain";
@@ -139,9 +143,16 @@ function momentInUrl(): string | null {
 function writeUrl(id: string | null, plate = false) {
   if (momentInUrl() === id) return;
   const url = new URL(location.href);
+  url.searchParams.delete(LINK_PARAMS.instant);
+  url.searchParams.delete(LINK_PARAMS.camera);
   if (id) url.searchParams.set("momento", id);
   else url.searchParams.delete("momento");
   history.pushState({ momento: id, prancha: plate }, "", url);
+}
+
+function replaceSceneUrl(link: SceneLink) {
+  const next = writeSceneLink(location.href, link);
+  if (next !== location.href) history.replaceState(history.state, "", next);
 }
 
 const noSubscription = () => () => {};
@@ -201,6 +212,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [replayScript, setReplayScript] = useState<Script<ReplayChapter> | null>(null);
   const replayScriptRef = useRef<Script<ReplayChapter> | null>(null);
   const replayRef = useRef<ServedReplay | null>(null);
+  const [copied, setCopied] = useState<"copied" | "address" | null>(null);
+  const copiedTimer = useRef(0);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
@@ -265,6 +278,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     else anchors.current.delete("wave-s");
     const served = replayRef.current;
     const text = served ? packageCaption(served, frame.point) : page.description.lede;
+    const a = api.current;
+    if (a && !frame.playing) replaceSceneUrl({ moment: page.moment.id, instant: offset, camera: a.director.following() ? null : a.engine.getCamera() });
+    else if (frame.playing && new URLSearchParams(location.search).has(LINK_PARAMS.instant)) replaceSceneUrl({ moment: page.moment.id, instant: null, camera: null });
     if (text !== captionRef.current) {
       captionRef.current = text;
       setCaption(text);
@@ -294,6 +310,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   const clearWaves = () => {
     api.current?.director.clearScene();
+    const link = readSceneLink(location.search);
+    if (link && (link.instant !== null || link.camera)) replaceSceneUrl({ ...link, instant: null, camera: null });
     anchors.current.delete("wave-p");
     anchors.current.delete("wave-s");
   };
@@ -405,6 +423,28 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     else void goHome();
   }, [goHome, openArchive]);
 
+  const loadPlan = async (page: MomentPage) => {
+    const a = api.current;
+    if (!a) return null;
+    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await readReplay(page.moment.id);
+    if (!served) return null;
+    replayRef.current = served;
+    replayScriptRef.current = served.script;
+    setReplayScript(served.script);
+    const anchor = page.moment.anchor;
+    return {
+      script: served.script,
+      origin: anchor.position,
+      originTime: anchor.time,
+      depthKm: anchor.depthKm ?? 0,
+      stations: served.stations.map((station) => ({ code: station.code, position: station.position })),
+      arrivals: served.stations.map((station) => station.arrival),
+      close: momentPose(page),
+      aftershocks: aftershockPose(page),
+      reduced: reduced.current,
+    };
+  };
+
   const play = useCallback(async () => {
     const a = api.current;
     const page = selectedRef.current;
@@ -416,36 +456,56 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     captionRef.current = page.description.lede;
     setCaption(page.description.lede);
     clearWaves();
-    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await readReplay(page.moment.id);
+    const plan = await loadPlan(page);
     if (!current(ticket)) return;
-    if (!served) {
+    if (!plan) {
       setNotice("A reconstituição não pôde ser carregada. O motor não respondeu.");
       setScene("momento");
       setReplayed(false);
       return;
     }
-    replayRef.current = served;
-    const anchor = page.moment.anchor;
-    const replay = served.script;
-    replayScriptRef.current = replay;
-    setReplayScript(replay);
-    const pose = momentPose(page);
-    const plan = {
-      script: replay,
-      origin: anchor.position,
-      originTime: anchor.time,
-      depthKm: anchor.depthKm ?? 0,
-      stations: served.stations.map((station) => ({ code: station.code, position: station.position })),
-      arrivals: served.stations.map((station) => station.arrival),
-      close: pose,
-      aftershocks: aftershockPose(page),
-      reduced: reduced.current,
-    };
     a.director.prepare(plan);
-    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: anchor.time + replay.chapters[0]!.from * 1000, seconds: seconds(1.6) });
+    const arrived = await a.director.fly({ to: plan.close, padding: paddingFor("replay"), time: plan.originTime + plan.script.chapters[0]!.from * 1000, seconds: seconds(1.6) });
     if (!current(ticket)) return;
     if (arrived) await a.director.replay(plan);
     if (current(ticket) && sceneRef.current === "replay") setScene("momento");
+  }, []);
+
+  const openReplayAt = useCallback(async (instant: number, camera: CameraPose | null) => {
+    const a = api.current;
+    const page = selectedRef.current;
+    if (!a || !page) return;
+    const ticket = ++request.current;
+    setProbe(null);
+    clearWaves();
+    const plan = await loadPlan(page);
+    if (!current(ticket) || !plan) return;
+    setScene("replay");
+    setReplayed(true);
+    a.director.prepare(plan);
+    a.director.jump(camera ?? a.engine.getCamera(), paddingFor("replay"));
+    const first = plan.script.chapters[0]!.from;
+    const screen = screenAt(plan.script, instant) ?? (instant < first ? 0 : plan.script.total);
+    a.director.seek(screen, { follow: camera === null });
+  }, []);
+
+  const copyLink = useCallback(async () => {
+    const a = api.current;
+    const page = selectedRef.current;
+    const replay = replayScriptRef.current;
+    if (!a || !page) return;
+    const screen = a.director.replayScreen();
+    const link: SceneLink = { moment: page.moment.id, instant: screen !== null && replay ? scriptAt(replay, screen).offset : null, camera: a.director.following() ? null : a.engine.getCamera() };
+    const url = writeSceneLink(location.origin + location.pathname, link);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied("copied");
+    } catch {
+      replaceSceneUrl(link);
+      setCopied("address");
+    }
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopied(null), 2600);
   }, []);
 
   const toggleReplay = useCallback(async () => {
@@ -678,18 +738,26 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       };
       let lastUi = 0;
       let lastCenter: LonLat = [999, 999];
+      let blockers: DOMRect[] = [];
+      let blockersAt = 0;
       const placeAnchors = (frame: FrameState) => {
+        const at = performance.now();
+        if (at - blockersAt > 1000) {
+          blockersAt = at;
+          blockers = [...document.querySelectorAll<HTMLElement>(".wordmark, .hora")].map((node) => node.getBoundingClientRect());
+        }
         const stationShown = frame.station && Math.abs(frame.time - stationData.orbit.epoch) < STATION_DAYS * DAY;
         if (stationShown) anchors.current.set("iss", { position: frame.station!.position, altitude: frame.station!.altitudeKm * 1000 });
         else anchors.current.delete("iss");
         const shown: { node: HTMLElement; point: [number, number] }[] = [];
         for (const [id, node] of nodes.current) {
           const anchor = anchors.current.get(id);
-          const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
+          let point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
+          const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 10 + 24 : 0;
+          const x = point && size && point[0] + size > window.innerWidth - 8 ? point[0] - size : (point?.[0] ?? 0);
+          if (point && size && blockers.some((box) => x < box.right + 6 && x + size > box.left - 6 && point![1] - 12 < box.bottom + 6 && point![1] + 12 > box.top - 6)) point = null;
           if (point && node.dataset.rank !== undefined) shown.push({ node, point });
           if (point) {
-            const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 10 + 24 : 0;
-            const x = size && point[0] + size > window.innerWidth - 8 ? point[0] - size : point[0];
             node.style.transform = `translate3d(${x.toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
             if (node.dataset.on !== "true") {
               node.dataset.on = "true";
@@ -805,7 +873,12 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       cleanups.push(() => window.removeEventListener("popstate", onHistory));
       setReady(true);
       if (probeMode === "arquivo") window.setTimeout(() => void openArchive(), 1500);
-      if (initialMoment) void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
+      if (initialMoment) {
+        const link = readSceneLink(location.search);
+        void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true }).then(() => {
+          if (link && link.moment === initialMoment && link.instant !== null && selectedRef.current?.moment.id === initialMoment) void openReplayAt(link.instant, link.camera);
+        });
+      }
     })().catch((reason: unknown) => {
       console.error(reason);
       setError(
@@ -823,7 +896,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       engine?.destroy();
       api.current = null;
     };
-  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, initialMoment]);
+  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, openReplayAt, initialMoment]);
 
   const archiveKey = JSON.stringify([archiveMode, archiveMagnitude]);
   useEffect(() => {
@@ -1136,11 +1209,17 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
                   {stat.done ? "Rever" : stat.playing ? "Pausar" : "Continuar"}
                 </button>
                 <button type="button" className="action action-quiet" aria-label="Capítulo anterior" onClick={() => api.current?.director.chapterJump(-1)}>
-                  ‹ Anterior
+                  ‹<span className="control-long"> Anterior</span>
                 </button>
                 <button type="button" className="action action-quiet" aria-label="Próximo capítulo" onClick={() => api.current?.director.chapterJump(1)}>
-                  Próximo ›
+                  <span className="control-long">Próximo </span>›
                 </button>
+                <button type="button" className="action action-quiet" onClick={() => void copyLink()}>
+                  {copied === "copied" ? "Link copiado" : "Copiar link"}
+                </button>
+                <span className="link-status" role="status">
+                  {copied === "address" ? "O endereço da página já aponta para esta cena." : ""}
+                </span>
               </div>
               {!stat.playing && (
                 <div className="actions">
