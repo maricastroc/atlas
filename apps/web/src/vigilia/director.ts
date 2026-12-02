@@ -81,7 +81,7 @@ export interface ReplayPlan {
 }
 
 function stills(script: Script<ReplayChapter>): number[] {
-  const at: Record<ReplayChapter, number> = { antes: 0.5, ruptura: 0.999, onda: 0.55, replicas: 0.5, depois: 0 };
+  const at: Record<ReplayChapter, number> = { antes: 0.5, ruptura: 0.999, onda: 0.55, replicas: 0.5, enxame: 0.5, depois: 0 };
   return script.chapters.map((chapter, index) => chapterStart(script, index) + chapter.screen * at[chapter.id]);
 }
 
