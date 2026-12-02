@@ -143,9 +143,12 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
   - **Comportamento:** abrir o link pausa a cena naquele instante, e "Rever" continua dali.
   - **Validação:** ida e volta do endereço, e conferência no celular.
 
-**5.5. Imagem de compartilhamento.**
-- **Proposta visual primeiro**, com as alternativas da decisão 6.
-- **Validação:** a imagem de três momentos, e a prévia do link num leitor de cartões de link.
+**5.5. Imagem de compartilhamento.** Feito em 02/12 (D59). Proposta e capturas em [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md), ficha 5.12 em [como-funciona.md](como-funciona.md).
+- **Resultado:** uma Prancha de 1200 × 630 gerada pelo próprio Next.js a partir do pacote, com o disco de 28° em volta do epicentro e, com instante no link, aquele ponto da reconstituição. Ela sai igual byte a byte, e a página ganhou as etiquetas de compartilhamento.
+- **Fica para a publicação:** conferir a prévia nos aplicativos de mensagem, que só leem endereços públicos.
+- **Plano original:**
+  - **Proposta visual primeiro**, com as alternativas da decisão 6.
+  - **Validação:** a imagem de três momentos, e a prévia do link num leitor de cartões de link.
 
 **5.6. Fechamento.**
 - **Celular:** o link compartilhado aberto num perfil de celular com rede lenta.

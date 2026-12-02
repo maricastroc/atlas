@@ -935,6 +935,34 @@ Feito no passo 5.4 da etapa 5, em 02/12/2026 (D58). Proposta e capturas em [revi
   - abertos em T − 20 s, T + 5 min, T + 10 min com câmera e T + 15 dias;
   - copiado e aberto de novo, o link voltou a T + 00:12:59.
 
+### 5.12 Imagem de compartilhamento
+
+Feito no passo 5.5 da etapa 5, em 02/12/2026 (D59). Proposta e capturas em [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md).
+
+**A pergunta.** O que aparece quando alguém cola o link de um momento numa conversa?
+
+**O método.** Uma Prancha de 1200 × 630, desenhada no servidor pelo gerador de imagens do próprio Next.js, a partir do momento e do pacote da reconstituição (5.10).
+- **À esquerda,** um disco do globo de 28° em volta do epicentro, nas cores da Prancha, com o epicentro e as réplicas já ocorridas.
+- **À direita,** a linha de cima, o título, a abertura, a magnitude e a profundidade.
+- **No rodapé,** as fontes: o USGS, o Natural Earth e, com anéis, o ak135.
+- **Com `instante` no link,** os anéis das ondas, o relógio e a legenda daquele ponto.
+- **A página** `/?momento=…` tem as etiquetas Open Graph e o cartão grande do Twitter/X apontando para a imagem.
+
+**Os dados.**
+- **O mapa:** o Natural Earth do projeto, simplificado em 0,08° por `scripts/land.ts` (`apps/web/src/identity/land.json`, 277 KB, só no servidor).
+- **A projeção:** a do globo, com o recorte feito na esfera, para nada do lado de trás aparecer.
+- **As fontes:** as três da identidade, em TTF estático (`apps/web/src/identity/fonts/og/`, via `scripts/fixtures.ts`), porque o gerador não lê WOFF2.
+
+**Os limites.**
+- **O mapa é um esquema:** ilhas muito pequenas somem.
+- **Nos tremores rasos,** os anéis só cabem no disco nos primeiros 6 minutos.
+- **Os aplicativos de mensagem** só leem endereços públicos. A conferência neles fica para a publicação.
+
+**A validação.**
+- **Mesma imagem:** o mesmo pedido gera a mesma imagem byte a byte, no desenvolvimento e no build de produção.
+- **Um leitor de cartões local,** montado só com as etiquetas da página, mostrou as três prévias certas.
+- **Testes:** a projeção e o recorte do mapa.
+
 ## 6. Adiado
 
 Estes processos existem no código, com os testes rodando, mas não aparecem para quem usa. Nada foi apagado.

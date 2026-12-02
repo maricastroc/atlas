@@ -539,3 +539,20 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** o link copiado e aberto de novo voltou ao mesmo instante. No celular, os controles cabem numa linha. Agora, Arquivo e reconstituição seguem a 60 quadros por segundo.
 - **Detalhes:** [revisao/etapa-5-link.md](revisao/etapa-5-link.md) e ficha 5.11 em [como-funciona.md](como-funciona.md).
 
+### D59. A imagem de compartilhamento é uma Prancha gerada pelo Next.js
+
+- **Decisão:**
+  - **A imagem.** Cada momento tem uma imagem de 1200 × 630 em `/imagem/:id`, desenhada no servidor pelo gerador do próprio Next.js a partir do pacote da reconstituição.
+  - **O mapa.** Um disco de 28° em volta do epicentro, com as cores da Prancha.
+  - **O instante.** Com `?instante=`, a imagem mostra aquele ponto da reconstituição.
+  - **As etiquetas.** A página do momento leva as etiquetas Open Graph e o cartão grande do Twitter/X.
+  - **Os recursos.** O mapa vem do Natural Earth simplificado, e as fontes da identidade, em TTF.
+  - **A fotografia do globo real** fica como possibilidade para depois da publicação.
+- **Por quê:**
+  - **Sem dependência nova:** o gerador já vem no Next 16, e não há Chrome na VPS nem ladrilhos da NASA na hora de gerar.
+  - **Igual sempre:** a imagem sai igual byte a byte, como o pacote.
+  - **Identidade:** a Prancha é a página do Atlas (D19).
+  - **Legibilidade:** o disco de 28° deixa a região do tremor legível numa prévia de 400 px.
+- **Medido:** de 0,05 a 0,6 s por imagem. Igual byte a byte no desenvolvimento e no build de produção.
+- **Detalhes:** [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md) e ficha 5.12 em [como-funciona.md](como-funciona.md).
+
