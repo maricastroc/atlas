@@ -168,10 +168,11 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
   - **Quando começa:** fluxos agendados só rodam no ramo principal, então ele vale depois do merge. O GitHub pode atrasar execuções agendadas em alguns minutos.
 - **Gastos:** o workspace tem um alerta por e-mail em US$ 15 no ciclo. Não há limite rígido, que desligaria tudo ao ser atingido.
 
-### 2.5 Custo mensal estimado
+### 2.5 Custo mensal
 
 **Os preços,** da página de preços da Railway em 02/12/2026:
 - **Plano Hobby:** US$ 5 por mês, com US$ 5 de uso incluídos;
+- **Plano Pro:** US$ 20 por mês, com US$ 20 de uso incluídos;
 - **Memória:** US$ 10 por GB por mês;
 - **CPU:** US$ 20 por vCPU por mês;
 - **Volume:** US$ 0,15 por GB por mês;
@@ -179,38 +180,34 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 A cobrança é pelo uso de fato, por segundo.
 
-**O consumo,** medido localmente em 02/12/2026:
-- **O motor:**
-  - de 60 a 130 MB de memória no dia a dia, com um pico de cerca de 510 MB durante a montagem do Arquivo;
-  - a montagem leva 18 s e acontece depois de deploys que mudam os métodos e uma vez por mês;
-  - a memória volta a cerca de 100 MB em menos de um minuto;
-  - cerca de 0,9% de um núcleo.
-- **O banco,** no Docker local:
-  - cerca de 200 MB de memória, contando o cache;
-  - cerca de 1% de um núcleo;
-  - 100 MB de dados.
-- **O volume do motor:**
-  - 5 MB depois da carga inicial;
-  - as capturas crescem cerca de 2,4 MB por dia;
-  - o cache do ComCat soma 50 MB depois da primeira atualização mensal.
-- **A saída de dados:**
-  - 32 KB por consulta do Agora;
-  - de 0,2 a 0,5 MB pelos pontos do Arquivo;
-  - cerca de 1,2 MB por momento aberto com a reconstituição.
+**Medido na Railway em 02/12/2026,** depois da carga inicial:
+
+| Serviço | Memória | CPU | Disco |
+|---|---|---|---|
+| `motor` | 0,34 a 0,50 GB. Pico de 1,03 GB na carga inicial | média de 0,02 vCPU | 157 MB |
+| `PostGIS` | cerca de 0,36 GB | menos de 0,01 vCPU | 357 MB |
 
 | Item | Conta | Por mês |
 |---|---|---|
-| Memória do motor | 0,1 a 0,15 GB × US$ 10 | US$ 1,00 a 1,50 |
-| CPU do motor | 0,01 vCPU × US$ 20 | US$ 0,20 |
-| Memória do banco | 0,2 a 0,3 GB × US$ 10 | US$ 2,00 a 3,00 |
-| CPU do banco | 0,01 vCPU × US$ 20 | US$ 0,20 |
-| Volumes | até 0,5 GB no primeiro ano × US$ 0,15 | US$ 0,08 |
+| Memória | 0,7 a 0,86 GB × US$ 10 | US$ 7,00 a 8,60 |
+| CPU | 0,03 vCPU × US$ 20 | US$ 0,60 |
+| Volumes | 0,5 GB × US$ 0,15 | US$ 0,08 |
 | Saída de dados | 1.000 visitas que abrem um momento: cerca de 1,5 GB × US$ 0,05 | US$ 0,08 |
-| **Uso total** | | **US$ 3,50 a 5,00** |
+| **Uso do Atlas** | | **cerca de US$ 7,80 a 9,40** |
 
-**Na fatura:** US$ 5 por mês, o valor do plano Hobby, enquanto o uso ficar abaixo dos US$ 5 incluídos. A estimativa fica no limite. Com 10 mil visitas por mês, a saída de dados sobe para cerca de US$ 0,80, e a fatura para cerca de US$ 6.
+**A estimativa anterior,** de US$ 3,50 a 5,00, vinha de medições na máquina local e ficou baixa. Ela não contava:
+- o processo do pnpm que lança o motor;
+- a segunda cópia dos dados de contexto que o servidor carrega ao atender o site;
+- o cache de arquivos, que a Railway soma na memória dos serviços.
 
-**O que não entrou na conta:** o armazenamento das cópias de segurança, que a documentação não precifica, e a Vercel, que tem o plano próprio.
+**Na fatura, com os outros dois projetos do workspace,** que usam cerca de US$ 4 por mês:
+- **No Hobby:** cerca de US$ 12 a 13,50 por mês, contra US$ 5 sem o Atlas.
+- **No Pro:** US$ 20 por mês, enquanto o uso total ficar abaixo de US$ 20. O Pro também traz as cópias de segurança (2.3).
+
+**O que pode baixar a memória do motor,** a medir:
+- iniciar o Node direto, sem o pnpm na frente;
+- uma cópia só dos dados de contexto;
+- montar o Arquivo num processo à parte, que devolve a memória ao terminar.
 
 ### 2.6 O que foi configurado
 

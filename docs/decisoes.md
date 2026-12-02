@@ -631,9 +631,10 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **Memória do motor:** de 60 a 130 MB no dia a dia, com um pico de 510 MB por cerca de 20 s na montagem do Arquivo;
   - **A chave:** `/live` e `/health` respondem sem ela, e `/now` pede;
   - **Testes:** os 208 passam, com 6 novos.
-- **Custo estimado:**
-  - **O uso:** de US$ 3,50 a 5,00 por mês;
-  - **A fatura:** US$ 5, o valor do plano Hobby, enquanto o uso ficar abaixo do incluído.
+- **Custo:**
+  - **Estimado antes do deploy,** com medições locais: de US$ 3,50 a 5,00 de uso por mês.
+  - **Medido na Railway depois do deploy:** cerca de US$ 7,80 a 9,40 por mês. O motor ocupa de 0,34 a 0,50 GB, e o banco cerca de 0,36 GB.
+  - **A fatura do workspace no Hobby,** com os outros projetos, fica em cerca de US$ 12 a 13,50 por mês. Detalhes em [publicacao.md](publicacao.md), seção 2.5.
 - **No ar,** em 02/12/2026:
   - o build da Railway usou o Node 22.22.3 e o pnpm 11.24.0;
   - o primeiro boot buscou os 30 dias e montou o Arquivo em 64 s;
