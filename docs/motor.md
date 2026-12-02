@@ -46,6 +46,9 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `ENGINE_PORT` | Porta da API. Padrão 4310 |
 | `ENGINE_SECRET` | Quando definida, a API só responde a pedidos com o cabeçalho `x-atlas-key` igual a ela. O site manda o cabeçalho quando a mesma variável existe do lado dele. Obrigatória antes de pôr o motor numa VPS |
 | `ATLAS_DATA_DIR` | Pasta das capturas. Padrão `var/` |
+| `ENGINE_USER_AGENT` | Como o motor se apresenta às fontes. Padrão `quake-collector/0.1` |
+
+A configuração da VPS, as variáveis da Vercel e a primeira carga estão em [publicacao.md](publicacao.md).
 
 ## O caminho de um dado
 

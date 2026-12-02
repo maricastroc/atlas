@@ -571,3 +571,16 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - Agora, Arquivo e a reconstituição a 60 quadros por segundo.
 - **Detalhes:** [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).
 
+
+### D61. As luzes da noite no repositório até o R2, e o globo segue sem elas
+
+- **Decisão:**
+  - **No repositório, por enquanto.** As duas imagens do Black Marble 2016, de 1,3 MB e 0,4 MB, saem do `.gitignore` e entram no repositório até existir a cópia no R2.
+  - **O globo não depende delas.** Se a imagem não chegar, a tela principal desenha a noite com uma textura vazia. Ficam o dia, a noite e o crepúsculo, e somem as cidades acesas.
+  - **A publicação** fica descrita em [publicacao.md](publicacao.md): as variáveis da Vercel, o motor na VPS e o que vai para o R2.
+- **Por quê:**
+  - **O build da Vercel** monta o site a partir do repositório. Sem as imagens, ele terminava sem erro, mas a tela principal parava ao preparar o globo e mostrava "Algo deu errado ao preparar o globo".
+  - **Baixar no build** chamaria a NASA a cada publicação, contra a regra de baixar uma vez e guardar.
+  - **Uma imagem que falta** não deve derrubar o globo, que é o meio de interação.
+- **Medido no Chrome sem janela,** com as imagens bloqueadas: o globo e o cartão do momento aparecem, sem erro na página. O lado noturno perde também o contorno fraco dos continentes, que vem da mesma imagem.
+- **Fica para a publicação:** mover as imagens para o R2 e voltar a ignorar `fixtures/imagery/`.
