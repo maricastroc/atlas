@@ -152,7 +152,7 @@ describe("replay captions", () => {
     const old = Date.parse("1933-03-02T17:31:00Z");
     const none = story({ time: old, until: old, network: { total: 164, existing: 0 } });
     assert.match(beat(none, "stations")!.text, /de hoje, que ainda não existiam em 1933/);
-    assert.match(beat(none, "old")!.text, /^Em 1933, havia poucos sismógrafos no mundo/);
+    assert.match(beat(none, "old")!.text, /^Em 1933, a rede mundial de sismógrafos era bem menor que a de hoje\./);
     const partial = story({ network: { total: 164, existing: 54 } });
     assert.match(beat(partial, "stations")!.text, /só 54 delas já funcionavam/);
     assert.match(beat(story({}), "stations")!.text, /pelo cálculo do Atlas, as ondas devem chegar lá/);

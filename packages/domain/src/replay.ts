@@ -114,7 +114,7 @@ function ruptureLines(input: ReplayInput, fact: (id: string) => string | null): 
     const surface = Math.round(travelSeconds("P", 0, input.depthKm) ?? 0);
     lines.push({ beat: "deep", text: `Dessa profundidade, as primeiras ondas levam cerca de ${surface} segundos para chegar à superfície.` });
   } else if (input.magnitude >= REPLAY.extentMagnitude) {
-    lines.push({ beat: "extent", text: "Num terremoto deste tamanho, a ruptura avança por mais de cem quilômetros. Aqui, as ondas partem só do ponto onde ela começou." });
+    lines.push({ beat: "extent", text: "Num terremoto deste tamanho, a ruptura avança por mais de cem quilômetros. As ondas são calculadas a partir de onde ela começou." });
   }
   return lines;
 }
@@ -172,7 +172,7 @@ function endLines(input: ReplayInput, after: boolean, inherited: boolean, fact: 
   } else if (!old) {
     lines.push({ beat: "records", text: "São os registros reais dessas ondas, em estações do mundo todo, que permitem localizar o terremoto e medir sua magnitude." });
   }
-  if (old) lines.push({ beat: "old", text: `Em ${year(input.time)}, havia poucos sismógrafos no mundo. Por isso, a posição${input.depthKm === null ? "" : ", a profundidade"} e a magnitude deste terremoto são menos precisas que as de hoje.` });
+  if (old) lines.push({ beat: "old", text: `Em ${year(input.time)}, a rede mundial de sismógrafos era bem menor que a de hoje. Por isso, a posição${input.depthKm === null ? "" : ", a profundidade"} e a magnitude deste terremoto são menos precisas.` });
   if (input.ongoing) lines.push({ beat: "ongoing", text: `${input.kind === "swarm" ? "O enxame" : "A sequência"} ainda está em andamento. A reconstituição vai até o último tremor registrado.` });
   if (inherited && after) lines.push({ beat: "parent", text: `Pela distância e pelo tempo, o Atlas estima que este tremor seja uma réplica do terremoto de magnitude ${fact("parentMagnitude")} que veio antes.` });
   return lines;
