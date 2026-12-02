@@ -25,11 +25,13 @@ export interface MarineArea {
 }
 
 const SPELLING: Record<string, string> = { Gronelândia: "Groenlândia" };
+const BRAZILIAN: Record<string, string> = { "Mar das Caraíbas": "Mar do Caribe" };
 const USABLE = /^(Oceano|Mar|Golfo|Baía) /;
 
 export function marineAreas(raw: { areas: MarineArea[] }): MarineArea[] {
   return raw.areas
     .map((area) => ({ ...area, name: area.name.replace(/^mar /, "Mar ").replace(/\p{L}+/gu, (word) => SPELLING[word] ?? word) }))
+    .map((area) => ({ ...area, name: BRAZILIAN[area.name] ?? area.name }))
     .filter((area) => USABLE.test(area.name));
 }
 
