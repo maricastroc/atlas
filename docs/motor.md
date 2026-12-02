@@ -14,7 +14,7 @@ Sobe o Postgres com PostGIS em Docker, só na sua máquina, na porta 54329.
 pnpm engine collect
 ```
 
-Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao banco, começa a coletar e abre o estado em `http://127.0.0.1:4310/status`. Roda a detecção 20 s depois de começar e a cada 5 minutos. Num banco vazio, busca antes os últimos 30 dias. Depois da primeira detecção, remonta o Arquivo se ele não existe ou foi montado com outros métodos ou outros dados de contexto (D63). Para parar, Ctrl+C: o coletor espera as buscas e a detecção em andamento antes de fechar o banco.
+Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao banco, começa a coletar e abre o estado em `http://127.0.0.1:4310/status`. Roda a detecção 20 s depois de começar e a cada 5 minutos. Num banco vazio, busca antes os últimos 30 dias. Depois da primeira detecção, remonta o Arquivo se ele não existe ou foi montado com outros métodos ou outros dados de contexto (D63). A montagem e a atualização mensal do catálogo rodam num processo à parte (D64). Com um bucket configurado, faz a cópia de segurança uma vez por dia, e num banco vazio com `ATLAS_RESTORE` restaura do bucket em vez de buscar os 30 dias (D64). Para parar, Ctrl+C: o coletor espera as buscas e a detecção em andamento antes de fechar o banco.
 
 | Comando | O que faz |
 |---|---|
@@ -25,6 +25,8 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
 | `pnpm engine serve` | Só serve a leitura, sem coletar |
 | `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o início do ao vivo, e grava os momentos do Arquivo com o texto e o país de cada um, para a busca geográfica (D62). Leva cerca de 17 s |
+| `pnpm engine backup` | Faz a cópia de segurança no bucket agora: capturas novas, retrato dos momentos e catálogo (D64) |
+| `pnpm engine restore` | Restaura um banco vazio a partir do bucket: capturas, momentos e catálogo. Aceita `--snapshot=moments/…json.gz`. Detalhes em [publicacao.md](publicacao.md), seção 2.3 |
 | `pnpm engine catalog` | Atualiza o catálogo histórico: baixa de novo do ComCat os anos dos últimos 60 dias, refaz `fixtures/usgs/history.json.gz` até hoje, com a profundidade, e remonta o Arquivo. O coletor faz o mesmo sozinho quando o catálogo passa de 31 dias (D56) |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, grava o que mudou e mostra os momentos dos últimos 3 dias |
@@ -47,6 +49,11 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `ENGINE_HOST` | Onde a API atende. Padrão `127.0.0.1`. Na Railway, `::` (D63) |
 | `ENGINE_SECRET` | Quando definida, a API só responde a pedidos com o cabeçalho `x-atlas-key` igual a ela. O site manda o cabeçalho quando a mesma variável existe do lado dele. `/live` e `/health` respondem sem ela. Obrigatória com o motor publicado |
 | `ATLAS_DATA_DIR` | Pasta das capturas e do cache do ComCat. Padrão `var/` |
+| `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `ENDPOINT`, `REGION` | O bucket S3 das cópias de segurança. Sem eles, não há cópia (D64) |
+| `ATLAS_BACKUP` | `off` desliga a cópia diária. Usado nos testes de restauração, para não escrever no bucket de produção |
+| `ATLAS_RESTORE` | `latest` ou a chave de um retrato. Num banco vazio, o coletor restaura do bucket em vez de buscar os 30 dias |
+| `ATLAS_ARCHIVE_REBUILD` | `1` força a remontagem do Arquivo no boot |
+| `ATLAS_ARCHIVE_INLINE` | `1` monta o Arquivo e atualiza o catálogo dentro do processo do coletor, como antes da D64 |
 | `ATLAS_CATALOG_DIR` | Pasta do catálogo histórico (`usgs/history.json.gz`). Padrão `fixtures/`. Fora dela, o motor copia o catálogo do repositório quando a pasta está vazia ou tem um catálogo mais antigo, e a atualização mensal grava ali (D63) |
 | `ENGINE_USER_AGENT` | Como o motor se apresenta às fontes. Padrão `quake-collector/0.1` |
 

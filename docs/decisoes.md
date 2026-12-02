@@ -643,3 +643,30 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - a VPS da proposta e do plano da fase 1;
   - a parte de VPS do guia de publicação da D61;
   - as cópias no R2. O R2 continua previsto para as imagens, os pacotes e as prévias (D52).
+
+### D64. Menos memória no motor e cópias de segurança próprias num bucket
+
+- **Decisão:** sua, em 02/12/2026, sem migrar para o plano Pro.
+  - **Três reduções de memória,** medidas uma de cada vez na Railway:
+    - o Node direto, sem o pnpm na frente, de 0,408 para 0,212 GB;
+    - uma cópia só dos dados de contexto, compartilhada entre o coletor e o servidor, de 0,212 para 0,191 GB;
+    - a montagem do Arquivo e a atualização do catálogo num processo à parte. Depois de uma montagem, o motor fica em 0,183 GB, contra 0,209 GB com a montagem dentro do processo.
+  - **Cópia diária no bucket `atlas-backups`, da Railway:**
+    - o que vai: as capturas novas, o retrato das tabelas `moment` e `moment_revision`, guardando os 14 mais recentes, e o catálogo;
+    - o envio é pelo protocolo S3, com a assinatura AWS v4 escrita no motor, conferida contra o exemplo publicado pela AWS;
+    - nenhuma dependência nova.
+  - **Restauração:** num banco vazio, com `ATLAS_RESTORE`, o motor baixa as capturas, aplica-as, devolve os momentos e traz o catálogo. O comando `restore` faz o mesmo fora do coletor.
+  - **O motor publica a partir do `main`.**
+- **Por quê:**
+  - **As cópias da Railway** só existem no Pro, e você preferiu não mudar de plano.
+  - **A memória** era o maior item do custo.
+- **A precisão:**
+  - os algoritmos são os mesmos;
+  - a montagem no processo à parte dá o mesmo Arquivo, com 10.747 momentos;
+  - a restauração testada deu um banco idêntico ao que as capturas produzem, com os mesmos 34 momentos da produção.
+- **Os custos:**
+  - **No processo à parte,** a montagem leva mais tempo, 72,9 s contra 54,7 s, porque o processo novo carrega os dados de novo.
+  - **O bucket** custa US$ 0,015 por GB por mês, arredondado para cima.
+  - **O uso do Atlas** caiu de cerca de US$ 7,80 a 9,40 para US$ 6,30 a 6,80 por mês.
+- **Fica de fora:** a memória do banco, hoje o maior item, de 0,36 a 0,41 GB.
+- **Detalhes:** [publicacao.md](publicacao.md), seções 2.3 e 2.5.

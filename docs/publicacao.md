@@ -97,7 +97,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 | Root Directory | Vazio, a raiz do repositório. O motor usa `packages/` e `fixtures/` |
 | Branch | `main` |
 | Custom Build Command | `pnpm --filter @atlas/engine typecheck` |
-| Custom Start Command | `pnpm engine collect` |
+| Custom Start Command | `node apps/engine/src/main.ts collect`, com o Node direto, sem o pnpm na frente (D64) |
 | Watch Paths | `/apps/engine/**`, `/packages/**`, `/fixtures/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/patches/**`, `/.nvmrc` |
 | Healthcheck Path | `/live` |
 | Restart Policy | Always |
@@ -118,6 +118,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 | `ATLAS_CATALOG_DIR` | `/data/catalog` |
 | `RAILPACK_NODE_VERSION` | `22.22.3`, a versão do `.nvmrc`. O `engines` da raiz é uma faixa e poderia levar a uma versão mais nova |
 | `ENGINE_USER_AGENT` | Um nome que identifique o Atlas e o endereço público, como as fontes pedem |
+| `BUCKET`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `ENDPOINT`, `REGION` | Referências ao bucket de cópias, como `${{atlas-backups.BUCKET}}`. Os valores ficam só na Railway (D64) |
 
 **Na Vercel.**
 - **`ENGINE_URL`:** o domínio gerado do `motor`, com `https://`.
@@ -130,9 +131,10 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 - **No primeiro boot, com o volume vazio,** o motor copia o catálogo histórico do repositório para `/data/catalog`. Depois, mantém o mais novo entre os dois.
 - **Com o banco vazio,** ele cria as tabelas, busca os últimos 30 dias do USGS e do EMSC e começa a coletar.
-- **20 s depois de começar,** ele roda a detecção. Se o Arquivo não existe, ou foi montado com outros métodos ou outros dados de contexto, o motor o monta de novo, em cerca de 18 s.
+- **20 s depois de começar,** ele roda a detecção. Se o Arquivo não existe, ou foi montado com outros métodos ou outros dados de contexto, o motor o monta de novo num processo à parte, que devolve a memória ao terminar (D64). Na Railway, a montagem leva de 55 a 75 s.
 - **Por isso, depois de um merge** que muda a versão dos métodos ou dos textos, ninguém precisa rodar `pnpm engine archive`.
-- **Uma vez por mês,** ele atualiza o catálogo histórico no volume e remonta o Arquivo (D56). Na primeira vez, o cache do ComCat está vazio, e ele baixa o catálogo inteiro, cerca de 50 MB, em poucos minutos.
+- **Uma vez por mês,** ele atualiza o catálogo histórico no volume e remonta o Arquivo, também num processo à parte (D56). Na primeira vez, o cache do ComCat está vazio, e ele baixa o catálogo inteiro, cerca de 50 MB, em poucos minutos.
+- **Uma vez por dia,** ele faz a cópia de segurança no bucket (2.3).
 - **As rotas `/live` e `/health`** respondem sem a chave. `/live` só diz se o processo e o banco respondem, e serve ao healthcheck do deploy. `/health` diz se a coleta e o catálogo estão em dia. As outras rotas pedem o `x-atlas-key`.
 
 **Medido localmente,** com essas variáveis e um banco vazio:
@@ -142,18 +144,59 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 - `/now` sem a chave deu 401;
 - `/health` passou de 503 a 200 quando a coleta entrou em dia.
 
-### 2.3 Cópias de segurança
+### 2.3 Cópias de segurança e restauração
 
-**As cópias da Railway exigem o plano Pro.** A documentação não restringe, mas a API respondeu, ao tentar ligar o agendamento em 02/12/2026: "Manual backups and backup schedules are only available for Pro workspaces".
+**Por que uma rotina própria.** As cópias da Railway só existem no plano Pro: a API recusou o agendamento no Hobby em 02/12/2026. Em vez de mudar de plano, o motor faz a própria cópia num bucket da Railway, o `atlas-backups`, na região `iad` (D64).
 
-**Sem cópias, o que protege os dados.**
-- **As capturas no volume do motor são a fonte de verdade.** Se o banco se perder, `pnpm engine rebuild`, com o coletor parado, refaz as observações a partir delas, e o Arquivo se remonta sozinho no boot seguinte.
-- **O que não se refaz:** o histórico dos momentos congelados há mais de 67 dias. O volume das capturas também não tem cópia fora dele.
+**O que vai para o bucket, uma vez por dia:**
 
-**As saídas,** em decisão:
-- **O plano Pro,** com cópias diárias, semanais e mensais. Para restaurar, basta escolher a data na aba Backups.
-- **Uma cópia própria num bucket da Railway,** que o plano Hobby permite.
-- **Ficar sem cópias por enquanto.**
+| No bucket | O quê | Por quê |
+|---|---|---|
+| `captures/<dia>/<arquivo>` | As capturas brutas do USGS e do EMSC, só as novas e os `index.jsonl` que cresceram | São a fonte de verdade das observações. O banco se refaz a partir delas |
+| `moments/<data e hora>.json.gz` | As tabelas `moment` e `moment_revision`. Ficam os 14 retratos mais recentes | O histórico dos momentos não se refaz por inteiro a partir das capturas |
+| `catalog/history.json.gz` | O catálogo histórico, quando muda | Evita baixar de novo do ComCat |
+
+- **O resto se reconstrói sozinho:** o Arquivo, pelo catálogo, e as observações, pelas capturas.
+- **Como funciona:**
+  - a primeira cópia sai 20 s depois do boot; as seguintes, a cada 24 h, conferidas de hora em hora;
+  - o envio é pelo protocolo S3, com a assinatura AWS v4 escrita no próprio motor, sem dependência nova;
+  - as credenciais chegam ao motor por referência e nunca são impressas.
+- **A primeira cópia,** em 02/12/2026: 201 arquivos de captura (2,4 MB), o retrato dos 34 momentos e o catálogo.
+- **Desligar:** `ATLAS_BACKUP=off`.
+
+**Restaurar na Railway.**
+1. **Se o banco se perdeu,** com o volume do `PostGIS` vazio ou recriado: no `motor`, definir `ATLAS_RESTORE=latest` e publicar de novo.
+2. **No boot,** com o banco vazio, o motor:
+   - baixa as capturas que faltam no volume;
+   - aplica as capturas no banco;
+   - devolve os momentos do retrato mais recente;
+   - traz o catálogo, se o do bucket for mais novo.
+   Em seguida, a detecção reconcilia os momentos e o Arquivo se remonta.
+3. **Para um retrato específico,** use `ATLAS_RESTORE=moments/2026-12-02T1740.json.gz`.
+4. **Depois, apagar a variável.** Ela só age com o banco vazio, então esquecê-la não causa dano.
+5. **Se o volume do motor se perdeu e o banco não,** o motor volta a coletar e reconstrói a lista do que já está no bucket, sem reenviar nada.
+6. **Se os dois se perderam,** o passo 1 resolve, e as capturas voltam ao volume.
+
+**Restaurar fora da Railway,** por exemplo para examinar uma cópia num banco local vazio:
+
+```bash
+railway run --service motor -- env DATABASE_URL=postgres://atlas:atlas@127.0.0.1:54329/atlas_restore ATLAS_DATA_DIR=/tmp/atlas-restore ATLAS_CATALOG_DIR=/tmp/atlas-restore/catalog ATLAS_BACKUP=off node apps/engine/src/main.ts restore
+```
+
+- **O `railway run`** injeta as credenciais do bucket sem mostrá-las.
+- **O `ATLAS_BACKUP=off`** impede que o teste escreva no bucket de produção.
+- **Depois,** `pnpm engine verify`, com as mesmas variáveis, confere que o banco é exatamente o que as capturas produzem.
+
+**Testado em 02/12/2026,** com um motor local num banco vazio, `ATLAS_RESTORE=latest` e o backup desligado:
+- **A restauração em si:** baixou os 201 arquivos de captura em 40 s, aplicou 259 capturas e devolveu os 34 momentos e as 42 revisões. Depois, remontou o Arquivo com 10.747 momentos.
+- **O `verify`:** confirmou que o banco é exatamente o que as capturas produzem, com 20.983 eventos, 266 capturas e 21.019 revisões.
+- **Comparado com a produção:** as 20.983 observações batem, e os 34 identificadores de momento são idênticos.
+- **A primeira detecção** reescreveu os textos dos 34 momentos, como esperado. O teste local roda num Node com outra versão do ICU e da base de fusos, que o texto registra. Na própria Railway, o runtime é o mesmo.
+
+**Os limites:**
+- **Defasagem:** o que aconteceu desde a última cópia, até 24 h, só volta pelas capturas que ainda estiverem no volume.
+- **Cópia única:** o bucket não tem cópia própria nem versões, segundo a documentação da Railway.
+- **Bucket apagado:** ele fica recuperável por 52 h.
 
 ### 2.4 Monitoramento
 
@@ -180,7 +223,7 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 A cobrança é pelo uso de fato, por segundo.
 
-**Medido na Railway em 02/12/2026,** depois da carga inicial:
+**Medido na Railway em 02/12/2026,** depois da carga inicial e antes das reduções de memória:
 
 | Serviço | Memória | CPU | Disco |
 |---|---|---|---|
@@ -200,14 +243,41 @@ A cobrança é pelo uso de fato, por segundo.
 - a segunda cópia dos dados de contexto que o servidor carrega ao atender o site;
 - o cache de arquivos, que a Railway soma na memória dos serviços.
 
-**Na fatura, com os outros dois projetos do workspace,** que usam cerca de US$ 4 por mês:
+**Na fatura, antes das reduções, com os outros dois projetos do workspace,** que usam cerca de US$ 4 por mês:
 - **No Hobby:** cerca de US$ 12 a 13,50 por mês, contra US$ 5 sem o Atlas.
 - **No Pro:** US$ 20 por mês, enquanto o uso total ficar abaixo de US$ 20. O Pro também traz as cópias de segurança (2.3).
 
-**O que pode baixar a memória do motor,** a medir:
-- iniciar o Node direto, sem o pnpm na frente;
-- uma cópia só dos dados de contexto;
-- montar o Arquivo num processo à parte, que devolve a memória ao terminar.
+**As três reduções de memória do motor (D64),** medidas uma de cada vez na Railway, em 02/12/2026. O protocolo foi sempre o mesmo:
+1. reiniciar o motor;
+2. esperar a primeira detecção;
+3. fazer as mesmas 9 consultas que o site faz;
+4. tirar a média dos 5 minutos seguintes.
+
+| Passo | Memória média do motor | Diferença | Por mês |
+|---|---|---|---|
+| Antes: `pnpm engine collect` | 0,408 GB | | |
+| 1. O Node direto, sem o pnpm | 0,212 GB | −0,196 GB | −US$ 1,96 |
+| 2. Uma cópia só dos dados de contexto | 0,191 GB | −0,021 GB | −US$ 0,21 |
+| 3. O Arquivo num processo à parte, medido logo depois de uma montagem | 0,183 GB, contra 0,209 GB com a montagem dentro do processo | −0,026 GB | −US$ 0,26 nos dias de montagem |
+
+- **Os algoritmos não mudaram:**
+  - a montagem é o mesmo comando `archive`, com o mesmo resultado de 10.747 momentos;
+  - os testes passam, e a lista de revisão de 30 dias é a mesma.
+- **Os tempos:** no processo à parte, a montagem levou 72,9 s, contra 54,7 s dentro do processo, porque o processo novo carrega os dados de novo. As rotas continuam respondendo durante a montagem.
+- **A alternativa de segurança:** `ATLAS_ARCHIVE_INLINE=1` volta a montar dentro do processo. `ATLAS_ARCHIVE_REBUILD=1` força uma remontagem no boot. As duas serviram para a medição e ficam desligadas.
+
+**Depois das reduções:**
+
+| Item | Conta | Por mês |
+|---|---|---|
+| Memória do motor | cerca de 0,19 GB × US$ 10 | US$ 1,90 |
+| Memória do banco | 0,36 a 0,41 GB × US$ 10 | US$ 3,60 a 4,10 |
+| CPU | 0,03 vCPU × US$ 20 | US$ 0,60 |
+| Volumes, bucket e saída de dados | | cerca de US$ 0,20 |
+| **Uso do Atlas** | | **cerca de US$ 6,30 a 6,80** |
+
+- **No Hobby, com os outros dois projetos:** a fatura fica em cerca de US$ 10,30 a 10,80 por mês.
+- **O maior item agora é a memória do banco.** Ela cresce com o cache do PostgreSQL depois das remontagens. Ficou fora desta rodada, como você pediu.
 
 ### 2.6 O que foi configurado
 
@@ -218,7 +288,7 @@ Configurado em 02/12/2026 pela CLI da Railway (5.74.0) e pela API dela, e pela C
 | Serviço | Configuração |
 |---|---|
 | `PostGIS` | Imagem `postgis/postgis:17-3.7`. Volume `postgis-volume-5Iqr` em `/var/lib/postgresql/data`. Endereço privado `postgis.railway.internal`. Sem domínio público. Variáveis `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` (gerada na configuração) e `PGDATA` |
-| `motor` | Repositório `maricastroc/atlas`, ramo `railway-engine` até o merge do PR #12. Depois, `main`. Build `pnpm --filter @atlas/engine typecheck`, início `pnpm engine collect`, healthcheck `/live` com 300 s, reinício Always e os watch paths da seção 2.1. Volume `motor-volume` em `/data`. Domínio `https://motor-production-3cab7b08.up.railway.app`, na porta 8080. Variáveis da seção 2.1, com o `ENGINE_SECRET` gerado na configuração |
+| `motor` | Repositório `maricastroc/atlas`, ramo `main`, com deploy a cada push que toque o motor. Build `pnpm --filter @atlas/engine typecheck`, início `node apps/engine/src/main.ts collect`, healthcheck `/live` com 300 s, reinício Always e os watch paths da seção 2.1. Volume `motor-volume` em `/data`. Domínio `https://motor-production-3cab7b08.up.railway.app`, na porta 8080. Variáveis da seção 2.1, com o `ENGINE_SECRET` gerado na configuração |
 
 - **Os ajustes de build e deploy** foram aplicados pela mutação `serviceInstanceUpdate` da API, porque o `railway environment edit` respondia "No changes to apply".
 
@@ -227,6 +297,8 @@ Configurado em 02/12/2026 pela CLI da Railway (5.74.0) e pela API dela, e pela C
 - **O Node:** passou de 26.x para 22.x.
 - **As funções** ficam em `iad1`, em Washington, perto do motor.
 - **A produção** foi publicada de novo, e o endereço é `https://atlas-omega-gold-64.vercel.app`.
+
+**Bucket.** `atlas-backups`, na região `iad`, ligado ao `motor` por referências.
 
 **GitHub.** A variável `ENGINE_HEALTH_URL` do repositório, usada pelo fluxo de disponibilidade.
 
@@ -252,9 +324,7 @@ Configurado em 02/12/2026 pela CLI da Railway (5.74.0) e pela API dela, e pela C
 
 ![O site público com o Japão escolhido](revisao/capturas-publicacao/producao-japao.jpg)
 
-**Fica para depois do merge do PR #12:**
-- trocar o ramo do `motor` para `main`;
-- confirmar a primeira execução do fluxo de disponibilidade.
+**Depois do merge do PR #12,** o `motor` passou a publicar a partir do `main`. O fluxo de disponibilidade roda a partir dele.
 
 ## 3. O que vai para o R2
 
