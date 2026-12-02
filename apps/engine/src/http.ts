@@ -17,6 +17,7 @@ const HOUR = 3_600_000;
 const NOW_CACHE_MS = 30_000;
 export const NOW_DAY = { minMagnitude: 2.5, strongMagnitude: 4.5 };
 export const REGION = { recent: 3, recentDays: 60 };
+export const OPEN_PATHS = new Set(["/live", "/health"]);
 
 type DayEvent = { time: number; magnitude: number; position: LonLat };
 
@@ -101,7 +102,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
   const stationList = () => (stations ??= readFile(join(config.fixturesDir, "earthscope", "stations-2024-01-01.txt"), "utf8").then(parseStations));
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
-  const places = () => (context ??= loadContextData(config.fixturesDir));
+  const places = () => (context ??= loadContextData(config.fixturesDir, config.catalogDir));
   let index: Promise<PlaceIndex> | null = null;
   const placeIndex = () => (index ??= places().then(buildPlaces));
   let regionCache: { version: string; points: Promise<ArchivePoint[]>; counts: Promise<Map<string, number>>; members: Map<string, string[]> } | null = null;
@@ -200,12 +201,19 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
       response.end(JSON.stringify(body));
     };
     if (request.method !== "GET") return send(405, { error: "method not allowed" });
-    if (secret && !sameSecret(request.headers["x-atlas-key"] as string | undefined, secret)) return send(401, { error: "missing or wrong key" });
     const url = new URL(request.url ?? "/", "http://localhost");
+    if (secret && !OPEN_PATHS.has(url.pathname) && !sameSecret(request.headers["x-atlas-key"] as string | undefined, secret)) return send(401, { error: "missing or wrong key" });
     const query = url.searchParams;
     const now = Date.now();
     const single = /^\/moments\/([^/]+)(\/replay)?$/.exec(url.pathname);
     const work = (async () => {
+      if (url.pathname === "/live") {
+        const alive = await db.query("select 1").then(
+          () => true,
+          () => false,
+        );
+        return send(alive ? 200 : 503, { ok: alive });
+      }
       if (url.pathname === "/status") return send(200, { now: new Date(now).toISOString(), sources: SOURCES, ...(await readStatus(db)) });
       if (url.pathname === "/observations") {
         const entries = await recentObservations(db, whole(query, "hours", 24, 1, 24 * 30), decimal(query, "minmag", 2.5, -2, 10), 2000);
@@ -214,7 +222,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
       if (url.pathname === "/now") return send(200, await nowBody(now, query));
       if (url.pathname === "/health") {
         const health = collectionHealth(await lastSuccesses(db), now);
-        if (now - catalogRead.at > HOUR) catalogRead = { at: now, to: await catalogTo(config.fixturesDir) };
+        if (now - catalogRead.at > HOUR) catalogRead = { at: now, to: await catalogTo(config.catalogDir) };
         const catalog = { to: catalogRead.to, late: catalogRead.to === null || catalogLate(catalogRead.to, now) };
         const ok = health.ok && !catalog.late;
         return send(ok ? 200 : 503, { ...health, ok, catalog });
@@ -301,6 +309,6 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
       send(500, { error: "internal error" });
     });
   });
-  server.listen(port, "127.0.0.1");
+  server.listen(port, config.host);
   return server;
 }

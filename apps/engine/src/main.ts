@@ -2,12 +2,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { normalizeEmsc, normalizeUsgs, type Capture } from "@atlas/domain";
-import { buildArchive, liveStart, saveArchive } from "./archive.ts";
+import { archiveVersionOf, buildArchive, builtArchiveVersion, liveStart, saveArchive } from "./archive.ts";
 import { createCollector } from "./collect.ts";
 import { config } from "./config.ts";
 import { connect, holdLock, lastSuccesses, loadCatalog, migrate, readStatus, reset, storedCaptureLines, storedRevisionLines, type Db, type Lock } from "./db.ts";
 import { collectionHealth } from "./health.ts";
-import { catalogDue, catalogLate, catalogTo, CATALOG, updateCatalog } from "./history-catalog.ts";
+import { catalogDue, catalogLate, catalogTo, CATALOG, seedCatalog, updateCatalog } from "./history-catalog.ts";
 import { detectIn, loadContextData, planDetection, runDetection, type ContextData, type DetectionPlan } from "./detection.ts";
 import { serve } from "./http.ts";
 import { ingestCapture } from "./pipeline.ts";
@@ -48,15 +48,48 @@ async function withLock(db: Db, name: string, work: () => Promise<number>): Prom
   }
 }
 
-async function refreshCatalog(db: Db): Promise<ContextData> {
-  const to = new Date().toISOString().slice(0, 10);
-  const result = await updateCatalog({ fixturesDir: config.fixturesDir, cacheDir: join(config.dataDir, "usgs-catalog"), userAgent: config.userAgent, to, refreshRecent: true, log });
-  log(`catalog    ${result.events} quakes until ${result.to}, ${result.withoutDepth} without depth, ${result.downloaded} files downloaded`);
-  const data = await loadContextData(config.fixturesDir);
+const context = () => loadContextData(config.fixturesDir, config.catalogDir);
+const address = `http://${config.host.includes(":") ? `[${config.host}]` : config.host}:${config.port}`;
+
+async function rebuildArchive(db: Db, data: ContextData): Promise<void> {
+  const started = performance.now();
   const until = (await liveStart(db)) ?? data.history.to;
   const saved = await saveArchive(db, buildArchive(data, until), until);
-  log(`archive    ${saved} moments until ${new Date(Math.min(until, data.history.to)).toISOString().slice(0, 10)}`);
+  log(`archive    ${saved} moments until ${new Date(Math.min(until, data.history.to)).toISOString().slice(0, 10)}, in ${((performance.now() - started) / 1000).toFixed(1)} s`);
+}
+
+async function refreshCatalog(db: Db): Promise<ContextData> {
+  const to = new Date().toISOString().slice(0, 10);
+  const result = await updateCatalog({ catalogDir: config.catalogDir, cacheDir: join(config.dataDir, "usgs-catalog"), userAgent: config.userAgent, to, refreshRecent: true, log });
+  log(`catalog    ${result.events} quakes until ${result.to}, ${result.withoutDepth} without depth, ${result.downloaded} files downloaded`);
+  const data = await context();
+  await rebuildArchive(db, data);
   return data;
+}
+
+const BACKFILL_DAYS = 30;
+
+async function backfill(db: Db): Promise<void> {
+  const recorder = createRecorder(config.dataDir);
+  const start = new Date(Date.now() - BACKFILL_DAYS * 86_400_000).toISOString().slice(0, 19);
+  const jobs = [
+    { source: "usgs" as const, endpoint: "all_month", url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.geojson" },
+    { source: "emsc" as const, endpoint: "last_month", url: `https://www.seismicportal.eu/fdsnws/event/1/query?format=json&orderby=time&limit=20000&start=${start}` },
+  ];
+  for (const job of jobs) {
+    const response = await fetch(job.url, { headers: { "user-agent": config.userAgent, accept: "application/json" }, signal: AbortSignal.timeout(180_000) });
+    const body = response.status === 200 ? await response.text() : "";
+    const fetchedAt = Date.now();
+    const record = await recorder.record({ ...job, fetchedAt, status: response.status, body });
+    const capture: Capture = { source: job.source, endpoint: job.endpoint, fetchedAt, status: response.status, body };
+    const summary = await ingestCapture(db, capture, record);
+    log(`${job.source}:${job.endpoint} ${response.status} ${summary.observations} events, ${summary.created} new, ${summary.revised} revised`);
+  }
+}
+
+async function hasObservations(db: Db): Promise<boolean> {
+  const result = await db.query<{ found: boolean }>("select exists (select 1 from observation) as found");
+  return result.rows[0]!.found;
 }
 
 async function main(): Promise<number> {
@@ -78,6 +111,8 @@ async function main(): Promise<number> {
     await writeReport(detectIn(observations, await loadContextData(config.fixturesDir), now), now, "30 dias de USGS e EMSC salvos em `fixtures/month`");
     return 0;
   }
+  const seeded = await seedCatalog(config.fixturesDir, config.catalogDir);
+  if (seeded === "copied") log(`catalog    copied from the repository into ${config.catalogDir}`);
   const db = connect(config.databaseUrl, log);
   try {
     if (command === "migrate") {
@@ -94,7 +129,7 @@ async function main(): Promise<number> {
       for (const endpoint of status.endpoints) console.log(`  ${`${endpoint.source}:${endpoint.endpoint}`.padEnd(16)} ${String(endpoint.captures).padStart(6)} captures, last ${endpoint.lastStatus} at ${endpoint.lastFetchedAt}`);
       const health = collectionHealth(await lastSuccesses(db), Date.now());
       const late = health.endpoints.filter((endpoint) => endpoint.late);
-      const catalogEnd = await catalogTo(config.fixturesDir);
+      const catalogEnd = await catalogTo(config.catalogDir);
       const catalogDays = catalogEnd === null ? null : Math.floor((Date.now() - catalogEnd) / 86_400_000);
       const catalogBehind = catalogEnd === null || catalogLate(catalogEnd, Date.now());
       if (catalogEnd !== null) console.log(`catalog    until ${new Date(catalogEnd).toISOString().slice(0, 10)}, ${catalogDays} days ago`);
@@ -112,7 +147,7 @@ async function main(): Promise<number> {
     if (command === "report") {
       await migrate(db, config.migrationsDir);
       const now = Date.now();
-      await writeReport(await planDetection(db, await loadContextData(config.fixturesDir), now), now, "banco local do motor, sem gravar nada");
+      await writeReport(await planDetection(db, await context(), now), now, "banco local do motor, sem gravar nada");
       return 0;
     }
     if (command === "verify") {
@@ -138,7 +173,7 @@ async function main(): Promise<number> {
       await migrate(db, config.migrationsDir);
       return await withLock(db, "archive", async () => {
         const started = performance.now();
-        const data = await loadContextData(config.fixturesDir);
+        const data = await context();
         const until = (await liveStart(db)) ?? data.history.to;
         const built = buildArchive(data, until);
         const saved = await saveArchive(db, built, until);
@@ -151,7 +186,7 @@ async function main(): Promise<number> {
     if (command === "serve") {
       await migrate(db, config.migrationsDir);
       const server = serve(db, config.port);
-      log(`serving moments at http://127.0.0.1:${config.port}/moments`);
+      log(`serving moments at ${address}/moments`);
       await new Promise<void>((resolve) => {
         process.once("SIGINT", resolve);
         process.once("SIGTERM", resolve);
@@ -166,26 +201,12 @@ async function main(): Promise<number> {
     await migrate(db, config.migrationsDir);
     return await withLock(db, "writer", async () => {
       if (command === "backfill") {
-        const recorder = createRecorder(config.dataDir);
-        const start = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 19);
-        const jobs = [
-          { source: "usgs" as const, endpoint: "all_month", url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.geojson" },
-          { source: "emsc" as const, endpoint: "last_month", url: `https://www.seismicportal.eu/fdsnws/event/1/query?format=json&orderby=time&limit=20000&start=${start}` },
-        ];
-        for (const job of jobs) {
-          const response = await fetch(job.url, { headers: { "user-agent": config.userAgent, accept: "application/json" }, signal: AbortSignal.timeout(180_000) });
-          const body = response.status === 200 ? await response.text() : "";
-          const fetchedAt = Date.now();
-          const record = await recorder.record({ ...job, fetchedAt, status: response.status, body });
-          const capture: Capture = { source: job.source, endpoint: job.endpoint, fetchedAt, status: response.status, body };
-          const summary = await ingestCapture(db, capture, record);
-          log(`${job.source}:${job.endpoint} ${response.status} ${summary.observations} events, ${summary.created} new, ${summary.revised} revised`);
-        }
+        await backfill(db);
         return 0;
       }
       if (command === "detect") {
         const now = Date.now();
-        const result = await runDetection(db, await loadContextData(config.fixturesDir), now);
+        const result = await runDetection(db, await context(), now);
         const kinds = (kind: string) => result.moments.filter((moment) => moment.kind === kind).length;
         console.log(`events     ${result.events} after joining the sources`);
         console.log(`moments    ${result.moments.length} (${kinds("notable")} notable, ${kinds("sequence")} sequences), ${result.feed.size} in the feed`);
@@ -212,31 +233,50 @@ async function main(): Promise<number> {
         await collector.once();
         return 0;
       }
-      let context = await loadContextData(config.fixturesDir);
+      let data = await context();
       const server = serve(db, config.port);
-      log(`collecting into ${config.dataDir}, status at http://127.0.0.1:${config.port}/status`);
+      log(`collecting into ${config.dataDir}, status at ${address}/status`);
+      if (!(await hasObservations(db))) {
+        log(`empty database: fetching the last ${BACKFILL_DAYS} days first`);
+        await backfill(db);
+      }
       collector.start();
       let detecting: Promise<void> = Promise.resolve();
       let stopping = false;
       const detectNow = () => {
         if (stopping) return;
         detecting = detecting.then(() =>
-          runDetection(db, context, Date.now()).then(
+          runDetection(db, data, Date.now()).then(
             (result) => log(`detection ${result.moments.length} moments, ${result.feed.size} in the feed, ${result.withheld.length} swarms held back, ${result.written} new or changed`),
             (error: unknown) => log(`detection failed: ${error instanceof Error ? error.message : String(error)}`),
           ),
         );
       };
+      const archiveNow = () => {
+        detecting = detecting.then(async () => {
+          if ((await builtArchiveVersion(db)) === archiveVersionOf(data)) return;
+          const lock = await holdLock(db, "archive");
+          if (!lock) return log("archive build skipped: another archive build is running");
+          try {
+            log("archive    missing or built by other methods or data, building it again");
+            await rebuildArchive(db, data);
+          } catch (error) {
+            log(`archive build failed: ${error instanceof Error ? error.message : String(error)}`);
+          } finally {
+            await lock.release();
+          }
+        });
+      };
       let catalogTried = 0;
       const catalogNow = () => {
         const now = Date.now();
-        if (stopping || !catalogDue(context.history.to, now) || now - catalogTried < CATALOG.retryHours * 3_600_000) return;
+        if (stopping || !catalogDue(data.history.to, now) || now - catalogTried < CATALOG.retryHours * 3_600_000) return;
         catalogTried = now;
         detecting = detecting.then(async () => {
           const lock = await holdLock(db, "archive");
           if (!lock) return log("catalog update skipped: an archive build is running");
           try {
-            context = await refreshCatalog(db);
+            data = await refreshCatalog(db);
           } catch (error) {
             log(`catalog update failed, next try in ${CATALOG.retryHours} h: ${error instanceof Error ? error.message : String(error)}`);
           } finally {
@@ -244,7 +284,10 @@ async function main(): Promise<number> {
           }
         });
       };
-      const first = setTimeout(detectNow, 20_000);
+      const first = setTimeout(() => {
+        detectNow();
+        archiveNow();
+      }, 20_000);
       const every = setInterval(detectNow, 300_000);
       const catalogFirst = setTimeout(catalogNow, 60_000);
       const catalogEvery = setInterval(catalogNow, 3_600_000);

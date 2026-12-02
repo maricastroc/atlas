@@ -54,8 +54,8 @@ const CONTEXT_FILES = [
   ["usgs", "history.json.gz"],
 ] as const;
 
-export async function loadContextData(fixturesDir: string): Promise<ContextData> {
-  const raw = await Promise.all(CONTEXT_FILES.map((parts) => readFile(join(fixturesDir, ...parts))));
+export async function loadContextData(fixturesDir: string, catalogDir = fixturesDir): Promise<ContextData> {
+  const raw = await Promise.all(CONTEXT_FILES.map((parts) => readFile(join(parts[0] === "usgs" ? catalogDir : fixturesDir, ...parts))));
   const hash = createHash("sha256");
   for (const bytes of raw) hash.update(bytes);
   const json = (bytes: Buffer, gzip: boolean) => JSON.parse((gzip ? gunzipSync(bytes) : bytes).toString("utf8"));

@@ -73,6 +73,8 @@ export function historyObservations(history: HistoryCatalog, until: number): Qua
 
 export const archiveFloor = (history: HistoryCatalog, time: number) => Math.max(CLUSTERING.countFloor, time < history.allFrom ? 6.5 : 4.5);
 
+export const archiveVersionOf = (data: Pick<ContextData, "version">) => `${data.version}:${Object.values(METHODS).join(".")}`;
+
 export function buildArchive(data: ContextData, until: number): { records: DescribedArchiveRecord[]; feed: Set<string>; countries: Map<string, string>; version: string } {
   const end = Math.min(until, data.history.to);
   const { events, moments } = detect(historyObservations(data.history, end), { history: data.history, cities: data.cities, now: end });
@@ -97,7 +99,7 @@ export function buildArchive(data: ContextData, until: number): { records: Descr
     const code = regionCountry(data.countries, byName, record.description.country, record.moment.anchor.position);
     if (code) countries.set(record.moment.id, code);
   }
-  return { records, feed, countries, version: `${data.version}:${Object.values(METHODS).join(".")}` };
+  return { records, feed, countries, version: archiveVersionOf(data) };
 }
 
 export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
@@ -135,6 +137,11 @@ export async function saveArchive(db: Db, built: { records: readonly DescribedAr
     );
     return built.records.length;
   });
+}
+
+export async function builtArchiveVersion(db: Db): Promise<string | null> {
+  const result = await db.query<{ version: string }>("select version from archive_build where id = 1");
+  return result.rows[0]?.version ?? null;
 }
 
 export async function archiveVersion(db: Db): Promise<string | null> {
