@@ -24,7 +24,7 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | `pnpm engine verify` | Compara o banco com o replay das capturas em três partes: catálogo, lista de capturas e lista de revisões. Sai com erro se alguma for diferente |
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
 | `pnpm engine serve` | Só serve a leitura, sem coletar |
-| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o primeiro tremor do ao vivo, e grava os momentos do Arquivo com o texto. Leva cerca de 15 s |
+| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o início do ao vivo, e grava os momentos do Arquivo com o texto. Leva cerca de 15 s |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, grava o que mudou e mostra os momentos dos últimos 3 dias |
 | `pnpm engine report` | Escreve a lista de 30 dias para revisão, sem gravar nada. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo (caminho absoluto, porque o comando roda dentro de `apps/engine`) |

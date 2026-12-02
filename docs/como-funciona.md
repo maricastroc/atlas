@@ -780,7 +780,7 @@ Revisto no processo 2.5. Ver 4.9.
 
 ### 5.8 Arquivo
 
-`pnpm engine archive` roda a detecção sobre o catálogo histórico até o primeiro tremor do ao vivo (31/10/2026). São 12.597 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5.
+`pnpm engine archive` roda a detecção sobre o catálogo histórico até o início do ao vivo (31/10/2026). O início do ao vivo é o tremor mais antigo que chegou pelos feeds até 31 dias depois de acontecer, a janela mais longa deles. Revisões tardias de tremores antigos, trazidas pela consulta de atualização, ficam fora dessa conta e não encurtam o Arquivo (D53). São 12.597 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5.
 
 ## 6. Adiado
 

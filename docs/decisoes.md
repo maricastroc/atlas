@@ -468,3 +468,10 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **Busca geográfica.** Vem depois da etapa 5 e antes da segunda categoria. Ela busca países, mares e cidades. Um país reúne os momentos que o Atlas já atribui a ele, e o contorno só enquadra a câmera.
 - **Por quê:** a tabela de ondas escrita de memória é a base mais frágil da reconstituição. A cena precisa existir fora da tela para ser linkada e virar imagem. Fechar a primeira categoria sem ampliar o escopo pede nenhuma fonte nova e nenhum serviço novo.
 
+### D53. O ao vivo começa no tremor mais antigo trazido pelos feeds
+
+- **Decisão:** o Arquivo vai até o início do ao vivo. Esse início é o tremor mais antigo que chegou pelos feeds até 31 dias depois de acontecer, que é a janela mais longa deles (`all_month` do USGS e o mês do EMSC). Uma observação vista mais tarde é revisão tardia e não conta.
+- **Por quê:** a consulta de atualização do USGS (D35) traz revisões de tremores de semanas antes. Contadas, elas faziam o início recuar de 31/10 para 06/10, e 17 momentos ficavam fora do Arquivo e do ao vivo ao mesmo tempo.
+- **Como conferir:** o teste de `fromLiveFeed` no motor e `select until from archive_build` depois de `pnpm engine archive`.
+- **Detalhes:** [etapa-5.md](etapa-5.md), passo 5.0.
+

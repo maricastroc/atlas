@@ -81,9 +81,10 @@ Cada um tem entrada e saída definidas, teste e ficha em [como-funciona.md](como
 
 Cada passo termina em algo que você vê, com ficha, decisão registrada, captura do Chrome sem janela e commit. A interface só se consolida depois de proposta visual.
 
-**5.0. Corte entre o Arquivo e o ao vivo.**
-- Teste com uma revisão tardia simulada.
-- Arquivo remontado, com a contagem antes e depois.
+**5.0. Corte entre o Arquivo e o ao vivo.** Feito em 02/12 (D53).
+- **Ajuste ao plano:** em vez de guardar o início do ao vivo numa tabela, ele é calculado só com os tremores que chegaram pelos feeds até 31 dias depois de acontecer. O efeito é o mesmo, sem estado novo, e o `rebuild` a partir das capturas chega ao mesmo valor.
+- **Teste:** um tremor de 30 dias trazido pelo feed conta. As revisões tardias de 06/10 e 27/10 não contam.
+- **Medido no banco local:** 8 observações chegaram mais de 31 dias depois do tremor. O início do ao vivo voltou de 06/10 para 31/10, e o Arquivo, de 12.580 para 12.597 momentos. Nenhum momento do ao vivo é anterior ao corte.
 
 **5.1. Tempos de percurso.**
 - **Hipótese:** as tabelas publicadas do ak135 podem ser lidas como texto e guardadas como fixture. A [AUSPASS](https://auspass.edu.au/research/ak135/ttables.html), da Universidade Nacional da Austrália, publica as tabelas por profundidade, e o modelo também está disponível em texto ([ak135](https://auspass.edu.au/research/ak135/ak135t.html)).
