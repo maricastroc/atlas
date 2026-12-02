@@ -117,7 +117,7 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     const parentDate = add("parentDate", "observed", "", dayMonthYear.format(parentTime), "Catálogo do USGS, em UTC.");
     const parentDistance = add("parentDistance", "calculated", "", kilometers(moment.evidence.parentDistanceKm!), "Distância entre os dois epicentros, pela superfície da Terra.");
     say(
-      `O tremor fica na área e no período das réplicas de um terremoto maior, de magnitude ${parentMag.display}, em ${parentDate.display}, com epicentro a ${parentDistance.display} daqui. Pelo método do Atlas, ele é uma réplica daquele terremoto.`,
+      `O tremor fica na área e no período das réplicas de um terremoto maior, de magnitude ${parentMag.display}, em ${parentDate.display}, com epicentro a ${parentDistance.display} daqui. Pela distância e pelo tempo, o Atlas o considera uma provável réplica daquele terremoto.`,
       ["observed", "calculated"],
     );
   }
@@ -133,15 +133,15 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
     const floor = add("countFloor", "observed", "magnitude mínima contada", Number.isInteger(context.countFloor) ? number(context.countFloor) : magnitude(context.countFloor), "A partir dessa magnitude, as fontes registram as réplicas em quase todo o planeta, então a contagem se compara entre regiões.");
     const count = add(
       "aftershocks",
-      "observed",
-      inherited ? `tremores de ${floor.display} ou mais depois dele` : `réplicas de ${floor.display} ou mais`,
+      "calculated",
+      inherited ? `tremores de ${floor.display} ou mais depois dele` : `prováveis réplicas de ${floor.display} ou mais`,
       number(aftershocks.length),
       `Tremores de magnitude ${floor.display} ou mais registrados depois ${inherited ? "deste" : "do principal"}, dentro da janela de espaço e tempo de Gardner e Knopoff.${smaller > 0 ? ` As redes também registraram ${number(smaller)} ${smaller === 1 ? "tremor menor" : "tremores menores"}, que não entram na conta porque a cobertura muda muito de uma região para outra.` : ""} ${observed}`,
     );
     const parts = [
       inherited
         ? `${ongoing ? "Até agora, depois dele," : "Depois dele,"} as fontes registraram ${count.display}${NBSP}${aftershocks.length === 1 ? "tremor" : "tremores"} de magnitude ${floor.display} ou mais na mesma área.`
-        : `${ongoing ? "Até agora, as fontes registraram" : "As fontes registraram"} ${count.display}${NBSP}${aftershocks.length === 1 ? "réplica" : "réplicas"} de magnitude ${floor.display} ou mais.`,
+        : `${ongoing ? "Até agora, as fontes registraram" : "As fontes registraram"} ${count.display}${NBSP}${aftershocks.length === 1 ? "provável réplica" : "prováveis réplicas"} de magnitude ${floor.display} ou mais.`,
     ];
     const biggest = largest(allAfter);
     if (biggest) {
@@ -301,10 +301,10 @@ export function describeMoment(moment: Moment, members: readonly SeismicEvent[],
   const depthText = depth ? `O tremor ocorreu a ${depth.display} de profundidade.` : "";
   const openings: [boolean, () => string, Fact | null][] = [
     [Boolean(named) && moment.kind !== "sequence", () => `O epicentro ficou ${place.sea && reference ? "no mar, " : ""}${where}.`, null],
-    [inherited, () => `É uma réplica do terremoto de magnitude ${fact("parentMagnitude")!.display} de ${fact("parentDate")!.display}, cujo epicentro ficou a ${fact("parentDistance")!.display}.`, null],
+    [inherited, () => `Provável réplica do terremoto de magnitude ${fact("parentMagnitude")!.display} de ${fact("parentDate")!.display}, cujo epicentro ficou a ${fact("parentDistance")!.display}.`, null],
     [
       moment.kind === "sequence" && aftershockCount !== null,
-      () => `${ongoing ? "Até agora, foram registradas" : "Foram registradas"} ${aftershockCount!.display}${NBSP}réplicas de magnitude ${fact("countFloor")!.display} ou mais.${largestAfter ? ` A maior teve magnitude ${largestAfter.display}.` : ""}`,
+      () => `${ongoing ? "Até agora, foram registradas" : "Foram registradas"} ${aftershockCount!.display}${NBSP}prováveis réplicas de magnitude ${fact("countFloor")!.display} ou mais.${largestAfter ? ` A maior teve magnitude ${largestAfter.display}.` : ""}`,
       aftershockCount,
     ],
     [

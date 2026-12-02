@@ -17,3 +17,5 @@ O tremor principal e suas réplicas formam uma sequência. Às vezes um tremor m
 ## Como o Atlas agrupa
 
 O Atlas liga um tremor a outro maior quando ele está dentro de uma janela de distância e de tempo que cresce com a magnitude. São as janelas de Gardner e Knopoff, de 1974, um método clássico para separar sequências num catálogo. Para um tremor de magnitude 5, a janela é de cerca de 40 km e 140 dias.
+
+Por isso o Atlas diz "provável réplica". A ligação é uma estimativa feita pela distância, pelo tempo e pela magnitude: um tremor dentro da janela pode não ter relação com o maior, e um tremor fora dela pode ter.

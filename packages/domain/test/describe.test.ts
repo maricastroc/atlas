@@ -181,11 +181,11 @@ describe("moment descriptions", () => {
     const story = full(noto);
     assert.equal(spaces(noto.title), "Um grande terremoto e suas réplicas a 88 km de Toyama");
     assert.equal(noto.country, "Japão");
-    assert.equal(spaces(noto.lede), "Até agora, foram registradas 99 réplicas de magnitude 4 ou mais. A maior teve magnitude 6,2.");
+    assert.equal(spaces(noto.lede), "Até agora, foram registradas 99 prováveis réplicas de magnitude 4 ou mais. A maior teve magnitude 6,2.");
     assert.equal(noto.facts.find((fact) => fact.id === "localTime")!.display, "Segunda-feira, 1 de janeiro de 2024, às 16h10, hora local");
     assert.ok(!noto.highlights.some((fact) => fact.id === "aftershocks"));
     assert.match(story, /Um tremor de magnitude 5,8 tinha atingido a mesma área 4 minutos antes\./);
-    assert.match(story, /as fontes registraram 99 réplicas de magnitude 4 ou mais\./);
+    assert.match(story, /as fontes registraram 99 prováveis réplicas de magnitude 4 ou mais\./);
     assert.match(story, /Desde 1900, o catálogo do USGS tem um só tremor de magnitude 7,5 ou mais num raio de 300 km, sem contar réplicas\. Foi em 1964, de magnitude 7,6\./);
     assert.match(story, /No questionário do USGS, 426 pessoas disseram ter sentido o tremor\./);
   });
