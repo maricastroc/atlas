@@ -27,6 +27,15 @@ const referenceCase = (name: string, usgs: string, emsc: string): Job[] => [
 const blackMarble = (width: number) =>
   `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=VIIRS_Black_Marble&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${width}&HEIGHT=${width / 2}&FORMAT=image/jpeg&TIME=2016-01-01`;
 
+const kennett = "https://raw.githubusercontent.com/obspy/obspy/9c581a46f7c99bf0114be252e680fc3dfd887098/obspy/taup/tests/data/TauP_test_data";
+const travelTable = (phase: "P" | "S", range: "shallow" | "deep"): Job => ({
+  name: `ak135-${phase.toLowerCase()}-${range}`,
+  path: `fixtures/ak135/${phase}-${range}.txt`,
+  url: `${kennett}/ak135_${phase}_${range}.txt`,
+  refreshable: false,
+  describe: (body) => `${body.toString("utf8").trim().split("\n").length - 1} distances`,
+});
+
 const jobs: Job[] = [
   {
     name: "iss",
@@ -97,6 +106,10 @@ const jobs: Job[] = [
     gzip: true,
     describe: featureCount,
   },
+  travelTable("P", "shallow"),
+  travelTable("P", "deep"),
+  travelTable("S", "shallow"),
+  travelTable("S", "deep"),
 ];
 
 const only = [...args].find((a) => a.startsWith("--only="))?.slice(7);

@@ -46,8 +46,8 @@ export function replaySimSeconds(elapsed: number): number {
   return 6 * REPLAY_RAMP + 22 * REPLAY_RAMP + 50 * (u - REPLAY_RAMP);
 }
 
-export function replayPose(close: CameraPose, origin: LonLat, seconds: number, elapsed: number): CameraPose {
-  const front = waveFrontDegrees("P", seconds) ?? 0;
+export function replayPose(close: CameraPose, origin: LonLat, seconds: number, elapsed: number, depthKm = 0): CameraPose {
+  const front = waveFrontDegrees("P", seconds, depthKm) ?? 0;
   const theta = front * DEG;
   const follow = Math.min(17500, EARTH_RADIUS_KM * (Math.cos(theta) + 4.7 * Math.sin(theta) - 1));
   const settle = smooth(front / 24);
@@ -110,8 +110,8 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
     onPage(look.page);
   };
 
-  const stationArrivals = (origin: LonLat, stations: SeismicStation[]) =>
-    stations.map((station) => travelSeconds("P", angularDistance(origin, station.position)));
+  const stationArrivals = (origin: LonLat, stations: SeismicStation[], depthKm: number) =>
+    stations.map((station) => travelSeconds("P", angularDistance(origin, station.position), depthKm));
 
   return {
     padding: () => padding,
@@ -163,8 +163,8 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
         return progress >= 1;
       });
     },
-    replay(close: CameraPose, origin: LonLat, originTime: number, stations: SeismicStation[]): Promise<boolean> {
-      const arrivals = stationArrivals(origin, stations);
+    replay(close: CameraPose, origin: LonLat, originTime: number, stations: SeismicStation[], depthKm = 0): Promise<boolean> {
+      const arrivals = stationArrivals(origin, stations, depthKm);
       let start = 0;
       return run("camera", (now) => {
         if (!start) start = now;
@@ -172,16 +172,16 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
         const seconds = Math.min(REPLAY_END_SECONDS, replaySimSeconds(elapsed));
         const done = seconds >= REPLAY_END_SECONDS;
         clock.scrubTo(originTime + seconds * 1000);
-        engine.setCamera(replayPose(close, origin, seconds, elapsed));
-        const frame = this.waveScene(origin, stations, arrivals, seconds);
+        engine.setCamera(replayPose(close, origin, seconds, elapsed, depthKm));
+        const frame = this.waveScene(origin, stations, arrivals, seconds, depthKm);
         onReplay({ ...frame, seconds, done });
         return done;
       });
     },
-    waveScene(origin: LonLat, stations: SeismicStation[], arrivals: (number | null)[] | null, seconds: number) {
-      const times = arrivals ?? stationArrivals(origin, stations);
-      const pDegrees = seconds > 0 ? waveFrontDegrees("P", seconds) : null;
-      const sDegrees = seconds > 0 ? waveFrontDegrees("S", seconds) : null;
+    waveScene(origin: LonLat, stations: SeismicStation[], arrivals: (number | null)[] | null, seconds: number, depthKm = 0) {
+      const times = arrivals ?? stationArrivals(origin, stations, depthKm);
+      const pDegrees = seconds > 0 ? waveFrontDegrees("P", seconds, depthKm) : null;
+      const sDegrees = seconds > 0 ? waveFrontDegrees("S", seconds, depthKm) : null;
       let reached = 0;
       const marks = stations.map((station, i) => {
         const arrival = times[i];

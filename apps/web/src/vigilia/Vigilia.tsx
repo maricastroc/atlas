@@ -396,7 +396,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const pose = momentPose(page);
     const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: page.moment.anchor.time - 18_000, seconds: seconds(1.6) });
     if (!current(ticket)) return;
-    if (arrived) await a.director.replay(pose, page.moment.anchor.position, page.moment.anchor.time, a.stations);
+    if (arrived) await a.director.replay(pose, page.moment.anchor.position, page.moment.anchor.time, a.stations, page.moment.anchor.depthKm ?? 0);
     if (current(ticket) && sceneRef.current === "replay") setScene("momento");
   }, []);
 
