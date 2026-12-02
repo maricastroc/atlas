@@ -454,3 +454,17 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** os 49 nomes casam com um momento do Arquivo. No Chrome sem janela, Agora e Arquivo a 60 quadros por segundo.
 - **Detalhes:** [revisao/opcionais.md](revisao/opcionais.md).
 
+## 2026-12-02 · Etapa 5: reconstituição
+
+### D52. Plano da etapa 5 e busca geográfica logo depois
+
+- **Decisão:** o plano em [etapa-5.md](etapa-5.md), com as recomendações aprovadas.
+  - **Primeiro o corte.** O corte entre o Arquivo e o ao vivo é corrigido antes de tudo (passo 5.0).
+  - **Ondas.** Os tempos de percurso vêm das tabelas publicadas do ak135, guardadas como fixture e interpoladas em distância e profundidade. Se a leitura não der certo, o plano B é calcular em TypeScript a partir do modelo. A validação usa as chegadas observadas que o USGS publica.
+  - **Roteiro.** Cinco capítulos, entre 25 e 35 s, com as réplicas comprimindo até 3 dias. O detalhe volta como proposta visual.
+  - **Pacote.** O pacote da reconstituição é servido pelo motor, com versão e cache. Arquivos no R2 só na publicação.
+  - **Imagem de compartilhamento.** Provisoriamente, uma Prancha gerada pelo próprio Next.js. A escolha final vem com capturas.
+  - **Fica de fora.** A página leve no celular só entra se a medição pedir. O sismograma real fica na etapa 6.
+  - **Busca geográfica.** Vem depois da etapa 5 e antes da segunda categoria. Ela busca países, mares e cidades. Um país reúne os momentos que o Atlas já atribui a ele, e o contorno só enquadra a câmera.
+- **Por quê:** a tabela de ondas escrita de memória é a base mais frágil da reconstituição. A cena precisa existir fora da tela para ser linkada e virar imagem. Fechar a primeira categoria sem ampliar o escopo pede nenhuma fonte nova e nenhum serviço novo.
+
