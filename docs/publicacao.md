@@ -6,11 +6,27 @@ Termos, versões e telas da Vercel e da VPS mudam. No dia, conferir cada passo n
 
 ## 1. O site na Vercel
 
+Conferido na documentação da Vercel em 02/12/2026.
+
+**O caminho.**
+1. **O `main` publica.** As imagens da noite precisam estar nele (D61).
+2. **Criar o projeto:** Add New, Project, e importar `maricastroc/atlas` do GitHub.
+3. **Configurar** como abaixo e publicar. Depois disso, cada merge no `main` publica sozinho, e cada PR ganha um endereço de prévia.
+
 **Configurações do projeto.**
 - **Root Directory:** `apps/web`. O repositório é um monorepo com pnpm, e o site usa `@atlas/core` e `@atlas/domain`, que já estão em `transpilePackages`.
-- **Instalação:** pelo pnpm, com o `pnpm-lock.yaml` da raiz.
+- **Arquivos fora da pasta:** a opção "Include files outside the root directory in the Build Step" precisa continuar ligada, como vem por padrão. O build copia arquivos de `../../fixtures`.
+- **Instalação:** pelo pnpm, com o `pnpm-lock.yaml` da raiz. Os comandos de instalação e de build ficam os padrão.
+- **A versão do pnpm:**
+  - **O projeto** usa pnpm 11.24.0, fixado no `packageManager`, e guarda as versões compartilhadas e o patch do satellite.js no `pnpm-workspace.yaml`.
+  - **Sem Corepack,** a Vercel escolhe pnpm 9 ou 10 pelo lockfile, e uma versão diferente pode ler esse arquivo de outro jeito.
+  - **Com a variável `ENABLE_EXPERIMENTAL_COREPACK=1`,** a Vercel usa a versão do `packageManager`.
 - **Build:** o `build` do próprio `apps/web`, que roda `node scripts/sync-assets.ts` e depois `next build`.
-- **Node:** 22.18 ou mais novo. O `sync-assets.ts` roda TypeScript direto no Node, e isso só funciona a partir dessa versão. O `.nvmrc` fixa 22.22.3, mas o `engines` está só no package.json da raiz, então a versão precisa ser conferida no painel da Vercel.
+- **Node:** 22.x, em Settings, Build and Deployment, Node.js Version.
+  - **Por que 22:** o `.nvmrc` fixa 22.22.3, e o `sync-assets.ts` roda TypeScript direto no Node, o que só funciona a partir da 22.18.
+  - **O padrão da Vercel** era 26.x em 02/12/2026.
+  - **O `engines` do package.json** pode passar por cima do painel. O do projeto está só na raiz, como `>=22.18.0`, e a documentação não diz qual package.json é lido com o Root Directory em `apps/web`.
+- **No primeiro deploy,** conferir no log do build as versões do Node e do pnpm.
 
 **Variáveis de ambiente.**
 
@@ -18,6 +34,9 @@ Termos, versões e telas da Vercel e da VPS mudam. No dia, conferir cada passo n
 |---|---|---|
 | `ENGINE_URL` | O endereço HTTPS público do motor, sem barra no fim | Sim. Sem ela, o site procura o motor em `127.0.0.1:4310` e fica sem momentos, Arquivo, reconstituições e imagens de compartilhamento |
 | `ENGINE_SECRET` | O mesmo valor do motor | Na prática, sim. Sem ele, o motor atende qualquer pessoa que descubra o endereço |
+| `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Sim, para a Vercel instalar com o mesmo pnpm do projeto |
+
+**Antes do motor existir,** o site pode ir ao ar sem `ENGINE_URL` e `ENGINE_SECRET`. Ele mostra o globo com o dia, a noite e a Estação Espacial, sem momentos, Arquivo, busca e reconstituições. Variáveis acrescentadas depois só valem num deploy novo, então, ao ligar o motor, é preciso publicar de novo.
 
 Para gerar o segredo:
 
