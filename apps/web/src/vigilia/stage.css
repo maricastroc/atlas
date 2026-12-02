@@ -386,7 +386,32 @@
   top: 136px;
   right: var(--edge);
   width: min(292px, 24vw);
+  max-height: calc(100% - 136px - 134px);
+  display: flex;
+  flex-direction: column;
   transition: opacity 500ms var(--ease), transform 700ms var(--ease);
+}
+
+.stage .rail > * {
+  flex: none;
+}
+
+.stage .rail > ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.stage .rail > .rail-open {
+  align-self: flex-start;
+}
+
+.stage .rail > ol[data-scroll] {
+  padding-bottom: 24px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
 
 .stage[data-scene="replay"] .rail,
