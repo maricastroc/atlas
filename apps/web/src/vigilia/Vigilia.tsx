@@ -37,7 +37,8 @@ import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
 import { createDirector, type Director, type ReplayFrame } from "./director";
 import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, paceLabel, shortCoordinates, timecode } from "./format";
 import { BasisMark } from "../identity/BasisMark";
-import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
+import { CATEGORY } from "../identity/words";
+import { BasisLegend, CategoryLabel, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
 import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
 import "../identity/tokens.css";
 import "./stage.css";
@@ -348,7 +349,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       const page = await readMoment(id);
       if (!current(ticket)) return;
       if (!page) {
-        setNotice(offlineRef.current ? "O motor não respondeu, então o momento não pôde ser aberto." : "Não encontramos esse momento. Ele pode ter sido juntado a outro ou não existir mais.");
+        setNotice(offlineRef.current ? "Os dados não chegaram, e este momento não pôde ser aberto. Tente de novo em instantes." : "Não encontramos este momento. Ele pode ter sido reunido a outro ou retirado.");
         if (momentInUrl() === id) {
           const url = new URL(location.href);
           url.searchParams.delete("momento");
@@ -503,7 +504,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
     const plan = await loadPlan(page);
     if (!current(ticket)) return;
     if (!plan) {
-      setNotice("A reconstituição não pôde ser carregada. O motor não respondeu.");
+      setNotice("A reconstituição não pôde ser carregada. Tente de novo em instantes.");
       setScene("momento");
       setReplayed(false);
       return;
@@ -716,7 +717,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
         engine.destroy();
         return;
       }
-      container.querySelector("canvas")?.setAttribute("aria-label", "Globo terrestre com os tremores, o dia e a noite");
+      container.querySelector("canvas")?.setAttribute("aria-label", "Globo terrestre com os terremotos, o dia e a noite");
       engine.onContextLost(() => setError("O navegador interrompeu o desenho do globo. Recarregar a página costuma resolver."));
       const director = createDirector({
         engine,
@@ -1135,7 +1136,12 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
   const place: LonLat = selected ? selected.moment.anchor.position : center;
   const atSea = selected?.archive === true && selected.description.timeZone === "UTC";
   const zoneWord = selected?.archive ? (atSea ? "UTC" : "hora local") : "seu horário";
-  const axisCaption = selected && inReplay && scene !== "prancha" && replayScript ? "Reconstituição em capítulos · a cor é a luz no epicentro" : selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
+  const axisText =
+    selected && inReplay && scene !== "prancha" && replayScript
+      ? { caption: "Reconstituição em capítulos", note: "A cor da faixa mostra o dia e a noite no epicentro." }
+      : selected
+        ? { caption: "O dia e a noite no epicentro, hora a hora", note: null }
+        : { caption: `Terremotos de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas`, note: "A altura das barras indica a magnitude. A cor da faixa mostra o dia e a noite, hora a hora, no centro do que você vê." };
   const flag =
     inReplay && scene !== "prancha" && selected
       ? timecode((tick.time - selected.moment.anchor.time) / 1000)
@@ -1226,6 +1232,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
         <div className="chrome" inert={scene === "prancha"}>
           <Wordmark fraction={phase.fraction} angle={phase.angle}>
             <PlaceSearch onChoose={(place) => void choosePlace(place)} />
+            <CategoryLabel category={CATEGORY} />
           </Wordmark>
           <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? (atSea ? null : "hora local") : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} staleSince={stale ? (live?.collectedAt ?? null) : null} />
           {scene === "arquivo" ? (
@@ -1300,7 +1307,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
                     Ler a prancha
                   </button>
                   <button type="button" className="action action-quiet" onClick={back}>
-                    {origin === "arquivo" ? "Voltar ao arquivo" : "Voltar para agora"}
+                    {origin === "arquivo" ? "Voltar ao Arquivo" : "Voltar para agora"}
                   </button>
                 </div>
               )}
@@ -1321,7 +1328,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
                   Ler a prancha
                 </button>
                 <button type="button" className="action action-quiet" onClick={back}>
-                  {origin === "arquivo" ? "Voltar ao arquivo" : "Voltar para agora"}
+                  {origin === "arquivo" ? "Voltar ao Arquivo" : "Voltar para agora"}
                 </button>
               </div>
             </section>
@@ -1354,7 +1361,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
                 <span>USGS e EMSC</span>
               </p>
               <h1 className="title">Os registros das fontes estão atrasados</h1>
-              <p className="lede">{live.collectedAt === null ? "O motor ainda não buscou nenhum registro." : `A última busca bem-sucedida foi ${ago(tick.realNow - live.collectedAt)}.`} Sem registros novos, não dá para dizer se o dia está calmo.</p>
+              <p className="lede">{live.collectedAt === null ? "Ainda não chegou nenhum registro das fontes." : `Os últimos registros chegaram ${ago(tick.realNow - live.collectedAt)}.`} Sem registros novos, não dá para dizer se o dia está calmo.</p>
             </section>
           ) : dayCard ? (
             <section className="card">
@@ -1363,7 +1370,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
                 <span>magnitude {magnitude(dayCard.minMagnitude)} ou mais</span>
                 <span>USGS e EMSC</span>
               </p>
-              <h1 className="title">{dayCard.count.toLocaleString("pt-BR")} tremores registrados nas últimas 24 horas</h1>
+              <h1 className="title">{dayCard.count.toLocaleString("pt-BR")} terremotos registrados nas últimas 24 horas</h1>
               <p className="lede">{dayCard.largest ? `Nenhum foi fora do comum. O maior foi ${dayCard.largest.where}.` : "Nenhum foi fora do comum."}</p>
               <Highlights
                 facts={[
@@ -1381,8 +1388,8 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
             </section>
           ) : (
             <section className="card">
-              <h1 className="title">{offline ? "O motor não está respondendo" : "Buscando os momentos"}</h1>
-              <p className="lede">{offline ? "Sem o motor, o globo mostra só o dia, a noite e a Estação Espacial. Tente de novo em alguns minutos." : "O globo já mostra o dia e a noite. Os tremores chegam em instantes."}</p>
+              <h1 className="title">{offline ? "Os dados não estão chegando" : "Buscando os terremotos recentes"}</h1>
+              <p className="lede">{offline ? "Sem os dados, o globo mostra só o dia, a noite e a Estação Espacial. Tente de novo em alguns minutos." : "O globo já mostra o dia e a noite. Os terremotos chegam em instantes."}</p>
             </section>
           )}
           {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
@@ -1398,7 +1405,8 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
               theme={theme}
               marks={axis.marks}
               ticks={axis.ticks}
-              caption={axisCaption}
+              caption={axisText.caption}
+              note={axisText.note}
               nowLabel="agora"
               flag={flag}
               flagNote={inReplay ? null : zoneWord}
