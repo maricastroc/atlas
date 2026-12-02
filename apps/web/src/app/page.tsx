@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { cache } from "react";
 import type { MomentPage } from "@atlas/domain";
 import Atlas from "../atlas/Atlas";
 import { identityFonts } from "../identity/fonts";
-import Vigilia from "../vigilia/Vigilia";
+import { KIND } from "../identity/words";
+import Vigilia, { type FirstCard } from "../vigilia/Vigilia";
 
 const LEGACY = ["bench", "shot", "hud", "carga", "look", "debug"];
 const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:4310";
@@ -12,6 +14,23 @@ const SITE = { title: "Atlas, o planeta agora", description: "Um globo que mostr
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 
+const readPage = cache(async (id: string): Promise<MomentPage | null> => {
+  try {
+    const response = await fetch(`${ENGINE_URL}/moments/${encodeURIComponent(id)}`, { cache: "no-store", headers: KEY, signal: AbortSignal.timeout(8000) });
+    return response.ok ? ((await response.json()) as MomentPage) : null;
+  } catch {
+    return null;
+  }
+});
+
+const dateLabel = (time: number, timeZone: string) =>
+  new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone }).format(time).replace(/\./g, "").replace(/ de /g, " ");
+
+function firstCard(page: MomentPage): FirstCard {
+  const kicker = [page.archive ? "Arquivo" : null, KIND[page.moment.kind], dateLabel(page.moment.anchor.time, page.description.timeZone), page.description.country ?? null].filter((part): part is string => Boolean(part));
+  return { id: page.moment.id, kicker, title: page.description.title, lede: page.description.lede, highlights: page.description.highlights };
+}
+
 export async function generateMetadata({ searchParams }: { searchParams: Params }): Promise<Metadata> {
   const params = await searchParams;
   const head = await headers();
@@ -19,13 +38,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Params 
   const momento = typeof params.momento === "string" ? params.momento : null;
   const instante = typeof params.instante === "string" && Number.isFinite(Number(params.instante)) ? Math.round(Number(params.instante)) : null;
   if (!momento) return { metadataBase: base, title: SITE.title, description: SITE.description, openGraph: { title: SITE.title, description: SITE.description, siteName: "Atlas" } };
-  let page: MomentPage | null = null;
-  try {
-    const response = await fetch(`${ENGINE_URL}/moments/${encodeURIComponent(momento)}`, { cache: "no-store", headers: KEY, signal: AbortSignal.timeout(8000) });
-    page = response.ok ? ((await response.json()) as MomentPage) : null;
-  } catch {
-    page = null;
-  }
+  const page = await readPage(momento);
   if (!page) return { metadataBase: base, title: SITE.title, description: SITE.description };
   const title = `${page.description.title} · Atlas`;
   const description = page.description.lede;
@@ -43,9 +56,10 @@ export default async function Page({ searchParams }: { searchParams: Params }) {
   const params = await searchParams;
   if (LEGACY.some((key) => key in params)) return <Atlas engine="maplibre" />;
   const momento = typeof params.momento === "string" ? params.momento : null;
+  const page = momento ? await readPage(momento) : null;
   return (
     <div className={identityFonts}>
-      <Vigilia initialMoment={momento} />
+      <Vigilia initialMoment={momento} firstCard={page ? firstCard(page) : null} />
     </div>
   );
 }

@@ -380,6 +380,27 @@
   }
 }
 
+.stage .first-paint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 520ms var(--ease);
+}
+
+.stage[data-ready="true"] .first-paint {
+  opacity: 0;
+}
+
+.stage .first-paint-note {
+  margin: 0;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+}
+
 .stage .link-status {
   flex-basis: 100%;
   font-family: var(--f-label);

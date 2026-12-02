@@ -26,7 +26,7 @@ import {
   type SceneLink,
   type Script,
 } from "@atlas/core";
-import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type ReplayChapter } from "@atlas/domain";
+import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type Fact, type ReplayChapter } from "@atlas/domain";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
@@ -170,7 +170,15 @@ interface Anchor {
   altitude: number;
 }
 
-export default function Vigilia({ initialMoment }: { initialMoment?: string | null }) {
+export interface FirstCard {
+  id: string;
+  kicker: string[];
+  title: string;
+  lede: string;
+  highlights: Fact[];
+}
+
+export default function Vigilia({ initialMoment, firstCard = null }: { initialMoment?: string | null; firstCard?: FirstCard | null }) {
   const rootRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -195,6 +203,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
   const zone = useSyncExternalStore(noSubscription, localZone, () => "UTC");
   const [ready, setReady] = useState(false);
+  const [firstGone, setFirstGone] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -212,6 +221,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [replayScript, setReplayScript] = useState<Script<ReplayChapter> | null>(null);
   const replayScriptRef = useRef<Script<ReplayChapter> | null>(null);
   const replayRef = useRef<ServedReplay | null>(null);
+  const replayPrefetch = useRef<{ id: string; promise: Promise<ServedReplay | null> } | null>(null);
   const [copied, setCopied] = useState<"copied" | "address" | null>(null);
   const copiedTimer = useRef(0);
   const [probe, setProbe] = useState<ProbeState | null>(null);
@@ -327,7 +337,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   }, []);
 
   const openMoment = useCallback(
-    async (id: string, origin: "agora" | "arquivo", options: { fromHistory?: boolean } = {}) => {
+    async (id: string, origin: "agora" | "arquivo", options: { fromHistory?: boolean; still?: boolean } = {}) => {
       const a = api.current;
       if (!a) return;
       const ticket = ++request.current;
@@ -358,7 +368,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       setScene("momento");
       if (!options.fromHistory) writeUrl(page.moment.id);
       requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
-      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: reduced.current ? 0.001 : undefined });
+      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: reduced.current || options.still ? 0.001 : undefined });
     },
     [showMomentQuakes, leavePlate],
   );
@@ -426,7 +436,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const loadPlan = async (page: MomentPage) => {
     const a = api.current;
     if (!a) return null;
-    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await readReplay(page.moment.id);
+    const early = replayPrefetch.current?.id === page.moment.id ? replayPrefetch.current.promise : null;
+    replayPrefetch.current = null;
+    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await (early ?? readReplay(page.moment.id));
     if (!served) return null;
     replayRef.current = served;
     replayScriptRef.current = served.script;
@@ -622,6 +634,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const container = containerRef.current;
     const root = rootRef.current;
     if (!container || !root) return;
+    const sharedScene = readSceneLink(location.search);
+    if (initialMoment && sharedScene?.moment === initialMoment && sharedScene.instant !== null) replayPrefetch.current = { id: initialMoment, promise: readReplay(initialMoment) };
     let cancelled = false;
     let engine: GlobeEngine | null = null;
     let stopLoop: (() => void) | null = null;
@@ -872,10 +886,11 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       window.addEventListener("popstate", onHistory);
       cleanups.push(() => window.removeEventListener("popstate", onHistory));
       setReady(true);
+      window.setTimeout(() => setFirstGone(true), 900);
       if (probeMode === "arquivo") window.setTimeout(() => void openArchive(), 1500);
       if (initialMoment) {
         const link = readSceneLink(location.search);
-        void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true }).then(() => {
+        void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true, still: link?.instant !== null && link?.instant !== undefined }).then(() => {
           if (link && link.moment === initialMoment && link.instant !== null && selectedRef.current?.moment.id === initialMoment) void openReplayAt(link.instant, link.camera);
         });
       }
@@ -1115,6 +1130,23 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     <main ref={rootRef} className="stage vigilia" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-ready={ready} data-replayed={inReplay}>
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
+      {firstCard && !firstGone && (
+        <div className="first-paint" aria-hidden={ready}>
+          <section className="card">
+            <p className="kicker">
+              {firstCard.kicker.map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+            </p>
+            <h1 className="title" data-long={firstCard.title.length > 40}>
+              {firstCard.title}
+            </h1>
+            <p className="lede">{firstCard.lede}</p>
+            <Highlights facts={firstCard.highlights} />
+            <p className="first-paint-note">O globo está carregando.</p>
+          </section>
+        </div>
+      )}
       <div className="pins" inert={scene === "prancha"}>
         {pins.map((pin) => (
             <button
