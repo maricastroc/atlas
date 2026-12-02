@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Moment } from "@atlas/domain";
-import { archiveEvents, archiveIds, type ArchiveRecord } from "../src/archive.ts";
+import { archiveEvents, archiveIds, fromLiveFeed, type ArchiveRecord } from "../src/archive.ts";
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -55,3 +55,19 @@ describe("archive", () => {
     assert.ok(events.every((event) => event.sources[0] === "usgs" && event.depthKm === null));
   });
 });
+
+describe("where the archive ends", () => {
+  const DAY = 86_400_000;
+  const firstCollection = at("2026-11-30T18:40:00Z");
+
+  it("starts the live side at the quakes the feeds brought, up to 30 days old", () => {
+    assert.equal(fromLiveFeed({ eventTime: firstCollection - 30 * DAY, firstSeenAt: firstCollection }), true);
+    assert.equal(fromLiveFeed({ eventTime: firstCollection - 60_000, firstSeenAt: firstCollection }), true);
+  });
+
+  it("ignores late revisions of older quakes, so the archive does not shrink", () => {
+    assert.equal(fromLiveFeed({ eventTime: at("2026-10-06T18:34:31Z"), firstSeenAt: at("2026-12-01T19:04:07Z") }), false);
+    assert.equal(fromLiveFeed({ eventTime: at("2026-10-27T23:14:17Z"), firstSeenAt: at("2026-12-02T00:36:21Z") }), false);
+  });
+});
+

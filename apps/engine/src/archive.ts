@@ -135,8 +135,12 @@ export async function archiveVersion(db: Db): Promise<string | null> {
   return row ? `${row.version}:${row.built_at.getTime()}` : null;
 }
 
+export const LIVE_FEED = { days: 31 };
+
+export const fromLiveFeed = (observation: { eventTime: number; firstSeenAt: number }) => observation.firstSeenAt - observation.eventTime <= LIVE_FEED.days * 86_400_000;
+
 export async function liveStart(db: Db): Promise<number | null> {
-  const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation");
+  const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation where first_seen_at - event_time <= make_interval(days => $1)", [LIVE_FEED.days]);
   return result.rows[0]!.first?.getTime() ?? null;
 }
 
