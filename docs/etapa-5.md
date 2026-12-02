@@ -86,12 +86,16 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
 - **Teste:** um tremor de 30 dias trazido pelo feed conta. As revisões tardias de 06/10 e 27/10 não contam.
 - **Medido no banco local:** 8 observações chegaram mais de 31 dias depois do tremor. O início do ao vivo voltou de 06/10 para 31/10, e o Arquivo, de 12.580 para 12.597 momentos. Nenhum momento do ao vivo é anterior ao corte.
 
-**5.1. Tempos de percurso.**
-- **Hipótese:** as tabelas publicadas do ak135 podem ser lidas como texto e guardadas como fixture. A [AUSPASS](https://auspass.edu.au/research/ak135/ttables.html), da Universidade Nacional da Austrália, publica as tabelas por profundidade, e o modelo também está disponível em texto ([ak135](https://auspass.edu.au/research/ak135/ak135t.html)).
-- **Medição curta:** ler as tabelas de P e S para quatro profundidades e conferir três valores à mão.
-- **Plano B:** se a leitura não der certo, calcular em TypeScript a partir do modelo ak135, como a fase 1 já previa, testando contra os mesmos valores publicados.
-- **Validação com dado observado:** as chegadas medidas que o USGS publica no registro de cada evento (`phase-data`). É a fonte que o projeto já usa, sem dependência nova.
-- **Entrega:** comparação da tabela antiga com a nova, num tremor raso e num profundo, com capturas dos anéis.
+**5.1. Tempos de percurso.** Feito em 02/12 (D54). Ficha 5.6 em [como-funciona.md](como-funciona.md).
+- **Resultado da medição:** o servidor FTP da ANU, onde a AUSPASS guarda as tabelas, não responde mais. Mas as mesmas tabelas de Kennett existem em texto nos testes do ObsPy, que as usa para conferir o TauP com tolerância de 0,07 s. O plano A valeu, e o plano B não foi preciso.
+- **Validação:** contra as chegadas medidas pelo USGS, a mediana do resíduo ficou entre −0,1 e 0,2 s nos três casos, com 97% a 99% a até 3 s. A tabela antiga errava a mediana em 59,5 s no tremor profundo.
+- **Achado para o 5.2:** nas capturas do Mar de Bering aparece uma linha fina e clara, inteira numa versão e em pedaços na outra. Ela não vem da tabela, porque este passo não mexe no desenho. Fica para investigar junto com o roteiro.
+- **Plano original:**
+  - **Hipótese:** as tabelas publicadas do ak135 podem ser lidas como texto e guardadas como fixture. A [AUSPASS](https://auspass.edu.au/research/ak135/ttables.html), da Universidade Nacional da Austrália, publica as tabelas por profundidade, e o modelo também está disponível em texto ([ak135](https://auspass.edu.au/research/ak135/ak135t.html)).
+  - **Medição curta:** ler as tabelas de P e S para quatro profundidades e conferir três valores à mão.
+  - **Plano B:** se a leitura não der certo, calcular em TypeScript a partir do modelo ak135, como a fase 1 já previa, testando contra os mesmos valores publicados.
+  - **Validação com dado observado:** as chegadas medidas que o USGS publica no registro de cada evento (`phase-data`). É a fonte que o projeto já usa, sem dependência nova.
+  - **Entrega:** comparação da tabela antiga com a nova, num tremor raso e num profundo, com capturas dos anéis.
 
 **5.2. Roteiro e cena.**
 - **Proposta visual primeiro:** capítulos, duração total e o capítulo das réplicas, com capturas da tela real.

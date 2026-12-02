@@ -97,7 +97,7 @@ Do passo 2 ao 8, tudo é função pura em `packages/domain`. Isso permite repeti
 | Cidades, população e nomes em português | GeoNames (`cities1000` e nomes alternativos) | CC BY 4.0, conferido hoje |
 | Países e mares | Natural Earth v5.1.2 | Domínio público. Os nomes de cidade em português do Natural Earth não foram usados: seguem a grafia de Portugal |
 | Fronteiras de placas tectônicas | PB2002 (Peter Bird), conversão de Hugo Ahlenius e Nordpil | ODC-BY 1.0, conferido em 30/11. Exige crédito |
-| Tempo de percurso das ondas P e S | Tabelas publicadas do IASP91 ou do ak135 | A conferir. O serviço de tempos de percurso do EarthScope foi aposentado (visto em 29/11). Proposta, ainda sem o seu ok: calcular em TypeScript a partir do modelo ak135 publicado, com teste contra valores de referência |
+| Tempo de percurso das ondas P e S | Tabelas de Kennett para o ak135 (1995) | Decidido na etapa 5 (D54). O serviço do EarthScope foi aposentado e o FTP da ANU não responde mais. As tabelas vêm da cópia em texto do ObsPy, fixada por commit, e foram validadas contra o TauP e contra chegadas medidas pelo USGS |
 | Estações sismográficas e sismogramas | Serviços FDSN do EarthScope | Uso aberto com citação, até 24 h de uma estação por pedido. Não pode ser usado como fluxo contínuo |
 
 ## Detecção, com base científica

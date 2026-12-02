@@ -51,6 +51,7 @@ Tudo entre [2] e [8] é código puro, sem relógio, rede ou banco. Recebe dados 
 | CelesTrak | Elementos orbitais da Estação Espacial (formato OMM) | Baixado uma vez | `apps/web/public/fixtures/iss-25544.omm.json` | Observado |
 | NASA Black Marble 2016 | Luzes das cidades à noite | Baixado uma vez | `apps/web/public/fixtures/black-marble-*` | Observado |
 | NASA GIBS, Blue Marble | Imagem de dia com relevo e batimetria | Direto do GIBS pelo navegador | Não fica no projeto (pendente: cópia no R2) | Composição, declarada |
+| Tabelas de Kennett para o ak135 (1995) | Tempo da primeira chegada das ondas P e S, de 0 a 125°, para focos de 0 a 700 km | Baixadas uma vez, na cópia em texto do ObsPy fixada por commit | `fixtures/ak135/` | Observado (modelo publicado) |
 | EarthScope | Lista de estações sismológicas em 01/01/2024 | Baixado uma vez | `apps/web/public/fixtures/stations-2024-01-01.txt` | Observado |
 | ICU no Node e no navegador | Nomes de países em português e fusos horários históricos (tzdb) | Vem com o runtime, Node fixado em `.nvmrc` | Não há arquivo | Referência |
 
@@ -71,7 +72,7 @@ Tudo nesta tabela é calculado pelo Atlas, de forma determinística, a partir da
 | Destaque e pontuação | Calculado | `packages/domain/src/detect.ts` | Revisto no processo 2.3 (4.7) |
 | Lugar e distâncias | Calculado | `describe/place.ts`, `regions.ts`, `geodata.ts` | Revisto no processo 2.4 (4.8) |
 | Contexto de placas, só tremores rasos | Calculado | `describe/plates.ts` | Revisto no processo 2.5 (4.9) |
-| Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts` | Etapa 5 (5.6) |
+| Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts`, `traveltimes.ts` | Revisto na etapa 5 (5.6) |
 | Posição da Estação Espacial | Calculado | `packages/core/src/orbit.ts` | Sem mudança (5.7) |
 | Arquivo | Calculado | `apps/engine/src/archive.ts` | Revisto na onda 1 (5.8) |
 
@@ -772,7 +773,61 @@ Revisto no processo 2.5. Ver 4.9.
 
 ### 5.6 Ondas P e S na reconstituição
 
-`waveFrontDegrees` (`packages/core/src/waves.ts`) interpola uma tabela de tempos de percurso das ondas P e S para uma fonte na superfície. A tabela foi escrita de memória a partir do iasp91 e está marcada como aproximada. A profundidade não é considerada. A origem de uma tabela citável é decisão da etapa 5 (R11). As duas legendas erradas da reconstituição foram corrigidas na onda 1. As estações que acendem são as das redes IU, II, IC e G em 2024. A chegada da onda a cada uma é estimada pela mesma tabela, e o cartão diz isso: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas" (D44). Dois defeitos visuais precisam ser resolvidos antes da publicação: os anéis da onda às vezes aparecem quebrados, e há a emenda escura em 180° (D36).
+Revisto no passo 5.1 da etapa 5, em 02/12/2026 (D54).
+
+**A pergunta.** Quando a onda de um terremoto chega a cada ponto da Terra? É o que a reconstituição desenha: dois anéis que crescem sobre o globo, e as estações que acendem quando a onda P chega. Antes, a tabela tinha sido escrita de memória, só para focos na superfície. Num tremor a 600 km, a onda P chegava às estações distantes um minuto antes do que a tela mostrava.
+
+**Os dados.** As tabelas de tempos de percurso do modelo ak135 (Kennett, Engdahl e Buland, 1995).
+- **O que trazem:** o tempo da primeira chegada das ondas P e S, de 0 a 125° de distância, para 17 profundidades do foco, de 0 a 700 km.
+- **A vagarosidade:** para cada ponto, quantos segundos o tempo cresce por grau.
+- **De onde vêm:** o original, em PostScript num servidor da Universidade Nacional da Austrália, não responde mais. A cópia em texto é a que o ObsPy usa para testar os próprios cálculos, os dele e os do TauP. A versão está fixada por commit, em `fixtures/ak135/`.
+
+**O método.** O tempo em qualquer distância e profundidade sai das quatro entradas vizinhas da tabela.
+- **Na distância:** interpolação de Hermite, que usa o tempo e a vagarosidade das duas linhas vizinhas.
+- **Na profundidade:** interpolação linear entre as duas profundidades vizinhas.
+- **O anel:** fica na distância em que o tempo calculado é igual ao tempo da cena. Antes de a onda chegar à superfície, não há anel. Num foco a 600 km, a onda P leva 70 s e a S, 127 s.
+- **Sem profundidade informada,** a conta usa a superfície.
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Distância máxima | 98° | A partir de uns 99°, as ondas contornam o núcleo e enfraquecem, e a vagarosidade fica constante. Até 98°, P e S são ondas diretas |
+| Profundidades | 0 a 700 km, em 17 linhas | As da tabela publicada |
+| Lacuna da onda S | De 26° a 49°, para focos de 300 a 700 km | A tabela publicada não tem essas linhas. A interpolação atravessa a lacuna usando a vagarosidade das pontas |
+| Base | Reconstrução aproximada | É um modelo médio da Terra. Ele não inclui o achatamento da Terra nem a altitude das estações, que mudam o tempo em cerca de 1 s |
+
+**Os limites.**
+- **Só a primeira chegada de cada onda.** Fases refletidas e ondas que passam pelo núcleo ficam fora.
+- **Perto de um foco raso,** no primeiro grau, a interpolação pode errar em cerca de 1 s.
+- **As legendas** ainda seguem o tempo de um tremor raso. Num foco profundo, a frase sobre a onda P aparece antes de a onda chegar à superfície. Elas são refeitas no passo 5.2.
+
+**A validação.**
+- **Contra a tabela publicada:** cada valor é reproduzido exatamente.
+- **Contra o TauP, fora das linhas:** P a 35° de um foco a 10 km dá 412,52 s, contra 412,51 s.
+- **Erro da interpolação:** medido tirando metade das linhas. Com o dobro do espaçamento, fica em até 1,7 s na profundidade e em até 1 s na distância depois de 3°. No espaçamento real, fica abaixo disso.
+- **A lacuna da onda S:** simulada numa profundidade que tem essas linhas, o erro fica em até 0,5 s.
+- **Contra chegadas medidas pelo USGS:** três tremores escolhidos antes da medição, o maior raso, o maior intermediário e o maior profundo do mês de teste. Resíduo é o tempo observado menos o calculado.
+
+| Tremor | Chegadas de P | ak135: mediana | ak135: até 3 s | Tabela antiga: mediana | Tabela antiga: até 3 s |
+|---|---|---|---|---|---|
+| Mar de Bering, foco a 10 km | 87 | −0,1 s | 97% | −1,6 s | 78% |
+| Timor, foco a 132 km | 107 | 0,2 s | 99% | −15,2 s | 1% |
+| Vanuatu, foco a 598 km | 169 | 0,1 s | 99% | −59,5 s | 0% |
+
+- **O cálculo do próprio USGS** fica no mesmo nível: 97%, 99% e 99% das chegadas a até 3 s.
+- **Ondas S:** o USGS quase não publica chegadas de S. Há uma só, em Timor, a 2,4 s.
+
+![Vanuatu, foco a 598 km, 1 min 32 s depois da ruptura: a onda S ainda não chegou à superfície](revisao/capturas-etapa-5/ondas/comparar-vanuatu-90s.jpg)
+
+![Vanuatu, 10 min depois: a onda P chega a 45 estações, e não a 33](revisao/capturas-etapa-5/ondas/comparar-vanuatu-600s.jpg)
+
+**Como conferir.**
+- `pnpm --filter @atlas/core test` confere a tabela linha a linha, o valor do TauP e as frentes.
+- `node scripts/travel-times.ts` refaz `packages/core/src/ak135.ts` a partir das fixtures.
+- `node scripts/travel-times.ts --check` refaz a comparação com as chegadas do USGS.
+
+**As estações.** São as das redes IU, II, IC e G em 2024. A chegada a cada uma vem da mesma tabela, com a profundidade do foco, e o cartão diz que é estimativa: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas" (D44).
 
 ### 5.7 Estação Espacial
 

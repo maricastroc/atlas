@@ -475,3 +475,14 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Como conferir:** o teste de `fromLiveFeed` no motor e `select until from archive_build` depois de `pnpm engine archive`.
 - **Detalhes:** [etapa-5.md](etapa-5.md), passo 5.0.
 
+### D54. Ondas pela tabela do ak135, com a profundidade do foco
+
+- **Decisão:**
+  - **Fonte.** Os tempos de percurso das ondas P e S vêm das tabelas de Kennett para o ak135, guardadas em `fixtures/ak135/`.
+  - **Cálculo.** Interpolação de Hermite na distância e linear na profundidade, de 0 a 98°, para focos de 0 a 700 km.
+  - **Onde vale.** Os anéis da reconstituição e a chegada às estações usam a profundidade do foco.
+  - **Base.** Continua reconstrução aproximada.
+- **Por quê:** a tabela antiga tinha sido escrita de memória, só para a superfície. Contra as chegadas medidas pelo USGS, ela errava a mediana em 15 s num foco a 132 km e em 59,5 s num foco a 598 km. Com o ak135, a mediana fica entre −0,1 e 0,2 s nos três casos, e 97% a 99% das chegadas ficam a até 3 s.
+- **De onde vem a cópia:** o original da ANU não responde mais. A cópia em texto é a dos testes do ObsPy (LGPL), que a usa para conferir o próprio cálculo e o do TauP. Os números são os da tabela publicada.
+- **Detalhes:** ficha 5.6 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.1.
+
