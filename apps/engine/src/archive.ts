@@ -2,7 +2,7 @@ import { CLUSTERING, detect, METHODS, selectForFeed, type ArchivePoint, type His
 import { transaction, type Db } from "./db.ts";
 import { describeWith, type ContextData, type StoredDescription } from "./detection.ts";
 
-export type CompactEvent = [time: number, lon: number, lat: number, magnitude: number];
+export type CompactEvent = [time: number, lon: number, lat: number, magnitude: number, depthKm?: number | null];
 
 export interface ArchiveRecord {
   moment: Moment;
@@ -50,7 +50,7 @@ export function historyObservations(history: HistoryCatalog, until: number): Qua
       sourceId: `h${i}`,
       time,
       position: [history.lon[i]!, history.lat[i]!],
-      depthKm: null,
+      depthKm: Number.isNaN(history.depth[i]!) ? null : history.depth[i]!,
       magnitude: Math.round(history.magnitude[i]! * 10) / 10,
       magnitudeType: null,
       eventType: "earthquake",
@@ -83,7 +83,7 @@ export function buildArchive(data: ContextData, until: number): { records: Descr
   const records = moments.map((found) => {
     const members = [...new Set(found.observationKeys.map((key) => byKey.get(key)!))]
       .sort((a, b) => a.time - b.time)
-      .map((event): CompactEvent => [event.time, event.position[0], event.position[1], event.magnitude]);
+      .map((event): CompactEvent => [event.time, event.position[0], event.position[1], event.magnitude, event.depthKm === null ? null : Math.round(event.depthKm * 10) / 10]);
     const id = ids.get(found)!;
     if (selected.has(found.id)) feed.add(id);
     const moment: Moment = { ...found, id, stage: "closed", anchor: { ...found.anchor, eventId: id }, observationKeys: [] };
@@ -95,11 +95,11 @@ export function buildArchive(data: ContextData, until: number): { records: Descr
 
 export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
   let anchored = false;
-  return record.members.map(([time, lon, lat, magnitude], index) => {
+  return record.members.map(([time, lon, lat, magnitude, depthKm = null], index) => {
     const isAnchor = !anchored && Math.abs(time - record.moment.anchor.time) < 1000 && magnitude === record.moment.anchor.magnitude;
     if (isAnchor) anchored = true;
     const id = isAnchor ? record.moment.id : `${record.moment.id}:${index}`;
-    return { id, time, position: [lon, lat], depthKm: null, magnitude, magnitudeType: null, place: null, review: "reviewed", sources: ["usgs"], members: [id], feltReports: null, tsunamiFlag: null };
+    return { id, time, position: [lon, lat], depthKm, magnitude, magnitudeType: null, place: null, review: "reviewed", sources: ["usgs"], members: [id], feltReports: null, tsunamiFlag: null };
   });
 }
 
@@ -135,8 +135,12 @@ export async function archiveVersion(db: Db): Promise<string | null> {
   return row ? `${row.version}:${row.built_at.getTime()}` : null;
 }
 
+export const LIVE_FEED = { days: 31 };
+
+export const fromLiveFeed = (observation: { eventTime: number; firstSeenAt: number }) => observation.firstSeenAt - observation.eventTime <= LIVE_FEED.days * 86_400_000;
+
 export async function liveStart(db: Db): Promise<number | null> {
-  const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation");
+  const result = await db.query<{ first: Date | null }>("select min(event_time) as first from observation where first_seen_at - event_time <= make_interval(days => $1)", [LIVE_FEED.days]);
   return result.rows[0]!.first?.getTime() ?? null;
 }
 

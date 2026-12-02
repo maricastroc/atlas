@@ -1,6 +1,7 @@
 export * from "./camera.ts";
 export * from "./frame.ts";
 export * from "./geo.ts";
+export * from "./link.ts";
 export * from "./orbit.ts";
 export * from "./provenance.ts";
 export * from "./quakes.ts";
@@ -9,4 +10,6 @@ export * from "./sun.ts";
 export * from "./synthetic.ts";
 export * from "./terminator.ts";
 export * from "./time.ts";
+export * from "./timeline.ts";
+export * from "./traveltimes.ts";
 export * from "./waves.ts";

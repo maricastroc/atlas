@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { retryReads } from "../src/db.ts";
 import { collectionHealth } from "../src/health.ts";
-import { archiveQuery, BadRequest, decimal, isCurrent, summarizeDay, whole } from "../src/http.ts";
+import type { MomentPage } from "@atlas/domain";
+import { archiveQuery, BadRequest, decimal, isCurrent, parseStations, replayBody, summarizeDay, whole } from "../src/http.ts";
 
 describe("query parameters", () => {
   const query = (text: string) => new URLSearchParams(text);
@@ -124,5 +125,28 @@ describe("collection health", () => {
   it("counts an endpoint that never succeeded as late", () => {
     const health = collectionHealth(new Map(), now, endpoints);
     assert.equal(health.endpoints.every((e) => e.late), true);
+  });
+});
+
+describe("replay package", () => {
+  const page = {
+    moment: { id: "usgs:test", stage: "closed", anchor: { time: Date.UTC(2026, 10, 23, 2, 40), position: [169.6, -19.9], depthKm: 598, magnitude: 6.5 } },
+    description: { facts: [{ id: "magnitude", display: "6,5", basis: "observed", label: "", detail: "" }], lede: "lede", made: { methods: { description: 11 }, data: "abc" } },
+    events: [{ id: "a", time: Date.UTC(2026, 10, 23, 2, 40), position: [169.6, -19.9], depthKm: 598, magnitude: 6.5, sources: ["usgs"] }],
+    archive: false,
+    inFeed: true,
+  } as unknown as MomentPage;
+  const stations = parseStations("#Network|Station|Latitude|Longitude\nIU|ANMO|34.95|-106.46\nIU|ANMO|34.95|-106.46\nG|KOG|5.2|-52.73\n");
+
+  it("reads each station once", () => {
+    assert.deepEqual(stations.map((station) => station.code), ["ANMO", "KOG"]);
+  });
+
+  it("gives the same version for the same moment and a new one when the text method changes", () => {
+    const first = replayBody(page, stations);
+    assert.equal(first.version, replayBody(structuredClone(page), stations).version);
+    const changed = { ...page, description: { ...page.description, made: { methods: { description: 12 }, data: "abc" } } } as unknown as MomentPage;
+    assert.notEqual(first.version, replayBody(changed, stations).version);
+    assert.equal(first.format, 1);
   });
 });

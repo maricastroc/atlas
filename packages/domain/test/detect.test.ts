@@ -481,13 +481,14 @@ describe("aftershocks", () => {
 });
 
 describe("Tōhoku 2011 in the historical catalog", () => {
-  const raw = JSON.parse(packed("usgs/history.json.gz")) as { rows: number[] };
+  const raw = JSON.parse(packed("usgs/history.json.gz")) as { columns: string[]; rows: number[] };
+  const width = raw.columns.length;
   const events = [];
-  for (let i = 0; i < raw.rows.length; i += 4) {
+  for (let i = 0; i < raw.rows.length; i += width) {
     const [lon, lat, magnitude, minutes] = raw.rows.slice(i, i + 4) as [number, number, number, number];
     const time = minutes * 60_000;
     if (time < at("2005-01-01T00:00:00Z") || time > at("2016-01-01T00:00:00Z") || distanceKm([lon, lat], [142.4, 38.3]) > 1500) continue;
-    events.push({ id: `h${i / 4}`, time, position: [lon, lat] as [number, number], depthKm: null, magnitude: Math.round(magnitude * 10) / 10, magnitudeType: null, place: null, review: "reviewed" as const, sources: ["usgs" as const], members: [`h${i / 4}`], feltReports: null, tsunamiFlag: null });
+    events.push({ id: `h${i / width}`, time, position: [lon, lat] as [number, number], depthKm: null, magnitude: Math.round(magnitude * 10) / 10, magnitudeType: null, place: null, review: "reviewed" as const, sources: ["usgs" as const], members: [`h${i / width}`], feltReports: null, tsunamiFlag: null });
   }
   const tohoku = clusterEvents(events).find((cluster) => cluster.main.magnitude >= 9)!;
 

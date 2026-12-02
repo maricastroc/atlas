@@ -5,6 +5,7 @@ import {
   DAY,
   DEG,
   angularDistance,
+  chapterStart,
   destination,
   EARTH_RADIUS_KM,
   HOUR,
@@ -12,12 +13,20 @@ import {
   MINUTE,
   solarState,
   sunElevationAt,
+  LINK_PARAMS,
+  readSceneLink,
+  screenAt,
+  scriptAt,
+  writeSceneLink,
   wrapLongitude,
   type CameraPose,
   type Clock,
   type FrameState,
   type LonLat,
+  type SceneLink,
+  type Script,
 } from "@atlas/core";
+import { aftershocksUntil, CHAPTER_NAMES, packageCaption, type Fact, type ReplayChapter } from "@atlas/domain";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
@@ -25,15 +34,15 @@ import { loadNightLights, loadStation } from "../atlas/data";
 import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
-import { createDirector, REPLAY_END_SECONDS, type Director, type ReplayFrame } from "./director";
-import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, shortCoordinates, timecode } from "./format";
+import { createDirector, type Director, type ReplayFrame } from "./director";
+import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, paceLabel, shortCoordinates, timecode } from "./format";
 import { BasisMark } from "../identity/BasisMark";
 import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
 import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
 import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
-import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
+import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, readReplay, type ServedReplay, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
 import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter } from "./archive";
 import { DecadeAxis } from "./ui/DecadeAxis";
 import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet, type PlateStep } from "./ui/Panels";
@@ -107,12 +116,24 @@ function bearing(from: LonLat, to: LonLat): number {
   return Math.atan2(Math.sin(delta) * Math.cos(phi2), Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(delta)) / DEG;
 }
 
-function captionFor(page: MomentPage, seconds: number): string {
-  if (seconds < 0) return page.description.lede;
-  if (seconds < 26) return `A ruptura começa. Magnitude ${magnitude(page.moment.anchor.magnitude)}.`;
-  if (seconds < 230) return "A onda P, a mais rápida, abre caminho. A onda S vem atrás, mais lenta e mais forte.";
-  if (seconds < REPLAY_END_SECONDS) return "Mais longe do epicentro, só os sismógrafos registram a passagem das ondas.";
-  return "A frente da onda P já percorreu mais de um terço do caminho até o outro lado do planeta.";
+const countFloor = (page: MomentPage) => {
+  const display = page.description.facts.find((fact) => fact.id === "countFloor")?.display;
+  return display ? Number(display.replace(",", ".")) : null;
+};
+
+const aftershockEvents = (page: MomentPage) => {
+  const floor = countFloor(page) ?? 0;
+  return page.events.filter((event) => event.time > page.moment.anchor.time && event.magnitude >= floor - 1e-9);
+};
+
+function aftershockPose(page: MomentPage): CameraPose | null {
+  const origin = page.moment.anchor.position;
+  const distances = aftershockEvents(page)
+    .map((event) => angularDistance(origin, event.position) * DEG * EARTH_RADIUS_KM)
+    .sort((a, b) => a - b);
+  if (!distances.length) return null;
+  const spread = distances[Math.min(distances.length - 1, Math.floor(distances.length * 0.9))]!;
+  return { lon: origin[0], lat: origin[1], rangeKm: Math.min(9000, Math.max(800, spread * 6)), heading: 0, tilt: 0 };
 }
 
 function momentInUrl(): string | null {
@@ -122,9 +143,16 @@ function momentInUrl(): string | null {
 function writeUrl(id: string | null, plate = false) {
   if (momentInUrl() === id) return;
   const url = new URL(location.href);
+  url.searchParams.delete(LINK_PARAMS.instant);
+  url.searchParams.delete(LINK_PARAMS.camera);
   if (id) url.searchParams.set("momento", id);
   else url.searchParams.delete("momento");
   history.pushState({ momento: id, prancha: plate }, "", url);
+}
+
+function replaceSceneUrl(link: SceneLink) {
+  const next = writeSceneLink(location.href, link);
+  if (next !== location.href) history.replaceState(history.state, "", next);
 }
 
 const noSubscription = () => () => {};
@@ -142,7 +170,15 @@ interface Anchor {
   altitude: number;
 }
 
-export default function Vigilia({ initialMoment }: { initialMoment?: string | null }) {
+export interface FirstCard {
+  id: string;
+  kicker: string[];
+  title: string;
+  lede: string;
+  highlights: Fact[];
+}
+
+export default function Vigilia({ initialMoment, firstCard = null }: { initialMoment?: string | null; firstCard?: FirstCard | null }) {
   const rootRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -167,6 +203,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const mounted = useSyncExternalStore(noSubscription, () => true, () => false);
   const zone = useSyncExternalStore(noSubscription, localZone, () => "UTC");
   const [ready, setReady] = useState(false);
+  const [firstGone, setFirstGone] = useState(false);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -180,7 +217,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [center, setCenter] = useState<LonLat>([0, 0]);
   const [phase, setPhase] = useState({ fraction: 0.5, angle: 0 });
   const [caption, setCaption] = useState("");
-  const [stat, setStat] = useState<{ p: number | null; s: number | null; reached: number; total: number }>({ p: null, s: null, reached: 0, total: 0 });
+  const [stat, setStat] = useState<{ p: number | null; s: number | null; reached: number; total: number; chapter: ReplayChapter | null; aftershocks: number; at: number; speed: number; playing: boolean; done: boolean }>({ p: null, s: null, reached: 0, total: 0, chapter: null, aftershocks: 0, at: 0, speed: 0, playing: false, done: false });
+  const [replayScript, setReplayScript] = useState<Script<ReplayChapter> | null>(null);
+  const replayScriptRef = useRef<Script<ReplayChapter> | null>(null);
+  const replayRef = useRef<ServedReplay | null>(null);
+  const replayPrefetch = useRef<{ id: string; promise: Promise<ServedReplay | null> } | null>(null);
+  const [copied, setCopied] = useState<"copied" | "address" | null>(null);
+  const copiedTimer = useRef(0);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
@@ -237,19 +280,25 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const page = selectedRef.current;
     if (!page) return;
     const origin = page.moment.anchor.position;
-    if (timecodeRef.current) timecodeRef.current.textContent = timecode(frame.seconds);
+    const offset = frame.point.offset;
+    if (timecodeRef.current) timecodeRef.current.textContent = timecode(offset);
     if (frame.pDegrees && frame.pDegrees > 3) anchors.current.set("wave-p", { position: destination(origin, 22, frame.pDegrees), altitude: 0 });
     else anchors.current.delete("wave-p");
     if (frame.sDegrees && frame.sDegrees > 3) anchors.current.set("wave-s", { position: destination(origin, 58, frame.sDegrees), altitude: 0 });
     else anchors.current.delete("wave-s");
-    const text = captionFor(page, frame.seconds);
+    const served = replayRef.current;
+    const text = served ? packageCaption(served, frame.point) : page.description.lede;
+    const a = api.current;
+    if (a && !frame.playing) replaceSceneUrl({ moment: page.moment.id, instant: offset, camera: a.director.following() ? null : a.engine.getCamera() });
+    else if (frame.playing && new URLSearchParams(location.search).has(LINK_PARAMS.instant)) replaceSceneUrl({ moment: page.moment.id, instant: null, camera: null });
     if (text !== captionRef.current) {
       captionRef.current = text;
       setCaption(text);
     }
-    if (at - statAt.current > 240 || frame.done) {
+    if (at - statAt.current > 240 || frame.done || !frame.playing) {
       statAt.current = at;
-      setStat((previous) => ({ ...previous, p: frame.pDegrees, s: frame.sDegrees, reached: frame.reached }));
+      const time = page.moment.anchor.time + offset * 1000;
+      setStat((previous) => ({ ...previous, p: frame.pDegrees, s: frame.sDegrees, reached: frame.reached, chapter: frame.point.chapter.id, aftershocks: aftershocksUntil(page.events, page.moment.anchor.time, countFloor(page) ?? 0, time), at: time, speed: frame.speed, playing: frame.playing, done: frame.done }));
     }
   }, []);
 
@@ -271,6 +320,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   const clearWaves = () => {
     api.current?.director.clearScene();
+    const link = readSceneLink(location.search);
+    if (link && (link.instant !== null || link.camera)) replaceSceneUrl({ ...link, instant: null, camera: null });
     anchors.current.delete("wave-p");
     anchors.current.delete("wave-s");
   };
@@ -286,7 +337,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   }, []);
 
   const openMoment = useCallback(
-    async (id: string, origin: "agora" | "arquivo", options: { fromHistory?: boolean } = {}) => {
+    async (id: string, origin: "agora" | "arquivo", options: { fromHistory?: boolean; still?: boolean } = {}) => {
       const a = api.current;
       if (!a) return;
       const ticket = ++request.current;
@@ -317,7 +368,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       setScene("momento");
       if (!options.fromHistory) writeUrl(page.moment.id);
       requestAnimationFrame(() => titleRef.current?.focus({ preventScroll: true }));
-      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: reduced.current ? 0.001 : undefined });
+      await a.director.fly({ to: momentPose(page), padding: paddingFor("momento"), time: page.moment.anchor.time, seconds: reduced.current || options.still ? 0.001 : undefined });
     },
     [showMomentQuakes, leavePlate],
   );
@@ -382,6 +433,30 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     else void goHome();
   }, [goHome, openArchive]);
 
+  const loadPlan = async (page: MomentPage) => {
+    const a = api.current;
+    if (!a) return null;
+    const early = replayPrefetch.current?.id === page.moment.id ? replayPrefetch.current.promise : null;
+    replayPrefetch.current = null;
+    const served = replayRef.current?.momentId === page.moment.id ? replayRef.current : await (early ?? readReplay(page.moment.id));
+    if (!served) return null;
+    replayRef.current = served;
+    replayScriptRef.current = served.script;
+    setReplayScript(served.script);
+    const anchor = page.moment.anchor;
+    return {
+      script: served.script,
+      origin: anchor.position,
+      originTime: anchor.time,
+      depthKm: anchor.depthKm ?? 0,
+      stations: served.stations.map((station) => ({ code: station.code, position: station.position })),
+      arrivals: served.stations.map((station) => station.arrival),
+      close: momentPose(page),
+      aftershocks: aftershockPose(page),
+      reduced: reduced.current,
+    };
+  };
+
   const play = useCallback(async () => {
     const a = api.current;
     const page = selectedRef.current;
@@ -393,10 +468,70 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     captionRef.current = page.description.lede;
     setCaption(page.description.lede);
     clearWaves();
-    const pose = momentPose(page);
-    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: page.moment.anchor.time - 18_000, seconds: seconds(1.6) });
+    const plan = await loadPlan(page);
     if (!current(ticket)) return;
-    if (arrived) await a.director.replay(pose, page.moment.anchor.position, page.moment.anchor.time, a.stations);
+    if (!plan) {
+      setNotice("A reconstituição não pôde ser carregada. O motor não respondeu.");
+      setScene("momento");
+      setReplayed(false);
+      return;
+    }
+    a.director.prepare(plan);
+    const arrived = await a.director.fly({ to: plan.close, padding: paddingFor("replay"), time: plan.originTime + plan.script.chapters[0]!.from * 1000, seconds: seconds(1.6) });
+    if (!current(ticket)) return;
+    if (arrived) await a.director.replay(plan);
+    if (current(ticket) && sceneRef.current === "replay") setScene("momento");
+  }, []);
+
+  const openReplayAt = useCallback(async (instant: number, camera: CameraPose | null) => {
+    const a = api.current;
+    const page = selectedRef.current;
+    if (!a || !page) return;
+    const ticket = ++request.current;
+    setProbe(null);
+    clearWaves();
+    const plan = await loadPlan(page);
+    if (!current(ticket) || !plan) return;
+    setScene("replay");
+    setReplayed(true);
+    a.director.prepare(plan);
+    a.director.jump(camera ?? a.engine.getCamera(), paddingFor("replay"));
+    const first = plan.script.chapters[0]!.from;
+    const screen = screenAt(plan.script, instant) ?? (instant < first ? 0 : plan.script.total);
+    a.director.seek(screen, { follow: camera === null });
+  }, []);
+
+  const copyLink = useCallback(async () => {
+    const a = api.current;
+    const page = selectedRef.current;
+    const replay = replayScriptRef.current;
+    if (!a || !page) return;
+    const screen = a.director.replayScreen();
+    const link: SceneLink = { moment: page.moment.id, instant: screen !== null && replay ? scriptAt(replay, screen).offset : null, camera: a.director.following() ? null : a.engine.getCamera() };
+    const url = writeSceneLink(location.origin + location.pathname, link);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied("copied");
+    } catch {
+      replaceSceneUrl(link);
+      setCopied("address");
+    }
+    window.clearTimeout(copiedTimer.current);
+    copiedTimer.current = window.setTimeout(() => setCopied(null), 2600);
+  }, []);
+
+  const toggleReplay = useCallback(async () => {
+    const a = api.current;
+    if (!a) return;
+    if (a.director.playingReplay()) {
+      a.director.pause();
+      return;
+    }
+    const running = a.director.resume();
+    setScene("replay");
+    if (!running) return;
+    const ticket = ++request.current;
+    await running;
     if (current(ticket) && sceneRef.current === "replay") setScene("momento");
   }, []);
 
@@ -499,6 +634,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const container = containerRef.current;
     const root = rootRef.current;
     if (!container || !root) return;
+    const sharedScene = readSceneLink(location.search);
+    if (initialMoment && sharedScene?.moment === initialMoment && sharedScene.instant !== null) replayPrefetch.current = { id: initialMoment, promise: readReplay(initialMoment) };
     let cancelled = false;
     let engine: GlobeEngine | null = null;
     let stopLoop: (() => void) | null = null;
@@ -615,18 +752,26 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       };
       let lastUi = 0;
       let lastCenter: LonLat = [999, 999];
+      let blockers: DOMRect[] = [];
+      let blockersAt = 0;
       const placeAnchors = (frame: FrameState) => {
+        const at = performance.now();
+        if (at - blockersAt > 1000) {
+          blockersAt = at;
+          blockers = [...document.querySelectorAll<HTMLElement>(".wordmark, .hora")].map((node) => node.getBoundingClientRect());
+        }
         const stationShown = frame.station && Math.abs(frame.time - stationData.orbit.epoch) < STATION_DAYS * DAY;
         if (stationShown) anchors.current.set("iss", { position: frame.station!.position, altitude: frame.station!.altitudeKm * 1000 });
         else anchors.current.delete("iss");
         const shown: { node: HTMLElement; point: [number, number] }[] = [];
         for (const [id, node] of nodes.current) {
           const anchor = anchors.current.get(id);
-          const point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
+          let point = anchor && engine!.visible!(anchor.position[0], anchor.position[1], anchor.altitude) ? engine!.project(anchor.position[0], anchor.position[1], anchor.altitude) : null;
+          const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 10 + 24 : 0;
+          const x = point && size && point[0] + size > window.innerWidth - 8 ? point[0] - size : (point?.[0] ?? 0);
+          if (point && size && blockers.some((box) => x < box.right + 6 && x + size > box.left - 6 && point![1] - 12 < box.bottom + 6 && point![1] + 12 > box.top - 6)) point = null;
           if (point && node.dataset.rank !== undefined) shown.push({ node, point });
           if (point) {
-            const size = node.classList.contains("tag") ? (node.textContent?.length ?? 0) * 10 + 24 : 0;
-            const x = size && point[0] + size > window.innerWidth - 8 ? point[0] - size : point[0];
             node.style.transform = `translate3d(${x.toFixed(1)}px, ${point[1].toFixed(1)}px, 0)`;
             if (node.dataset.on !== "true") {
               node.dataset.on = "true";
@@ -651,7 +796,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           beforeUpdate: (at) => director.tick(at),
           afterUpdate(at, frame) {
             sample(at);
-            axisRef.current?.setTime(frame.time);
+            const screen = director.replayScreen();
+            axisRef.current?.setTime(screen !== null ? screen * 1000 : frame.time);
             placeAnchors(frame);
             if (at - lastUi < 200) return;
             lastUi = at;
@@ -740,8 +886,14 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       window.addEventListener("popstate", onHistory);
       cleanups.push(() => window.removeEventListener("popstate", onHistory));
       setReady(true);
+      window.setTimeout(() => setFirstGone(true), 900);
       if (probeMode === "arquivo") window.setTimeout(() => void openArchive(), 1500);
-      if (initialMoment) void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true });
+      if (initialMoment) {
+        const link = readSceneLink(location.search);
+        void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true, still: link?.instant !== null && link?.instant !== undefined }).then(() => {
+          if (link && link.moment === initialMoment && link.instant !== null && selectedRef.current?.moment.id === initialMoment) void openReplayAt(link.instant, link.camera);
+        });
+      }
     })().catch((reason: unknown) => {
       console.error(reason);
       setError(
@@ -759,7 +911,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
       engine?.destroy();
       api.current = null;
     };
-  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, initialMoment]);
+  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, openReplayAt, initialMoment]);
 
   const archiveKey = JSON.stringify([archiveMode, archiveMagnitude]);
   useEffect(() => {
@@ -816,7 +968,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   const scrub = useCallback((time: number) => {
     const a = api.current;
-    if (!a || sceneRef.current === "replay") return;
+    if (!a) return;
+    if (a.director.replayScreen() !== null) {
+      a.director.touch(performance.now());
+      a.director.seek(time / 1000);
+      return;
+    }
+    if (sceneRef.current === "replay") return;
     a.director.touch(performance.now());
     if (!selectedRef.current && Math.abs(time - a.clock.realNow()) < 4 * MINUTE) a.clock.goLive();
     else a.clock.scrubTo(time);
@@ -852,6 +1010,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === " " && api.current?.director.replayScreen() !== null && (sceneRef.current === "replay" || sceneRef.current === "momento")) {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest("button, input, textarea, select, [contenteditable]")) return;
+        event.preventDefault();
+        void toggleReplay();
+        return;
+      }
       if (event.key !== "Escape") return;
       if (sceneRef.current === "prancha") void closePlate();
       else if (selectedRef.current) back();
@@ -860,7 +1025,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closePlate, goHome, back]);
+  }, [closePlate, goHome, back, toggleReplay]);
 
   const live = now;
   const listed = useMemo(() => live?.moments ?? [], [live]);
@@ -875,16 +1040,30 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     let max = anchorTime + 3 * HOUR;
     let step = 10 * MINUTE;
     let liveAxis = true;
-    if (selected && inReplay && scene !== "prancha") {
+    let timeAt: ((value: number) => number | null) | null = null;
+    if (selected && inReplay && scene !== "prancha" && replayScript) {
       const origin = selected.moment.anchor.time;
-      min = origin - MINUTE;
-      max = origin + 12 * MINUTE;
-      step = 10_000;
+      min = 0;
+      max = replayScript.total * 1000;
+      step = 500;
       liveAxis = false;
-      for (let t = origin; t <= max; t += MINUTE) {
-        const minutes = Math.round((t - origin) / MINUTE);
-        ticks.push({ time: t, label: minutes === 0 ? "ruptura" : minutes % 2 === 0 ? `+${minutes} min` : null });
+      replayScript.chapters.forEach((chapter, index) => {
+        const start = chapterStart(replayScript, index);
+        if (index > 0) ticks.push({ time: start * 1000, label: null });
+        ticks.push({ time: (start + chapter.screen / 2) * 1000, label: CHAPTER_NAMES[chapter.id] });
+      });
+      const floor = countFloor(selected) ?? 0;
+      for (const event of selected.events) {
+        if (event.time !== origin && (event.time < origin || event.magnitude < floor - 1e-9)) continue;
+        const screen = screenAt(replayScript, (event.time - origin) / 1000);
+        if (screen === null) continue;
+        marks.push({ key: event.id, time: screen * 1000, magnitude: event.magnitude, basis: "observed", numeral: event.time === origin ? "∗" : undefined, momentId: event.time === origin ? selected.moment.id : undefined, label: event.time === origin ? selected.description.title : undefined });
       }
+      timeAt = (value) => {
+        const point = scriptAt(replayScript, value / 1000);
+        return point.chapter.id === "replicas" || (point.chapter.id === "depois" && replayScript.chapters.some((chapter) => chapter.id === "replicas")) ? null : origin + point.offset * 1000;
+      };
+      return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis, timeAt };
     } else {
       if (selected && !recent) {
         min = selected.moment.anchor.time - 2 * HOUR;
@@ -914,8 +1093,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         label: found ? found.moment.title : isAnchor ? selected!.description.title : undefined,
       });
     }
-    return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis };
-  }, [selected, inReplay, scene, listed, live, anchorTime, zone]);
+    return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis, timeAt };
+  }, [selected, inReplay, scene, listed, live, anchorTime, zone, replayScript]);
 
   const lead = listed[0] ?? null;
   const stale = live !== null && (live.collectedAt === null || tick.realNow - live.collectedAt > STALE_MS);
@@ -923,7 +1102,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const place: LonLat = selected ? selected.moment.anchor.position : center;
   const atSea = selected?.archive === true && selected.description.timeZone === "UTC";
   const zoneWord = selected?.archive ? (atSea ? "UTC" : "hora local") : "seu horário";
-  const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
+  const axisCaption = selected && inReplay && scene !== "prancha" && replayScript ? "Reconstituição em capítulos · a cor é a luz no epicentro" : selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
   const flag =
     inReplay && scene !== "prancha" && selected
       ? timecode((tick.time - selected.moment.anchor.time) / 1000)
@@ -951,6 +1130,23 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     <main ref={rootRef} className="stage vigilia" data-atlas-theme={theme} data-scene={scene} data-veil={veil} data-ready={ready} data-replayed={inReplay}>
       <div ref={containerRef} className="globe" />
       <div className="scrim" aria-hidden />
+      {firstCard && !firstGone && (
+        <div className="first-paint" aria-hidden={ready}>
+          <section className="card">
+            <p className="kicker">
+              {firstCard.kicker.map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+            </p>
+            <h1 className="title" data-long={firstCard.title.length > 40}>
+              {firstCard.title}
+            </h1>
+            <p className="lede">{firstCard.lede}</p>
+            <Highlights facts={firstCard.highlights} />
+            <p className="first-paint-note">O globo está carregando.</p>
+          </section>
+        </div>
+      )}
       <div className="pins" inert={scene === "prancha"}>
         {pins.map((pin) => (
             <button
@@ -1013,26 +1209,52 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               onPick={pick}
             />
           ) : inReplay && scene !== "prancha" && selected ? (
-            <section className="card card-replay" aria-live="polite">
+            <section className="card card-replay">
               <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} country={selected.description.country ?? null} realNow={tick.realNow} timeZone={selected.description.timeZone} />
               <p className="timecode">
                 <span ref={timecodeRef}>{timecode((tick.time - selected.moment.anchor.time) / 1000)}</span>
               </p>
-              <p className="caption" key={caption}>
+              <p className="pace" aria-hidden>
+                {paceLabel(stat.speed, stat.playing, stat.done)}
+              </p>
+              <p className="caption" key={caption} aria-live="polite">
                 {caption}
               </p>
               <p className="stat">
                 <span>
-                  <BasisMark basis="approximate" />
-                  {stat.reached === 0 ? `Pela estimativa, a onda P ainda não chegou a nenhuma das ${stat.total} estações sismológicas.` : `Pela estimativa, a onda P já chegou a ${stat.reached} das ${stat.total} estações sismológicas.`}
+                  {(stat.chapter === "replicas" || stat.chapter === "depois") && replayScript?.chapters.some((chapter) => chapter.id === "replicas") ? (
+                    <>
+                      <BasisMark basis="observed" />
+                      {`${stat.aftershocks === 0 ? "Nenhuma réplica" : `${stat.aftershocks.toLocaleString("pt-BR")} ${stat.aftershocks === 1 ? "réplica" : "réplicas"}`} de magnitude ${selected.description.facts.find((fact) => fact.id === "countFloor")?.display ?? ""} ou mais até ${new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: selected.archive ? selected.description.timeZone : zone }).format(stat.at)}`}
+                    </>
+                  ) : (
+                    <>
+                      <BasisMark basis="approximate" />
+                      {stat.reached === 0 ? `Pela estimativa, a onda P ainda não chegou a nenhuma das ${stat.total} estações sismológicas.` : `Pela estimativa, a onda P já chegou a ${stat.reached} das ${stat.total} estações sismológicas.`}
+                    </>
+                  )}
                 </span>
               </p>
               <BasisLegend bases={["observed", "calculated", "approximate"]} />
-              {scene === "momento" && (
+              <div className="replay-controls" role="group" aria-label="Controles da reconstituição">
+                <button type="button" className="action" onClick={() => void toggleReplay()}>
+                  {stat.done ? "Rever" : stat.playing ? "Pausar" : "Continuar"}
+                </button>
+                <button type="button" className="action action-quiet" aria-label="Capítulo anterior" onClick={() => api.current?.director.chapterJump(-1)}>
+                  ‹<span className="control-long"> Anterior</span>
+                </button>
+                <button type="button" className="action action-quiet" aria-label="Próximo capítulo" onClick={() => api.current?.director.chapterJump(1)}>
+                  <span className="control-long">Próximo </span>›
+                </button>
+                <button type="button" className="action action-quiet" onClick={() => void copyLink()}>
+                  {copied === "copied" ? "Link copiado" : "Copiar link"}
+                </button>
+                <span className="link-status" role="status">
+                  {copied === "address" ? "O endereço da página já aponta para esta cena." : ""}
+                </span>
+              </div>
+              {!stat.playing && (
                 <div className="actions">
-                  <button type="button" className="action" onClick={() => void play()}>
-                    Rever
-                  </button>
                   <button type="button" className="action" onClick={() => void openPlate()}>
                     Ler a prancha
                   </button>
@@ -1142,6 +1364,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               step={axis.step}
               onScrub={scrub}
               onMoment={openFromAxis}
+              valueTime={axis.timeAt}
             />
           )}
           {notice && (

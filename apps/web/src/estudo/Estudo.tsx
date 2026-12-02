@@ -27,7 +27,26 @@ import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import { lookById } from "../engines/maplibre/looks-study";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
-import { createDirector, REPLAY_END_SECONDS, replayPose, type Director, type ReplayFrame } from "../vigilia/director";
+import { createDirector, replayPose, type Director } from "../vigilia/director";
+
+const REPLAY_END_SECONDS = 673;
+const REPLAY_LEAD = 2.2;
+const REPLAY_RAMP = 8;
+
+function replaySimSeconds(elapsed: number): number {
+  if (elapsed < REPLAY_LEAD) return -18 + (18 / REPLAY_LEAD) * elapsed;
+  const u = elapsed - REPLAY_LEAD;
+  if (u < REPLAY_RAMP) return 6 * u + (44 / (2 * REPLAY_RAMP)) * u * u;
+  return 6 * REPLAY_RAMP + 22 * REPLAY_RAMP + 50 * (u - REPLAY_RAMP);
+}
+
+interface ReplayFrame {
+  seconds: number;
+  pDegrees: number | null;
+  sDegrees: number | null;
+  reached: number;
+  done: boolean;
+}
 import "../identity/tokens.css";
 import "../vigilia/stage.css";
 import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, shortCoordinates, timecode } from "../vigilia/format";
@@ -242,7 +261,7 @@ export default function Estudo() {
         padding: initialPadding,
         looks: { vigilia, prancha },
         onPage: (color) => (root.style.backgroundColor = color),
-        onReplay: (frame) => showReplayFrame(frame, performance.now()),
+        onReplay: () => undefined,
         still,
       });
       director.jump(initialCamera, initialPadding);
@@ -459,9 +478,22 @@ export default function Estudo() {
     setCaption(moment.before);
     a.director.clearScene();
     const arrived = await a.director.fly({ to: moment.pose, padding: paddingFor("replay"), time: moment.time - 18_000, seconds: 1.6 });
-    if (arrived) await a.director.replay(moment.pose, moment.place, moment.time, a.stations);
+    if (arrived) {
+      let start = 0;
+      await a.director.animate("camera", (now) => {
+        if (!start) start = now;
+        const elapsed = (now - start) / 1000;
+        const seconds = Math.min(REPLAY_END_SECONDS, replaySimSeconds(elapsed));
+        const done = seconds >= REPLAY_END_SECONDS;
+        a.clock.scrubTo(moment.time + seconds * 1000);
+        a.engine.setCamera(replayPose(moment.pose, moment.place, seconds, elapsed));
+        const frame = a.director.waveScene(moment.place, a.stations, null, seconds);
+        showReplayFrame({ ...frame, seconds, done }, performance.now());
+        return done;
+      });
+    }
     if (sceneRef.current === "replay") setScene("momento");
-  }, []);
+  }, [showReplayFrame]);
 
   const openPlate = useCallback(async () => {
     const a = api.current;

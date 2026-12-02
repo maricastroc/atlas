@@ -97,7 +97,7 @@ Do passo 2 ao 8, tudo é função pura em `packages/domain`. Isso permite repeti
 | Cidades, população e nomes em português | GeoNames (`cities1000` e nomes alternativos) | CC BY 4.0, conferido hoje |
 | Países e mares | Natural Earth v5.1.2 | Domínio público. Os nomes de cidade em português do Natural Earth não foram usados: seguem a grafia de Portugal |
 | Fronteiras de placas tectônicas | PB2002 (Peter Bird), conversão de Hugo Ahlenius e Nordpil | ODC-BY 1.0, conferido em 30/11. Exige crédito |
-| Tempo de percurso das ondas P e S | Tabelas publicadas do IASP91 ou do ak135 | A conferir. O serviço de tempos de percurso do EarthScope foi aposentado (visto em 29/11). Proposta, ainda sem o seu ok: calcular em TypeScript a partir do modelo ak135 publicado, com teste contra valores de referência |
+| Tempo de percurso das ondas P e S | Tabelas de Kennett para o ak135 (1995) | Decidido na etapa 5 (D54). O serviço do EarthScope foi aposentado e o FTP da ANU não responde mais. As tabelas vêm da cópia em texto do ObsPy, fixada por commit, e foram validadas contra o TauP e contra chegadas medidas pelo USGS |
 | Estações sismográficas e sismogramas | Serviços FDSN do EarthScope | Uso aberto com citação, até 24 h de uma estação por pedido. Não pode ser usado como fluxo contínuo |
 
 ## Detecção, com base científica
@@ -162,7 +162,7 @@ A identidade foi consolidada em 30/11 (D17 a D19). As etapas 4 e 5 seguem [ident
 | 2. Detecção | Feito em 30/11, à espera da sua revisão: notável, sequência, enxame, fusão e ciclo de vida, rodando sobre o catálogo. Regras em [motor.md](motor.md) | A lista em [revisao/momentos-30-dias.md](revisao/momentos-30-dias.md), e os seis casos de referência passando nos testes |
 | 3. Contexto e texto | Feito em 30/11: lugar, hora e luz local, população, história, placas, escala, relatos e as seis fichas, em `content/fichas` | A página de cada momento em texto, sem globo ainda, em `/momentos`. Fichas em `/fichas` |
 | 4. O globo a serviço do momento | Feito em 30/11: a tela principal lê o motor. Agora com os momentos das últimas 24 horas e o "neste dia"; Momento com voo, eixo fechado, reconstituição e Prancha com o texto real; Arquivo com eixo de décadas, filtros de magnitude e tipo, "neste lugar" e "neste dia" | Navegar pelos momentos reais e pelo arquivo em `/`. A tela antiga segue em `/?shot=...` e `/?bench=...`, para as medições |
-| 5. Reconstituição | Pacote de replay, ondas, estações, réplicas, capítulos, link da cena e imagem de compartilhamento | Abrir um momento pelo link no celular e rever a cena |
+| 5. Reconstituição | Feito em 02/12, em sete passos (D52 a D60, plano em [etapa-5.md](etapa-5.md)): ondas pelo ak135 com a profundidade, a reconstituição em cinco capítulos com controles, o catálogo com a profundidade e a atualização mensal, o pacote com versão, o link da cena, a imagem de compartilhamento e o cartão do momento no HTML | Abrir um momento pelo link no celular e rever a cena |
 | 6. Opcional | Sismograma real, e o motor rodando 24 horas por dia numa VPS por duas semanas para validar a detecção ao vivo | Momentos aparecendo sozinhos, com atraso medido |
 
 ## Riscos

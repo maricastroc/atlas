@@ -1,27 +1,58 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { angularDistance, flightPose, flightSeconds, smallCircle, sunElevationAt, travelSeconds, waveFrontDegrees, type CameraPose } from "../src/index.ts";
+import { AK135 } from "../src/ak135.ts";
+import { angularDistance, flightPose, flightSeconds, joinTables, parseKennettTable, smallCircle, sunElevationAt, travelSeconds, WAVE_MAX_DEGREES, waveFrontDegrees, type CameraPose } from "../src/index.ts";
 
-test("P front reaches 30 degrees at 6 min 12 s", () => {
-  assert.equal(travelSeconds("P", 30), 372);
-  assert.ok(Math.abs(waveFrontDegrees("P", 372)! - 30) < 1e-9);
+const fixture = (name: string) => parseKennettTable(readFileSync(join(import.meta.dirname, "../../../fixtures/ak135", name), "utf8"));
+
+test("the generated table is the Kennett ak135 fixture, row by row", () => {
+  assert.deepEqual(AK135.P, joinTables([fixture("P-shallow.txt"), fixture("P-deep.txt")], 125));
+  assert.deepEqual(AK135.S, joinTables([fixture("S-shallow.txt"), fixture("S-deep.txt")], 125));
 });
 
-test("S front always trails the P front", () => {
-  for (let seconds = 30; seconds <= 800; seconds += 35) {
-    const p = waveFrontDegrees("P", seconds)!;
-    const s = waveFrontDegrees("S", seconds)!;
-    assert.ok(s < p, `${seconds} s`);
+test("matches every published value and TauP between the rows", () => {
+  for (const phase of ["P", "S"] as const) {
+    const table = AK135[phase];
+    table.depths.forEach((depth, row) => {
+      for (let degrees = 0; degrees <= WAVE_MAX_DEGREES; degrees++) {
+        const published = table.seconds[row]![degrees];
+        if (published !== null && published !== undefined) assert.equal(travelSeconds(phase, degrees, depth), published);
+      }
+    });
+  }
+  assert.ok(Math.abs(travelSeconds("P", 35, 10)! - 412.51) < 0.05);
+});
+
+test("a deep quake reaches the surface late and the far stations early", () => {
+  assert.ok(Math.abs(travelSeconds("P", 0, 600)! - 70.07) < 0.01);
+  assert.equal(waveFrontDegrees("P", 60, 600), null);
+  assert.ok(travelSeconds("P", 70, 600)! < travelSeconds("P", 70, 0)! - 55);
+});
+
+test("S front always trails the P front, at any depth", () => {
+  for (const depth of [0, 10, 100, 350, 600]) {
+    for (let seconds = 140; seconds <= 800; seconds += 35) {
+      const p = waveFrontDegrees("P", seconds, depth);
+      const s = waveFrontDegrees("S", seconds, depth);
+      if (p === null) continue;
+      assert.ok(s !== null && s < p, `${depth} km, ${seconds} s`);
+    }
   }
 });
 
-test("travel time and front radius are inverse and increasing", () => {
-  let previous = 0;
-  for (let degrees = 1; degrees <= 95; degrees += 3.5) {
-    const seconds = travelSeconds("S", degrees)!;
-    assert.ok(seconds > previous);
-    previous = seconds;
-    assert.ok(Math.abs(waveFrontDegrees("S", seconds)! - degrees) < 1e-9);
+test("travel time grows with distance and the front radius is its inverse", () => {
+  for (const phase of ["P", "S"] as const) {
+    for (const depth of [0, 15, 42, 120, 300, 480, 700]) {
+      let previous = -1;
+      for (let degrees = 0; degrees <= WAVE_MAX_DEGREES; degrees += 0.1) {
+        const seconds = travelSeconds(phase, degrees, depth)!;
+        assert.ok(seconds > previous, `${phase} ${depth} km ${degrees.toFixed(1)}`);
+        previous = seconds;
+        if (degrees > 0.5) assert.ok(Math.abs(waveFrontDegrees(phase, seconds, depth)! - degrees) < 1e-6);
+      }
+    }
   }
   assert.equal(travelSeconds("P", 120), null);
   assert.equal(waveFrontDegrees("P", 5000), null);
@@ -30,6 +61,16 @@ test("travel time and front radius are inverse and increasing", () => {
 test("wave front circle sits at the requested distance from the epicenter", () => {
   const center: [number, number] = [137.271, 37.4874];
   for (const point of smallCircle(center, 30, 24)) assert.ok(Math.abs(angularDistance(center, point) - 30) < 1e-6);
+});
+
+test("a ring that crosses 180 degrees never jumps across the globe", () => {
+  for (const center of [[178.7, 51.3], [169.6, -19.9], [-179.5, -15.2]] as [number, number][]) {
+    for (const radius of [5, 22.5, 68]) {
+      const ring = smallCircle(center, radius, 360);
+      for (let i = 1; i < ring.length; i++) assert.ok(Math.abs(ring[i]![0] - ring[i - 1]![0]) < 180 && angularDistance(ring[i]!, ring[i - 1]!) < 2, `${center} ${radius}`);
+      for (const point of ring) assert.ok(Math.abs(angularDistance(center, point) - radius) < 1e-6);
+    }
+  }
 });
 
 test("camera flight starts at the origin, ends at the target and rises in between", () => {

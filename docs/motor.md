@@ -19,12 +19,13 @@ Cria as tabelas se faltarem, aplica capturas que ficaram em disco sem chegar ao 
 | Comando | O que faz |
 |---|---|
 | `pnpm engine collect --once` | Busca cada endereço uma vez e sai |
-| `pnpm engine status` | Quantos eventos, revisões e capturas há, a última busca de cada endereço e, no fim, se a coleta está em dia. Com algum endereço atrasado, lista os atrasados e sai com código 1 (D50) |
+| `pnpm engine status` | Quantos eventos, revisões e capturas há, a última busca de cada endereço e, no fim, se a coleta está em dia. Com algum endereço atrasado, lista os atrasados e sai com código 1 (D50). Também diz até quando vai o catálogo histórico, e sai com código 1 se ele tiver mais de 45 dias (D56) |
 | `pnpm engine replay` | Refaz o catálogo só a partir das capturas gravadas, sem banco, e mostra a assinatura. Aceita `--from=AAAA-MM-DD` e `--to=AAAA-MM-DD` |
 | `pnpm engine verify` | Compara o banco com o replay das capturas em três partes: catálogo, lista de capturas e lista de revisões. Sai com erro se alguma for diferente |
 | `pnpm engine rebuild` | Apaga as observações e as reconstrói a partir das capturas gravadas. Os momentos ficam, e a próxima detecção os reconcilia |
 | `pnpm engine serve` | Só serve a leitura, sem coletar |
-| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o primeiro tremor do ao vivo, e grava os momentos do Arquivo com o texto. Leva cerca de 15 s |
+| `pnpm engine archive` | Roda a detecção uma vez sobre o catálogo histórico, até o início do ao vivo, e grava os momentos do Arquivo com o texto. Leva cerca de 15 s |
+| `pnpm engine catalog` | Atualiza o catálogo histórico: baixa de novo do ComCat os anos dos últimos 60 dias, refaz `fixtures/usgs/history.json.gz` até hoje, com a profundidade, e remonta o Arquivo. O coletor faz o mesmo sozinho quando o catálogo passa de 31 dias (D56) |
 | `pnpm engine backfill` | Busca os últimos 30 dias das duas fontes de uma vez, como capturas |
 | `pnpm engine detect` | Roda a detecção sobre o banco, grava o que mudou e mostra os momentos dos últimos 3 dias |
 | `pnpm engine report` | Escreve a lista de 30 dias para revisão, sem gravar nada. Com `--source=fixtures` usa os dados salvos no repositório; com `--out=ARQUIVO` grava em arquivo (caminho absoluto, porque o comando roda dentro de `apps/engine`) |
@@ -98,7 +99,7 @@ De onde vêm os números de contexto:
 
 | Dado | Arquivo | Origem |
 |---|---|---|
-| Raridade e histórico do lugar | `fixtures/usgs/history.json.gz` | 296.933 tremores do catálogo do USGS: 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026. As réplicas saem na carga, pelo mesmo agrupamento dos momentos. Refeito por `node scripts/context-data.ts history` |
+| Raridade e histórico do lugar | `fixtures/usgs/history.json.gz` | 297.022 tremores do catálogo do USGS: 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 até a última atualização mensal, com a profundidade do foco. As réplicas saem na carga, pelo mesmo agrupamento dos momentos. Refeito por `node scripts/context-data.ts history` |
 | Cidades e população | `fixtures/geonames/cities15000.json` | 31.803 cidades com 15 mil habitantes ou mais, do GeoNames (CC BY 4.0), sem bairros, distritos nem lugares abandonados, e sem a entrada 11250625, uma cópia de Arifwala posta no Baluchistão (D45). Refeito por `node scripts/context-data.ts cities` |
 
 ## O texto de cada momento
@@ -126,15 +127,16 @@ A tela principal (`/`) fala com o motor por uma rota do site, `/api/motor`, que 
 
 | Leitura | O que traz |
 |---|---|
-| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50) |
+| `GET /health` | A saúde da coleta: para cada endereço, a última busca bem-sucedida e se está atrasada (mais de três intervalos, no mínimo 15 minutos). Responde 200 com tudo em dia e 503 com algum atraso, para um monitor externo (D50). Inclui a data final do catálogo histórico, atrasado depois de 45 dias (D56) |
 | `GET /now?month=M&day=D` | Tremores de magnitude 2,5 ou mais das últimas 27 horas, já juntando as fontes; os momentos atuais (tremor principal nas últimas 24 horas, ou sequência com tremor nas últimas 48 horas); o resumo das últimas 24 horas exatas (`day`: quantos, quantos de 4,5 ou mais e onde foi o maior); a hora da última busca bem-sucedida no USGS ou no EMSC (`collectedAt`); e o maior momento do Arquivo no dia do calendário de quem pede. Guardado por 30 s |
 | `GET /moments/:id` | O momento com o texto. Ids que começam com `a-` são do Arquivo. Um momento retirado responde com o momento que ficou com os tremores dele, e o campo `replaced` |
+| `GET /moments/:id/replay` | O pacote da reconstituição, no formato 1: o roteiro, as legendas, os tremores observados e a chegada estimada da onda P a cada estação. A versão sai do conteúdo e vai no `ETag`, com resposta 304 quando não mudou. O cache é de um dia no Arquivo, uma hora num momento encerrado e um minuto num momento em andamento (D57) |
 | `GET /archive/points` | Todos os momentos do Arquivo acima de uma magnitude, só com posição, data, tipo e nota. Pode ficar em cache por uma hora, com `etag` pela versão do Arquivo |
 | `GET /archive/list` | Até 12 momentos do Arquivo com título: os maiores, os de um ano, os de um dia do ano ou os de um lugar (300 km) |
 
 Parâmetros que deveriam ser inteiros são truncados (`limit=12.5` vira 12). Parâmetros que não são números, e ids malformados, recebem 400.
 
-O Arquivo vem da tabela `archive_moment`, preenchida por `pnpm engine archive`. São 12.597 momentos, de 1900 até 31/10/2026, quando começa o ao vivo. Todos estão encerrados. Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no identificador, como `a-201103110546-38n142e`.
+O Arquivo vem da tabela `archive_moment`, preenchida por `pnpm engine archive`. São 10.746 momentos, de 1900 até 31/10/2026, quando começa o ao vivo. Todos estão encerrados. Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no identificador, como `a-201103110546-38n142e`.
 
 ## A base de cada coisa
 
@@ -145,8 +147,8 @@ Num momento, a magnitude, o lugar e as contagens são observados. A frequência 
 ## Limites conhecidos
 
 - **Revisões antigas.** O ao vivo só acompanha revisões de tremores dos últimos 60 dias, e uma parada de mais de 7 dias perde as revisões do meio.
-- **Catálogo parado em 28/11/2026.** A raridade e o histórico de tremores posteriores param nessa data até o catálogo ser baixado de novo. Detalhes em [como-funciona.md](como-funciona.md), 4.6.
-- **Réplicas de tremores antigos.** A detecção procura o terremoto anterior no catálogo histórico e nos momentos carregados (67 dias). A partir de 04/01/2027, se o catálogo não for atualizado, um tremor grande entre 28/11/2026 e esses 67 dias fica invisível como pai de réplicas.
+- **Catálogo mensal.** O coletor confere a idade do catálogo a cada hora. Quando ela passa de 31 dias, ele baixa de novo os anos recentes, refaz o catálogo e remonta o Arquivo. Se falhar, tenta de novo depois de 24 horas. Em produção, o arquivo atualizado fica na VPS. No repositório, ele é atualizado a cada publicação (D56).
+- **Réplicas de tremores antigos.** A detecção procura o terremoto anterior no catálogo histórico e nos momentos carregados (67 dias). Com a atualização mensal do catálogo (D56), a vista de 37 dias não passa do fim dele. Se a atualização falhar por mais de 45 dias, o `status` e o `/health` avisam.
 - **Janela sem parâmetros por região.** Um tremor independente que cai na janela de outro maior vira réplica dele, e um tremor disparado longe, como Nias em 2005, também. Detalhes em [como-funciona.md](como-funciona.md), 4.5.
 - **Nomes de cidade como no GeoNames.** Os países saem em português do Brasil. Só cerca de 50 cidades grandes têm o nome brasileiro, numa lista conferida à mão.
 - **Regiões só no ao vivo.** O catálogo histórico não tem nome de lugar, então tremores do Arquivo longe de cidades ficam com o nome do oceano. Regiões novas, fora da tabela de tradução, também. Detalhes em [como-funciona.md](como-funciona.md), 4.8.

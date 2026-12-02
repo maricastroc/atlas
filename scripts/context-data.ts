@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { updateCatalog } from "../apps/engine/src/history-catalog.ts";
 
 const root = join(import.meta.dirname, "..");
 const cache = join(root, "var", "context");
@@ -22,7 +23,6 @@ const downloads: Record<string, string> = {
   "ne_50m_admin_0_countries.geojson": `${NATURAL_EARTH}/ne_50m_admin_0_countries.geojson`,
   "PB2002_steps.json": `${PB2002}/PB2002_steps.json`,
   "PB2002_plates.json": `${PB2002}/PB2002_plates.json`,
-  "m65-1900-1972.csv": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=1900-01-01&endtime=1973-01-01&minmagnitude=6.5&eventtype=earthquake&orderby=time-asc",
 };
 
 async function cached(name: string): Promise<string> {
@@ -125,47 +125,9 @@ async function plates() {
   });
 }
 
-async function yearly(year: number): Promise<string> {
-  const path = join(catalog, `m45-${year}.csv`);
-  if (existsSync(path)) return path;
-  await mkdir(catalog, { recursive: true });
-  const end = year === Number(HISTORY_END.slice(0, 4)) ? HISTORY_END : `${year + 1}-01-01`;
-  const url = `https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&starttime=${year}-01-01&endtime=${end}&minmagnitude=4.5&eventtype=earthquake&orderby=time-asc`;
-  const response = await fetch(url, { headers: { "user-agent": userAgent } });
-  if (response.status !== 200) throw new Error(`m45-${year}.csv: HTTP ${response.status}. Not retrying.`);
-  const body = await response.text();
-  if (body.trim().split("\n").length > 19_990) throw new Error(`m45-${year}.csv: the query limit was reached`);
-  await writeFile(path, body);
-  console.log(`downloaded m45-${year}.csv`);
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  return path;
-}
-
 async function history() {
-  const files = [await cached("m65-1900-1972.csv")];
-  for (let year = 1973; year <= Number(HISTORY_END.slice(0, 4)); year++) files.push(await yearly(year));
-  const rows: number[] = [];
-  for (const file of files) {
-    const lines = (await readFile(file, "utf8")).trim().split("\n");
-    for (const line of lines.slice(1)) {
-      const c = line.split(",");
-      const time = Date.parse(c[0]!);
-      const lat = Number(c[1]);
-      const lon = Number(c[2]);
-      const magnitude = Number(c[4]);
-      if (![time, lat, lon, magnitude].every(Number.isFinite)) continue;
-      rows.push(round(lon, 2), round(lat, 2), round(magnitude, 1), Math.round(time / 60_000));
-    }
-  }
-  await save("fixtures/usgs/history.json.gz", {
-    source: "USGS ComCat: magnitude 6.5 or more from 1900 to 1972, and 4.5 or more from 1973",
-    from: { large: "1900-01-01", all: "1973-01-01" },
-    to: HISTORY_END,
-    columns: ["lon", "lat", "magnitude", "minutesSinceEpoch"],
-    events: rows.length / 4,
-    rows,
-  });
-  console.log(`${rows.length / 4} historical quakes`);
+  const result = await updateCatalog({ fixturesDir: join(root, "fixtures"), cacheDir: catalog, userAgent, to: HISTORY_END, refreshRecent: false, log: console.log });
+  console.log(`${result.events} historical quakes, ${result.withoutDepth} without depth`);
 }
 
 const only = process.argv[2];

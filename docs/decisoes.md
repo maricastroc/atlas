@@ -454,3 +454,120 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** os 49 nomes casam com um momento do Arquivo. No Chrome sem janela, Agora e Arquivo a 60 quadros por segundo.
 - **Detalhes:** [revisao/opcionais.md](revisao/opcionais.md).
 
+## 2026-12-02 · Etapa 5: reconstituição
+
+### D52. Plano da etapa 5 e busca geográfica logo depois
+
+- **Decisão:** o plano em [etapa-5.md](etapa-5.md), com as recomendações aprovadas.
+  - **Primeiro o corte.** O corte entre o Arquivo e o ao vivo é corrigido antes de tudo (passo 5.0).
+  - **Ondas.** Os tempos de percurso vêm das tabelas publicadas do ak135, guardadas como fixture e interpoladas em distância e profundidade. Se a leitura não der certo, o plano B é calcular em TypeScript a partir do modelo. A validação usa as chegadas observadas que o USGS publica.
+  - **Roteiro.** Cinco capítulos, entre 25 e 35 s, com as réplicas comprimindo até 3 dias. O detalhe volta como proposta visual.
+  - **Pacote.** O pacote da reconstituição é servido pelo motor, com versão e cache. Arquivos no R2 só na publicação.
+  - **Imagem de compartilhamento.** Provisoriamente, uma Prancha gerada pelo próprio Next.js. A escolha final vem com capturas.
+  - **Fica de fora.** A página leve no celular só entra se a medição pedir. O sismograma real fica na etapa 6.
+  - **Busca geográfica.** Vem depois da etapa 5 e antes da segunda categoria. Ela busca países, mares e cidades. Um país reúne os momentos que o Atlas já atribui a ele, e o contorno só enquadra a câmera.
+- **Por quê:** a tabela de ondas escrita de memória é a base mais frágil da reconstituição. A cena precisa existir fora da tela para ser linkada e virar imagem. Fechar a primeira categoria sem ampliar o escopo pede nenhuma fonte nova e nenhum serviço novo.
+
+### D53. O ao vivo começa no tremor mais antigo trazido pelos feeds
+
+- **Decisão:** o Arquivo vai até o início do ao vivo. Esse início é o tremor mais antigo que chegou pelos feeds até 31 dias depois de acontecer, que é a janela mais longa deles (`all_month` do USGS e o mês do EMSC). Uma observação vista mais tarde é revisão tardia e não conta.
+- **Por quê:** a consulta de atualização do USGS (D35) traz revisões de tremores de semanas antes. Contadas, elas faziam o início recuar de 31/10 para 06/10, e 17 momentos ficavam fora do Arquivo e do ao vivo ao mesmo tempo.
+- **Como conferir:** o teste de `fromLiveFeed` no motor e `select until from archive_build` depois de `pnpm engine archive`.
+- **Detalhes:** [etapa-5.md](etapa-5.md), passo 5.0.
+
+### D54. Ondas pela tabela do ak135, com a profundidade do foco
+
+- **Decisão:**
+  - **Fonte.** Os tempos de percurso das ondas P e S vêm das tabelas de Kennett para o ak135, guardadas em `fixtures/ak135/`.
+  - **Cálculo.** Interpolação de Hermite na distância e linear na profundidade, de 0 a 98°, para focos de 0 a 700 km.
+  - **Onde vale.** Os anéis da reconstituição e a chegada às estações usam a profundidade do foco.
+  - **Base.** Continua reconstrução aproximada.
+- **Por quê:** a tabela antiga tinha sido escrita de memória, só para a superfície. Contra as chegadas medidas pelo USGS, ela errava a mediana em 15 s num foco a 132 km e em 59,5 s num foco a 598 km. Com o ak135, a mediana fica entre −0,1 e 0,2 s nos três casos, e 97% a 99% das chegadas ficam a até 3 s.
+- **De onde vem a cópia:** o original da ANU não responde mais. A cópia em texto é a dos testes do ObsPy (LGPL), que a usa para conferir o próprio cálculo e o do TauP. Os números são os da tabela publicada.
+- **Detalhes:** ficha 5.6 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.1.
+
+### D55. A reconstituição é um roteiro de cinco capítulos
+
+- **Decisão:**
+  - **Capítulos.** A reconstituição tem cinco: antes, ruptura, a onda, réplicas e depois. Dura 27 s quando há réplicas depois da onda e 19 s quando não há.
+  - **Réplicas.** O capítulo vai até a última réplica, com relógio logarítmico. As recentes aparecem com anel e as antigas em pontilhado.
+  - **A cena.** É uma função do tempo da tela.
+  - **O eixo.** Vira o roteiro: os capítulos ficam marcados, e arrastar leva a cena para aquele ponto.
+  - **O relógio.** Mostra sempre o tempo desde a ruptura, e uma linha de ritmo diz quanto o tempo está acelerado.
+  - **Os controles.** Pausar, continuar, voltar e avançar capítulo, e rever, também pela barra de espaço.
+  - **Arrastar o globo.** Solta só a câmera (O8).
+  - **Movimento reduzido.** Cinco quadros fixos, com corte seco.
+- **Por quê:** a reconstituição contava só os 11 primeiros minutos, sem dizer quanto o tempo estava comprimido. Com os 3 primeiros dias, como se pensou no plano, o capítulo de Sanriku (1933) ficaria vazio. Pela lei de Omori, num relógio logarítmico as réplicas chegam num ritmo quase constante.
+- **Também corrigido:** os traços dos anéis que cruzavam 180° eram desenhados pelo lado longo do globo.
+- **Medido:** 60 quadros por segundo durante a reconstituição, também com os 4.631 tremores de Tōhoku na cena.
+- **Detalhes:** [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e ficha 5.9 em [como-funciona.md](como-funciona.md).
+
+### D56. Catálogo histórico com a profundidade e atualização mensal
+
+- **Decisão:**
+  - **A profundidade.** O catálogo histórico guarda a profundidade do foco que o USGS publica. Os momentos do Arquivo a usam na detecção, no texto e na reconstituição.
+  - **Quando falta.** Nos 47 tremores sem profundidade, a reconstituição diz que calcula as ondas como se o tremor fosse raso.
+  - **A rotina mensal.** O coletor atualiza o catálogo quando ele passa de 31 dias: baixa de novo do ComCat os anos dos últimos 60 dias, refaz o catálogo e remonta o Arquivo. Se falhar, tenta de novo depois de 24 horas.
+  - **Pela mão.** `pnpm engine catalog` faz o mesmo na hora.
+  - **O aviso.** O `status` e o `/health` avisam depois de 45 dias.
+- **Por quê:** com a profundidade presumida zero, o ak135 (D54) não servia ao Arquivo. Um tremor de 631 km tinha a onda adiantada em mais de um minuto. Sem atualização, a busca de 37 dias passaria do fim do catálogo em 04/01/2027.
+- **Efeito:** o Arquivo foi de 12.597 para 10.746 momentos. Saíram 1.850, de magnitude 4,5 a 5,9, que só entravam porque a regra "perto de cidade grande" (D40) media até o epicentro, e não até o foco. Nenhum de 7 ou mais saiu. A lista de revisão de 30 dias não mudou.
+- **Detalhes:** [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [motor.md](motor.md).
+
+### D57. O pacote da reconstituição, formato 1, servido pelo motor
+
+- **Decisão:**
+  - **O pacote.** O motor monta, para cada momento, o pacote da reconstituição: o tremor principal, o roteiro, as legendas, a regra do contador, os tremores observados e a chegada estimada da onda P às estações.
+  - **A versão.** Sai do conteúdo e das versões dos métodos e dos dados.
+  - **A rota.** O pacote é servido em `/moments/:id/replay`, com `ETag`. O cache é de um dia no Arquivo, uma hora num momento encerrado e um minuto num momento em andamento.
+  - **O site.** Toca a cena a partir do pacote.
+  - **A câmera.** Fica fora do pacote.
+  - **Os arquivos no R2** ficam para a publicação, como aprovado na D52.
+- **Por quê:** o link da cena (5.4) e a imagem de compartilhamento (5.5) precisam de uma cena que saia igual sempre. O fim do roteiro passou a vir do último tremor do momento, e não do relógio, para o pacote de um momento encerrado não mudar com o tempo.
+- **Também:** a variante dos primeiros 3 dias, usada só na comparação do 5.2, saiu do código.
+- **Medido:** os quatro momentos de referência saíram iguais byte a byte em duas leituras e depois de reiniciar o motor.
+- **Detalhes:** ficha 5.10 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.3.
+
+### D58. O link guarda o instante desde a ruptura e, se movida, a câmera
+
+- **Decisão:**
+  - **O formato.** `?momento=…&instante=…` abre a reconstituição parada naquele instante, em segundos desde a ruptura. `&camera=…` entra só quando a pessoa moveu o globo.
+  - **Pegar o link.** "Copiar link" fica nos controles, e o endereço da página acompanha a cena parada.
+  - **No celular.** Os botões de capítulo viram só as setas.
+  - **Os rótulos das ondas.** Somem enquanto cobririam o cabeçalho.
+- **Por quê:** o tempo do tremor é o que o link quer guardar. A posição no roteiro mudaria se o roteiro mudasse de duração. Com a cena como função do tempo (D55), abrir o link é só achar o ponto do roteiro.
+- **Medido:** o link copiado e aberto de novo voltou ao mesmo instante. No celular, os controles cabem numa linha. Agora, Arquivo e reconstituição seguem a 60 quadros por segundo.
+- **Detalhes:** [revisao/etapa-5-link.md](revisao/etapa-5-link.md) e ficha 5.11 em [como-funciona.md](como-funciona.md).
+
+### D59. A imagem de compartilhamento é uma Prancha gerada pelo Next.js
+
+- **Decisão:**
+  - **A imagem.** Cada momento tem uma imagem de 1200 × 630 em `/imagem/:id`, desenhada no servidor pelo gerador do próprio Next.js a partir do pacote da reconstituição.
+  - **O mapa.** Um disco de 28° em volta do epicentro, com as cores da Prancha.
+  - **O instante.** Com `?instante=`, a imagem mostra aquele ponto da reconstituição.
+  - **As etiquetas.** A página do momento leva as etiquetas Open Graph e o cartão grande do Twitter/X.
+  - **Os recursos.** O mapa vem do Natural Earth simplificado, e as fontes da identidade, em TTF.
+  - **A fotografia do globo real** fica como possibilidade para depois da publicação.
+- **Por quê:**
+  - **Sem dependência nova:** o gerador já vem no Next 16, e não há Chrome na VPS nem ladrilhos da NASA na hora de gerar.
+  - **Igual sempre:** a imagem sai igual byte a byte, como o pacote.
+  - **Identidade:** a Prancha é a página do Atlas (D19).
+  - **Legibilidade:** o disco de 28° deixa a região do tremor legível numa prévia de 400 px.
+- **Medido:** de 0,05 a 0,6 s por imagem. Igual byte a byte no desenvolvimento e no build de produção.
+- **Detalhes:** [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md) e ficha 5.12 em [como-funciona.md](como-funciona.md).
+
+### D60. O cartão do momento vem pronto no HTML
+
+- **Decisão:**
+  - **O cartão no HTML.** Com `?momento=` no endereço, o servidor manda o cartão do momento já preenchido: a linha de cima, com a data por extenso, o título, a abertura e os números. No lugar dos botões, ele diz "O globo está carregando.".
+  - **A troca.** Quando o globo fica pronto, o cartão interativo aparece no mesmo lugar, e o provisório some.
+  - **Link com instante.** O pacote da reconstituição é pedido junto com o globo, e a cena vai direto ao instante, sem o voo de abertura.
+  - **O globo continua carregando por trás.** A alternativa de esperar um toque para carregá-lo fica para a publicação, se o custo de dados pedir.
+- **Por quê:** o critério, fixado antes de medir, era o texto legível em até 3 s. Num celular com 4G lento, a interface ficava invisível até o globo carregar: a tela preta durava 9 s, e o título só aparecia entre 9,1 e 12,6 s.
+- **Medido no mesmo perfil:**
+  - a primeira pintura com conteúdo e o título do momento em 1,1 s;
+  - a cena de um link com instante em 13,2 s, contra 21,4 s;
+  - o globo segue pronto em cerca de 9 s;
+  - Agora, Arquivo e a reconstituição a 60 quadros por segundo.
+- **Detalhes:** [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).
+

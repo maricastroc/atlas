@@ -30,7 +30,7 @@ Os processos entram neste documento um de cada vez. Cada processo revisto ganha 
   [9] API do motor (127.0.0.1:4310)  ──►  proxy do Next  ──►  tela
 
   Catálogo histórico do USGS (1900 a 31/10/2026) ──► [4] a [8] com o mesmo código
-                                                ──► Arquivo (12.597 momentos)
+                                                ──► Arquivo (10.746 momentos)
   GeoNames, Natural Earth, PB2002               ──► [6] e [8], baixados uma vez
   CelesTrak, Black Marble, GIBS                 ──► só a imagem do globo
 ```
@@ -44,13 +44,14 @@ Tudo entre [2] e [8] é código puro, sem relógio, rede ou banco. Recebe dados 
 | USGS, feeds `all_hour` e `all_day` | Tremores do mundo todo: hora, posição, profundidade, magnitude, revisão, relatos de quem sentiu, alerta PAGER, significância, indicador de tsunami | Busca a cada 1 e 15 min | `var/captures/` e tabela `observation` | Observado |
 | USGS, consulta FDSN `updated` | Todo tremor de magnitude 2 ou mais dos últimos 60 dias que o USGS revisou ou apagou desde a última busca | Busca a cada hora | Idem | Observado |
 | EMSC, serviço FDSN | Tremores reunidos pelo centro europeu, muitos de redes locais, com a região Flinn-Engdahl | Busca a cada 1 min (última hora) e 15 min (último dia) | Idem | Observado |
-| Catálogo histórico do USGS (ComCat) | Tremores de magnitude 6,5 ou mais de 1900 a 1972, e de 4,5 ou mais de 1973 a 28/11/2026 | Baixado uma vez pelos scripts | `fixtures/usgs/history.json.gz` | Observado |
+| Catálogo histórico do USGS (ComCat) | Tremores de magnitude 6,5 ou mais de 1900 a 1972, e de 4,5 ou mais de 1973 até a última atualização, com a profundidade do foco | Atualizado todo mês pelo coletor, ou por `pnpm engine catalog` (D56) | `fixtures/usgs/history.json.gz` | Observado |
 | GeoNames `cities15000` | Cidades com 15 mil habitantes ou mais: posição, população, fuso, estado. Sem bairros nem lugares abandonados, e sem uma cópia de Arifwala posta no Baluchistão (D45) | Baixado uma vez | `fixtures/geonames/cities15000.json` | Observado |
 | Natural Earth 5.1.2 | Mares e oceanos com nome, e contorno dos países | Baixado uma vez | `fixtures/naturalearth/` | Observado |
 | PB2002 (Bird, 2003) | Fronteiras entre placas e o tipo de cada trecho | Baixado uma vez, versão fixada por commit | `fixtures/pb2002/plates.json.gz` | Observado (modelo publicado) |
 | CelesTrak | Elementos orbitais da Estação Espacial (formato OMM) | Baixado uma vez | `apps/web/public/fixtures/iss-25544.omm.json` | Observado |
 | NASA Black Marble 2016 | Luzes das cidades à noite | Baixado uma vez | `apps/web/public/fixtures/black-marble-*` | Observado |
 | NASA GIBS, Blue Marble | Imagem de dia com relevo e batimetria | Direto do GIBS pelo navegador | Não fica no projeto (pendente: cópia no R2) | Composição, declarada |
+| Tabelas de Kennett para o ak135 (1995) | Tempo da primeira chegada das ondas P e S, de 0 a 125°, para focos de 0 a 700 km | Baixadas uma vez, na cópia em texto do ObsPy fixada por commit | `fixtures/ak135/` | Observado (modelo publicado) |
 | EarthScope | Lista de estações sismológicas em 01/01/2024 | Baixado uma vez | `apps/web/public/fixtures/stations-2024-01-01.txt` | Observado |
 | ICU no Node e no navegador | Nomes de países em português e fusos horários históricos (tzdb) | Vem com o runtime, Node fixado em `.nvmrc` | Não há arquivo | Referência |
 
@@ -71,7 +72,7 @@ Tudo nesta tabela é calculado pelo Atlas, de forma determinística, a partir da
 | Destaque e pontuação | Calculado | `packages/domain/src/detect.ts` | Revisto no processo 2.3 (4.7) |
 | Lugar e distâncias | Calculado | `describe/place.ts`, `regions.ts`, `geodata.ts` | Revisto no processo 2.4 (4.8) |
 | Contexto de placas, só tremores rasos | Calculado | `describe/plates.ts` | Revisto no processo 2.5 (4.9) |
-| Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts` | Etapa 5 (5.6) |
+| Frente das ondas P e S | Reconstrução aproximada | `packages/core/src/waves.ts`, `traveltimes.ts` | Revisto na etapa 5 (5.6) |
 | Posição da Estação Espacial | Calculado | `packages/core/src/orbit.ts` | Sem mudança (5.7) |
 | Arquivo | Calculado | `apps/engine/src/archive.ts` | Revisto na onda 1 (5.8) |
 
@@ -364,7 +365,7 @@ Nada de novo foi carregado: a busca usa o catálogo e o agrupamento que o proces
 - No banco local, os três momentos que saíram foram retirados, e a segunda rodada da detecção não grava nada.
 
 Limites da correção:
-- O catálogo termina em 28/11/2026. A partir de 04/01/2027, a vista de 37 dias passa do fim do catálogo, e um tremor grande entre os dois só é visto se estiver num momento carregado, o que vale para os últimos 67 dias. Atualizar o catálogo resolve, e é o mesmo passo manual da ficha 4.6.
+- O catálogo é atualizado todo mês (D56). Se a atualização falhar por mais de 45 dias, a vista de 37 dias passa do fim do catálogo, e um tremor grande entre os dois só é visto se estiver num momento carregado, o que vale para os últimos 67 dias. Atualizar o catálogo resolve, e é o mesmo passo manual da ficha 4.6.
 - A profundidade continua fora, como no resto desta ficha. Yelizovo, a 191 km de profundidade, sai como réplica do 8,8, que foi raso, a 202 km dali.
 
 Testes (`packages/domain/test/detect.test.ts`): o 8,8 da Kamchatka é o pai de Yelizovo, que fica por ser forte e com raridade zero; Tsunagi fica pela gente perto; nenhuma réplica herdada é sequência ou rara, e todo pai é anterior à vista; Ruteng, Panamá e Puerto Madero saem, sem deixar tremor em outro momento; o principal de um momento congelado também serve de pai; sem pai anterior à vista, Ruteng volta a ser sequência. Os testes de contagem e de identidade do processo 2.1 rodam sem pai, para medir só o que testam.
@@ -377,7 +378,7 @@ Revisto no processo 2.2 da onda 2, em 01/12/2026.
 
 **A pergunta.** Um tremor deste tamanho é comum ou raro neste lugar? A resposta entra na pontuação, que decide o destaque, e na frase de histórico do texto. Antes eram duas contas sobre o mesmo catálogo, e elas se contradiziam. Tual, M6,6, saía "raro ali, um a cada 9,7 anos", e o texto do mesmo momento podia dizer que um 6,7 tinha atingido a área em julho de 2025.
 
-**Os dados.** O catálogo histórico do USGS (`fixtures/usgs/history.json.gz`): magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 a 28/11/2026. A grade de frequência separada (`seismicity-m45-1973-2026.json`) saiu. Era o mesmo catálogo contado de outro jeito: num raio de 200 km, com faixas de magnitude, extrapolação e uma suposição fixa quando não havia nenhum tremor.
+**Os dados.** O catálogo histórico do USGS (`fixtures/usgs/history.json.gz`): magnitude 6,5 ou mais de 1900 a 1972, e 4,5 ou mais de 1973 até a última atualização mensal. A grade de frequência separada (`seismicity-m45-1973-2026.json`) saiu. Era o mesmo catálogo contado de outro jeito: num raio de 200 km, com faixas de magnitude, extrapolação e uma suposição fixa quando não havia nenhum tremor.
 
 **O método.** Uma busca só, que serve à pontuação, ao texto e à lista de revisão:
 1. as réplicas saem do catálogo pelo mesmo agrupamento dos momentos (4.5), e cada sequência conta uma vez, pelo tremor principal;
@@ -414,7 +415,7 @@ Exemplo de frase, Noto, 01/01/2024, M7,5: "Desde 1900, o catálogo do USGS tem u
 | Fim da busca | Uma hora antes do primeiro tremor do momento | Nada do próprio momento entra na conta |
 
 **Os limites.**
-- O catálogo termina em 28/11/2026. Para tremores posteriores, a busca para ali. Atualizar o catálogo é um passo manual (`node scripts/context-data.ts history`), e muda o resumo dos dados, o que faz o motor gerar os textos de novo.
+- O catálogo vai até a última atualização mensal (D56). Para tremores posteriores, a busca para ali. A atualização muda o resumo dos dados, o que faz o motor gerar os textos de novo.
 - Só o principal conta. Se um tremor maior fica fora do raio e as réplicas dele caem dentro, nenhuma entra. Por isso a frase diz "sem contar réplicas".
 - No Arquivo, o agrupamento usa o catálogo inteiro. Um tremor pode deixar de contar por ter vindo até 14 dias antes de um maior, uma informação que não existia na época.
 - Gutenberg e Richter com b = 1 é uma média mundial. Onde o b local é outro, a taxa abaixo de 4,5 erra para um lado ou para o outro.
@@ -653,7 +654,7 @@ Exemplo, Ürümqi, 22/11/2026, M5,0. A fronteira mais próxima do PB2002 fica a 
 - **Placas pequenas na China.** As fronteiras da placa do Yangtzé são do modelo, numa região de deformação espalhada. Os tremores de Xunchang e Weining saem "numa fenda", e a deformação ali é de compressão e deslizamento.
 - **Arquivo sem profundidade.** O catálogo histórico não traz a profundidade, então nenhum momento do Arquivo tem frase de placas. Isso já era assim desde a onda 1.
 - **Intermediários e profundos sem explicação.** Abaixo de 70 km, o texto diz só a classe de profundidade. A explicação pela placa que afunda fica para a ficha "Profundidade".
-- **A atividade usa o catálogo inteiro,** até 28/11/2026, porque o interior é uma propriedade do lugar, e não do momento.
+- **A atividade usa o catálogo inteiro,** até a última atualização, porque o interior é uma propriedade do lugar, e não do momento.
 - **Mudança de nome.** A dorsal agora "forma crosta nova", e não "fundo de mar novo", porque na Islândia a dorsal está em terra.
 
 **A validação.**
@@ -772,7 +773,61 @@ Revisto no processo 2.5. Ver 4.9.
 
 ### 5.6 Ondas P e S na reconstituição
 
-`waveFrontDegrees` (`packages/core/src/waves.ts`) interpola uma tabela de tempos de percurso das ondas P e S para uma fonte na superfície. A tabela foi escrita de memória a partir do iasp91 e está marcada como aproximada. A profundidade não é considerada. A origem de uma tabela citável é decisão da etapa 5 (R11). As duas legendas erradas da reconstituição foram corrigidas na onda 1. As estações que acendem são as das redes IU, II, IC e G em 2024. A chegada da onda a cada uma é estimada pela mesma tabela, e o cartão diz isso: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas" (D44). Dois defeitos visuais precisam ser resolvidos antes da publicação: os anéis da onda às vezes aparecem quebrados, e há a emenda escura em 180° (D36).
+Revisto no passo 5.1 da etapa 5, em 02/12/2026 (D54).
+
+**A pergunta.** Quando a onda de um terremoto chega a cada ponto da Terra? É o que a reconstituição desenha: dois anéis que crescem sobre o globo, e as estações que acendem quando a onda P chega. Antes, a tabela tinha sido escrita de memória, só para focos na superfície. Num tremor a 600 km, a onda P chegava às estações distantes um minuto antes do que a tela mostrava.
+
+**Os dados.** As tabelas de tempos de percurso do modelo ak135 (Kennett, Engdahl e Buland, 1995).
+- **O que trazem:** o tempo da primeira chegada das ondas P e S, de 0 a 125° de distância, para 17 profundidades do foco, de 0 a 700 km.
+- **A vagarosidade:** para cada ponto, quantos segundos o tempo cresce por grau.
+- **De onde vêm:** o original, em PostScript num servidor da Universidade Nacional da Austrália, não responde mais. A cópia em texto é a que o ObsPy usa para testar os próprios cálculos, os dele e os do TauP. A versão está fixada por commit, em `fixtures/ak135/`.
+
+**O método.** O tempo em qualquer distância e profundidade sai das quatro entradas vizinhas da tabela.
+- **Na distância:** interpolação de Hermite, que usa o tempo e a vagarosidade das duas linhas vizinhas.
+- **Na profundidade:** interpolação linear entre as duas profundidades vizinhas.
+- **O anel:** fica na distância em que o tempo calculado é igual ao tempo da cena. Antes de a onda chegar à superfície, não há anel. Num foco a 600 km, a onda P leva 70 s e a S, 127 s.
+- **Sem profundidade informada,** a conta usa a superfície, e a legenda da ruptura diz isso: "O catálogo não registra a profundidade, então as ondas são calculadas como se o tremor fosse raso." No Arquivo, são 41 momentos, todos anteriores a 1975.
+
+**Os parâmetros.**
+
+| Parâmetro | Valor | Por quê |
+|---|---|---|
+| Distância máxima | 98° | A partir de uns 99°, as ondas contornam o núcleo e enfraquecem, e a vagarosidade fica constante. Até 98°, P e S são ondas diretas |
+| Profundidades | 0 a 700 km, em 17 linhas | As da tabela publicada |
+| Lacuna da onda S | De 26° a 49°, para focos de 300 a 700 km | A tabela publicada não tem essas linhas. A interpolação atravessa a lacuna usando a vagarosidade das pontas |
+| Base | Reconstrução aproximada | É um modelo médio da Terra. Ele não inclui o achatamento da Terra nem a altitude das estações, que mudam o tempo em cerca de 1 s |
+
+**Os limites.**
+- **Só a primeira chegada de cada onda.** Fases refletidas e ondas que passam pelo núcleo ficam fora.
+- **Perto de um foco raso,** no primeiro grau, a interpolação pode errar em cerca de 1 s.
+- **As legendas** ainda seguem o tempo de um tremor raso. Num foco profundo, a frase sobre a onda P aparece antes de a onda chegar à superfície. Elas são refeitas no passo 5.2.
+
+**A validação.**
+- **Contra a tabela publicada:** cada valor é reproduzido exatamente.
+- **Contra o TauP, fora das linhas:** P a 35° de um foco a 10 km dá 412,52 s, contra 412,51 s.
+- **Erro da interpolação:** medido tirando metade das linhas. Com o dobro do espaçamento, fica em até 1,7 s na profundidade e em até 1 s na distância depois de 3°. No espaçamento real, fica abaixo disso.
+- **A lacuna da onda S:** simulada numa profundidade que tem essas linhas, o erro fica em até 0,5 s.
+- **Contra chegadas medidas pelo USGS:** três tremores escolhidos antes da medição, o maior raso, o maior intermediário e o maior profundo do mês de teste. Resíduo é o tempo observado menos o calculado.
+
+| Tremor | Chegadas de P | ak135: mediana | ak135: até 3 s | Tabela antiga: mediana | Tabela antiga: até 3 s |
+|---|---|---|---|---|---|
+| Mar de Bering, foco a 10 km | 87 | −0,1 s | 97% | −1,6 s | 78% |
+| Timor, foco a 132 km | 107 | 0,2 s | 99% | −15,2 s | 1% |
+| Vanuatu, foco a 598 km | 169 | 0,1 s | 99% | −59,5 s | 0% |
+
+- **O cálculo do próprio USGS** fica no mesmo nível: 97%, 99% e 99% das chegadas a até 3 s.
+- **Ondas S:** o USGS quase não publica chegadas de S. Há uma só, em Timor, a 2,4 s.
+
+![Vanuatu, foco a 598 km, 1 min 32 s depois da ruptura: a onda S ainda não chegou à superfície](revisao/capturas-etapa-5/ondas/comparar-vanuatu-90s.jpg)
+
+![Vanuatu, 10 min depois: a onda P chega a 45 estações, e não a 33](revisao/capturas-etapa-5/ondas/comparar-vanuatu-600s.jpg)
+
+**Como conferir.**
+- `pnpm --filter @atlas/core test` confere a tabela linha a linha, o valor do TauP e as frentes.
+- `node scripts/travel-times.ts` refaz `packages/core/src/ak135.ts` a partir das fixtures.
+- `node scripts/travel-times.ts --check` refaz a comparação com as chegadas do USGS.
+
+**As estações.** São as das redes IU, II, IC e G em 2024. A chegada a cada uma vem da mesma tabela, com a profundidade do foco, e o cartão diz que é estimativa: "Pela estimativa, a onda P já chegou a 3 das 164 estações sismológicas" (D44).
 
 ### 5.7 Estação Espacial
 
@@ -780,7 +835,133 @@ Revisto no processo 2.5. Ver 4.9.
 
 ### 5.8 Arquivo
 
-`pnpm engine archive` roda a detecção sobre o catálogo histórico até o primeiro tremor do ao vivo (31/10/2026). São 12.597 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5.
+`pnpm engine archive` roda a detecção sobre o catálogo histórico até o início do ao vivo (31/10/2026). O início do ao vivo é o tremor mais antigo que chegou pelos feeds até 31 dias depois de acontecer, a janela mais longa deles. Revisões tardias de tremores antigos, trazidas pela consulta de atualização, ficam fora dessa conta e não encurtam o Arquivo (D53). São 10.746 momentos, todos encerrados, com o texto gerado e gravado na hora. O identificador é a data em UTC (`a-AAAAMMDDHHMM`). Quando dois momentos caem no mesmo minuto, todos os desse minuto ganham a posição no nome (`-38n142e`), então o identificador não depende da ordem. Antes de 1973 só existem tremores de 6,5 ou mais, e o texto conta as réplicas a partir daí. Depois, a partir de 4,5. Desde a D56, cada tremor do Arquivo tem a profundidade do foco, que o catálogo do USGS publica para todos, menos 47 anteriores a 1975. Com a profundidade, a regra "perto de cidade grande", que mede a distância até o foco (D40), passou a valer também no Arquivo: saíram 1.850 momentos de magnitude 4,5 a 5,9 que só entravam por ela, porque o foco estava a dezenas ou centenas de quilômetros abaixo da cidade. Nenhum momento de 7 ou mais saiu.
+
+### 5.9 Roteiro da reconstituição
+
+Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55). Proposta e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md).
+
+**A pergunta.** Como mostrar, em menos de meio minuto, um acontecimento que dura de segundos a anos, sem esconder quanto o tempo foi comprimido?
+
+**O método.** A reconstituição é um roteiro de capítulos. Cada capítulo liga um trecho do tempo da tela a um trecho do tempo do tremor, com o seu próprio ritmo. A cena inteira é uma função do tempo da tela: o relógio, os anéis, as estações acesas, as réplicas, a câmera e a legenda saem do ponto do roteiro. Por isso dá para pausar, voltar, avançar e arrastar o eixo sem que nada se perca.
+
+| Capítulo | Tela | Tempo do tremor | Ritmo |
+|---|---|---|---|
+| Antes | 3 s | 45 s antes da ruptura | Constante, 15 vezes |
+| Ruptura | 3 s | Até 12 s depois, ou até 6 s depois de a onda P chegar à superfície | Constante |
+| A onda | 11 s | Até a onda P chegar a 98° | Acelera de forma contínua, de cerca de 15 para 130 vezes |
+| Réplicas | 8 s | Até a última réplica, quando há réplicas depois da onda | Logarítmico: cada década de tempo ganha o mesmo tempo de tela |
+| Depois | 2 s | Parado no fim | Parado |
+
+**Por que logarítmico.** Pela lei de Omori, o número de réplicas cai mais ou menos com o inverso do tempo. Num relógio logarítmico, elas chegam num ritmo quase constante. Com os primeiros 3 dias, como se pensou antes, o capítulo de Sanriku (1933) ficaria vazio, e o de Tōhoku mostraria 990 das 4.574 réplicas.
+
+**O que diz quanto o tempo foi comprimido.**
+- **O relógio grande** mostra sempre o tempo desde a ruptura, como "T + 00:05:03" ou "T + 21 meses". A data e a hora exatas continuam no relógio do canto.
+- **A linha de ritmo,** logo abaixo, diz a velocidade de cada trecho: "Tempo 15 vezes mais rápido" ou "Cada segundo aqui vale 5 dias".
+- **A legenda das réplicas** explica por que o relógio acelera.
+
+**As réplicas na tela.** As que chegaram nos últimos 0,3 s de tela aparecem com o anel do tremor. As antigas ficam como um ponto pequeno e fraco, e o pontilhado desenha a zona de ruptura. O contador observado usa a mesma regra do texto e termina no mesmo número.
+
+**Os controles.**
+- **O botão principal** alterna entre Pausar, Continuar e Rever.
+- **Anterior e Próximo** saltam de capítulo.
+- **A barra de espaço** pausa e continua.
+- **Arrastar o eixo** leva a cena para aquele ponto.
+- **Arrastar o globo** solta a câmera, que fica onde a pessoa deixou, e a cena continua (O8).
+- **Com movimento reduzido,** a reconstituição vira cinco quadros fixos de 3,5 s, com corte seco.
+
+**Os limites.**
+- **A duração da ruptura** não é calculada: o capítulo marca o começo, sem dizer quanto durou.
+- **No celular,** o nome "ruptura" some do eixo, porque o capítulo é curto demais para o rótulo.
+- **As luzes da noite** são as de 2016, também nos tremores antigos.
+
+**A validação.**
+- **Testes:** o roteiro, o tempo, as legendas, o contador e os anéis perto de 180°.
+- **No Chrome sem janela,** com o build de produção, a reconstituição roda a 60 quadros por segundo, inclusive no capítulo das réplicas de Tōhoku, com 4.631 tremores na cena.
+
+### 5.10 Pacote da reconstituição
+
+Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57).
+
+**A pergunta.** Como fazer a mesma cena sair igual hoje, amanhã e em qualquer aparelho, para poder ser linkada e virar imagem?
+
+**O método.** O motor monta, para cada momento, um pacote com tudo o que a cena precisa e que não depende da tela.
+- **O tremor principal:** hora, posição, profundidade e magnitude.
+- **O roteiro:** os capítulos, com o começo, o fim e o ritmo de cada um (5.9).
+- **As legendas:** cada uma com o ponto do roteiro em que começa.
+- **A regra do contador de réplicas:** a mesma magnitude mínima do texto.
+- **Os tremores do momento:** com a base observada.
+- **As estações:** com a chegada estimada da onda P, pela tabela do ak135 e com a profundidade do foco, com a base de reconstrução aproximada.
+- **As versões:** dos métodos e dos dados, as mesmas da descrição gravada.
+
+A câmera fica fora do pacote, porque depende do tamanho da tela.
+
+**Como funciona.**
+- **O fim do roteiro** vem do último tremor do momento, e não do relógio do computador. Por isso o pacote de um momento encerrado não muda com o tempo.
+- **A versão** é um resumo do conteúdo e das versões dos métodos e dos dados. Muda quando algo muda: uma réplica nova num momento em andamento, um método novo ou o catálogo atualizado.
+- **O site** pede o pacote em `/moments/:id/replay` e toca a cena a partir dele.
+
+**Os limites.**
+- **O pacote de Tōhoku** tem 473 KB sem compressão, por causa dos 4.631 tremores. Em produção, a resposta sai comprimida.
+- **No Arquivo,** o pacote é montado a cada pedido, e o cache de um dia evita repetir o trabalho.
+
+**A validação.**
+- **Testes:** o pacote não depende da ordem dos tremores e termina no último deles. Ele dá as mesmas legendas que a cena e declara as bases. A versão muda quando o método do texto muda.
+- **Nos quatro momentos de referência,** o pacote saiu igual byte a byte em duas leituras e depois de reiniciar o motor.
+
+### 5.11 Link da cena
+
+Feito no passo 5.4 da etapa 5, em 02/12/2026 (D58). Proposta e capturas em [revisao/etapa-5-link.md](revisao/etapa-5-link.md).
+
+**A pergunta.** Como mandar para alguém o instante exato de uma reconstituição, e não só o momento?
+
+**O formato.** `?momento=a-201103110546&instante=300&camera=142.37,38.30,4200,-18,50`.
+- **`instante`:** os segundos desde a ruptura, inteiros, também negativos. É o tempo do tremor, e não a posição no roteiro, para o link continuar valendo se o roteiro mudar de duração.
+- **`camera`:** só aparece quando a pessoa arrastou o globo. Leva longitude, latitude, distância em quilômetros, rumo e inclinação.
+- **Valores inválidos** são ignorados.
+
+**Como funciona.**
+- **O código:** a leitura e a escrita do link ficam em `packages/core/src/link.ts`, e servem a qualquer categoria.
+- **Ao abrir o link,** a reconstituição para naquele instante, porque a cena é uma função do tempo (5.9): basta achar o ponto do roteiro.
+- **"Copiar link"** copia o endereço da cena. O endereço da página também acompanha a cena parada, sem criar entradas no histórico.
+
+**Os limites.**
+- **Só o instante e a câmera:** o link não guarda o tamanho da tela. A mesma câmera pode enquadrar um pouco diferente num celular.
+- **Um momento em andamento** pode ganhar réplicas depois. O link abre o mesmo instante, mas o contador e o fim do roteiro podem ter mudado.
+
+**A validação.**
+- **Testes:** ida e volta do link, os parâmetros antigos que somem e os valores inválidos.
+- **No Chrome sem janela:**
+  - abertos em T − 20 s, T + 5 min, T + 10 min com câmera e T + 15 dias;
+  - copiado e aberto de novo, o link voltou a T + 00:12:59.
+
+### 5.12 Imagem de compartilhamento
+
+Feito no passo 5.5 da etapa 5, em 02/12/2026 (D59). Proposta e capturas em [revisao/etapa-5-imagem.md](revisao/etapa-5-imagem.md).
+
+**A pergunta.** O que aparece quando alguém cola o link de um momento numa conversa?
+
+**O método.** Uma Prancha de 1200 × 630, desenhada no servidor pelo gerador de imagens do próprio Next.js, a partir do momento e do pacote da reconstituição (5.10).
+- **À esquerda,** um disco do globo de 28° em volta do epicentro, nas cores da Prancha, com o epicentro e as réplicas já ocorridas.
+- **À direita,** a linha de cima, o título, a abertura, a magnitude e a profundidade.
+- **No rodapé,** as fontes: o USGS, o Natural Earth e, com anéis, o ak135.
+- **Com `instante` no link,** os anéis das ondas, o relógio e a legenda daquele ponto.
+- **A página** `/?momento=…` tem as etiquetas Open Graph e o cartão grande do Twitter/X apontando para a imagem.
+
+**Os dados.**
+- **O mapa:** o Natural Earth do projeto, simplificado em 0,08° por `scripts/land.ts` (`apps/web/src/identity/land.json`, 277 KB, só no servidor).
+- **A projeção:** a do globo, com o recorte feito na esfera, para nada do lado de trás aparecer.
+- **As fontes:** as três da identidade, em TTF estático (`apps/web/src/identity/fonts/og/`, via `scripts/fixtures.ts`), porque o gerador não lê WOFF2.
+
+**Os limites.**
+- **O mapa é um esquema:** ilhas muito pequenas somem.
+- **Nos tremores rasos,** os anéis só cabem no disco nos primeiros 6 minutos.
+- **Os aplicativos de mensagem** só leem endereços públicos. A conferência neles fica para a publicação.
+
+**A validação.**
+- **Mesma imagem:** o mesmo pedido gera a mesma imagem byte a byte, no desenvolvimento e no build de produção.
+- **Um leitor de cartões local,** montado só com as etiquetas da página, mostrou as três prévias certas.
+- **Testes:** a projeção e o recorte do mapa.
 
 ## 6. Adiado
 
@@ -820,7 +1001,7 @@ O método sismológico inteiro é código do Atlas. Foi uma escolha: cada regra 
 4. **Texto.** Na mesma rodada, `describeWith` gera o texto de cada momento ativo e o grava na coluna `description` com as versões (`migrations/0004_descriptions.sql`).
 5. **API.** `http.ts` lê o texto gravado e responde `/now` (tremores das últimas 27 horas, momentos do dia e o "neste dia" do calendário de quem pede), `/moments`, `/moments/:id`, `/archive/points` e `/archive/list`.
 6. **Proxy.** O site não fala direto com o motor: `apps/web/src/app/api/motor/[...path]/route.ts` repassa só as rotas permitidas, com a chave `ENGINE_SECRET` quando ela existe.
-7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`vigilia/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). No fim da Prancha, "Antes, nesta área" lista os maiores do Arquivo num raio de 300 km, anteriores ao momento (`/archive/list?mode=place&before=`). Folhear guarda o percurso, que "Prancha anterior" e o voltar do navegador desfazem. As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
+7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`vigilia/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). Com `?momento=` no endereço, o servidor manda o cartão do momento já preenchido no HTML, para o texto aparecer antes do globo (D60). No fim da Prancha, "Antes, nesta área" lista os maiores do Arquivo num raio de 300 km, anteriores ao momento (`/archive/list?mode=place&before=`). Folhear guarda o percurso, que "Prancha anterior" e o voltar do navegador desfazem. As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
 
 ## 9. Reprodutibilidade
 

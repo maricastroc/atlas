@@ -1,12 +1,15 @@
 import type { LonLat } from "@atlas/core";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { describePlace, fuseObservations, RULES, SOURCES, wherePhrase, type Moment, type MomentPage, type NowDay } from "@atlas/domain";
+import { describePlace, fuseObservations, replayPackage, RULES, SOURCES, wherePhrase, type Moment, type MomentPage, type NowDay } from "@atlas/domain";
 import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
 import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
 import { config } from "./config.ts";
 import { collectionHealth } from "./health.ts";
-import { loadContextData, pageEvents, summarize, type ContextData } from "./detection.ts";
+import { catalogLate, catalogTo } from "./history-catalog.ts";
+import { canonical, loadContextData, pageEvents, summarize, type ContextData } from "./detection.ts";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -68,7 +71,32 @@ export function archiveQuery(query: URLSearchParams): ArchiveQuery {
   return { mode: "top", minMagnitude, limit, kind };
 }
 
+export function parseStations(text: string): { code: string; position: LonLat }[] {
+  const seen = new Set<string>();
+  const stations: { code: string; position: LonLat }[] = [];
+  for (const line of text.split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+    const [, code, lat, lon] = line.split("|");
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    stations.push({ code, position: [Number(lon), Number(lat)] });
+  }
+  return stations;
+}
+
+export const REPLAY_CACHE = { archive: "public, max-age=86400", closed: "public, max-age=3600", ongoing: "public, max-age=60" };
+
+export function replayBody(page: MomentPage, stations: readonly { code: string; position: LonLat }[]) {
+  const replay = replayPackage(page, stations);
+  const made = (page.description as { made?: unknown }).made ?? null;
+  const version = createHash("sha256").update(canonical({ replay, made })).digest("hex").slice(0, 16);
+  return { version, made, ...replay };
+}
+
 export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
+  let catalogRead: { at: number; to: number | null } = { at: 0, to: null };
+  let stations: Promise<{ code: string; position: LonLat }[]> | null = null;
+  const stationList = () => (stations ??= readFile(join(config.fixturesDir, "earthscope", "stations-2024-01-01.txt"), "utf8").then(parseStations));
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
   const places = () => (context ??= loadContextData(config.fixturesDir));
@@ -126,7 +154,7 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
     const url = new URL(request.url ?? "/", "http://localhost");
     const query = url.searchParams;
     const now = Date.now();
-    const single = /^\/moments\/([^/]+)$/.exec(url.pathname);
+    const single = /^\/moments\/([^/]+)(\/replay)?$/.exec(url.pathname);
     const work = (async () => {
       if (url.pathname === "/status") return send(200, { now: new Date(now).toISOString(), sources: SOURCES, ...(await readStatus(db)) });
       if (url.pathname === "/observations") {
@@ -136,7 +164,10 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
       if (url.pathname === "/now") return send(200, await nowBody(now, query));
       if (url.pathname === "/health") {
         const health = collectionHealth(await lastSuccesses(db), now);
-        return send(health.ok ? 200 : 503, health);
+        if (now - catalogRead.at > HOUR) catalogRead = { at: now, to: await catalogTo(config.fixturesDir) };
+        const catalog = { to: catalogRead.to, late: catalogRead.to === null || catalogLate(catalogRead.to, now) };
+        const ok = health.ok && !catalog.late;
+        return send(ok ? 200 : 503, { ...health, ok, catalog });
       }
       if (url.pathname === "/archive/points") {
         const version = (await archiveVersion(db)) ?? "none";
@@ -170,15 +201,24 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         } catch {
           throw new BadRequest("malformed id");
         }
+        let page: MomentPage | null = null;
         if (/^a-\d{12}/.test(id)) {
           const record = await archiveRecord(db, id);
-          if (!record) return send(404, { error: "moment not found" });
-          const page: MomentPage = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
-          return send(200, page);
+          if (record) page = { moment: record.moment, inFeed: false, description: record.description, events: pageEvents(archiveEvents(record)), archive: true };
+        } else {
+          const found = await loadMoment(db, id);
+          page = found ? await livePage(found) : null;
         }
-        const found = await loadMoment(db, id);
-        const page = found ? await livePage(found) : null;
-        return page ? send(200, page) : send(404, { error: "moment not found" });
+        if (!page) return send(404, { error: "moment not found" });
+        if (!single[2]) return send(200, page);
+        const body = replayBody(page, await stationList());
+        const etag = `"${body.version}"`;
+        const cache = page.archive ? REPLAY_CACHE.archive : page.moment.stage === "ongoing" ? REPLAY_CACHE.ongoing : REPLAY_CACHE.closed;
+        if (request.headers["if-none-match"] === etag) {
+          response.writeHead(304, { etag, "cache-control": cache });
+          return response.end();
+        }
+        return send(200, body, cache, { etag });
       }
       return send(404, { error: "not found" });
     })();

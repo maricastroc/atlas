@@ -356,6 +356,62 @@
   white-space: pre;
 }
 
+.stage .pace {
+  margin: -2px 0 0;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.stage .replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .stage .control-long {
+    display: none;
+  }
+}
+
+.stage .first-paint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 520ms var(--ease);
+}
+
+.stage[data-ready="true"] .first-paint {
+  opacity: 0;
+}
+
+.stage .first-paint-note {
+  margin: 0;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+}
+
+.stage .link-status {
+  flex-basis: 100%;
+  font-family: var(--f-label);
+  font-size: 13px;
+  color: var(--fg-soft);
+}
+
+.stage .link-status:empty {
+  display: none;
+}
+
 .stage .caption {
   margin: 0;
   min-height: 3.9em;
@@ -386,7 +442,32 @@
   top: 136px;
   right: var(--edge);
   width: min(292px, 24vw);
+  max-height: calc(100% - 136px - 134px);
+  display: flex;
+  flex-direction: column;
   transition: opacity 500ms var(--ease), transform 700ms var(--ease);
+}
+
+.stage .rail > * {
+  flex: none;
+}
+
+.stage .rail > ol {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+.stage .rail > .rail-open {
+  align-self: flex-start;
+}
+
+.stage .rail > ol[data-scroll] {
+  padding-bottom: 24px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
 
 .stage[data-scene="replay"] .rail,

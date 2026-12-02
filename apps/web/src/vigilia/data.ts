@@ -1,5 +1,5 @@
 import type { LonLat, Quake } from "@atlas/core";
-import type { ArchivePoint, MomentPage, MomentSummary, NowResponse } from "@atlas/domain";
+import type { ArchivePoint, MomentPage, MomentSummary, NowResponse, ReplayPackage } from "@atlas/domain";
 
 export type { ArchivePoint, LiveEvent, MomentPage, MomentSummary, NowResponse as NowData } from "@atlas/domain";
 
@@ -33,6 +33,12 @@ export function readArchiveList(mode: ArchiveMode, minMagnitude: number) {
     query.set("radius", String(PLACE_RADIUS_KM));
   }
   return read<{ moments: MomentSummary[] }>(`archive/list?${query}`);
+}
+
+export type ServedReplay = ReplayPackage & { version: string };
+
+export function readReplay(id: string) {
+  return read<ServedReplay>(`moments/${encodeURIComponent(id)}/replay`);
 }
 
 export const NEARBY = { count: 3, minMagnitude: 4.5 };

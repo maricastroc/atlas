@@ -9,6 +9,7 @@
 | Retângulos brancos na Prancha | Ladrilhos do tratamento de papel chegam um a um durante a transição | **Corrigido** |
 | Conexão instável com o Postgres | Um processo do Postgres saiu com erro, e o banco reiniciou por 4 s; o motor não tentava de novo | **Mitigado** no motor |
 | "Hora local" no mar | A tela chamava de hora local o UTC usado quando não há cidade perto | **Corrigido** |
+| Coluna da direita sobre o eixo | A coluna de momentos tinha altura livre e o eixo fica preso ao pé da tela | **Corrigido** em 02/12 |
 
 ## 1. Anéis quebrados na reconstituição
 
@@ -104,6 +105,29 @@ Foi a única vez em 24 horas de contêiner no ar. O motor caiu junto porque não
 - **Com cidade perto:** nada muda. Tōhoku continua com "14:46 hora local".
 
 ![Hora no mar](capturas-onda-3/defeitos/comparar-hora-mar.jpg)
+
+## 6. Coluna da direita sobre o eixo, em janelas baixas
+
+Achado por você em 02/12, depois do fechamento da onda 3.
+
+**O que se via.** Em Agora, "Os maiores desde 1900" ficava em cima do "07:17 · agora" do eixo.
+
+**Causa.** A coluna começa a 136 px do topo e cresce com o conteúdo. Com dois momentos e o "Neste dia", ela tem uns 470 px. O eixo fica preso ao pé da tela. Medido no Chrome sem janela:
+- **Abaixo de 715 px de altura,** os dois se cruzam, como em 1366 × 680 e 1440 × 700.
+- **Em 1024 × 640,** a coluna passava do fim da tela.
+- **Num dia com mais momentos,** o mesmo acontecia em telas altas.
+
+**Decisão.**
+- **A coluna termina acima do eixo,** em qualquer altura.
+- **Quando a lista não cabe,** ela rola e se apaga nos últimos 28 px, para mostrar que continua.
+- **"Os maiores desde 1900"** fica sempre visível no pé da coluna.
+- **Em telas altas, nada muda.** No celular, a coluna não aparece.
+
+**Medido.**
+- **Nenhum cruzamento** de 1024 × 600 a 1920 × 1080, nem do cartão da esquerda com o eixo.
+- **Sonda de 10 s:** Agora e Arquivo a 60 quadros por segundo.
+
+![Coluna da direita em 1440 × 700](capturas-onda-3/defeitos/coluna-janela-baixa.png)
 
 ## Medido
 
