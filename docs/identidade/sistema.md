@@ -70,6 +70,12 @@ Sobre o globo, todo texto da Vigília leva um halo escuro e difuso (`--halo`). �
 
 O nome fica em Archivo Narrow, maiúsculas, espaçamento 0,42 em, seguido do subtítulo fixo "o planeta agora" em Newsreader itálico. Ao lado, um disco mostra quanto do hemisfério à vista está iluminado.
 
+Abaixo do nome fica a categoria em exibição, hoje "Terremotos" (D64):
+- **A letra:** Archivo Narrow 600, maiúsculas, 12,5 px, espaçamento 0,2 em.
+- **A marca:** sob o disco fica a marca da categoria, o mesmo anel com núcleo e halo que o globo desenha em cada terremoto, na cor sódio. Ela também serve de legenda dos marcadores.
+- **No celular,** "Buscar" fica na linha de baixo.
+- **Novas categorias** entram na mesma linha, com a ativa em destaque.
+
 ## As três bases
 
 Vale o que a D16 decide. O traço é o mesmo no cartão, no eixo, sobre o globo e nas notas da Prancha.
@@ -136,6 +142,11 @@ De cima para baixo:
 
 O que ainda não aconteceu fica hachurado. O eixo muda de escala sem mudar de forma: 27 horas em Agora, 24 horas num momento de arquivo, 13 minutos no replay.
 
+A legenda acima do eixo tem duas partes (D64):
+- **O rótulo:** em maiúsculas, diz o que o eixo mostra.
+- **A explicação:** em Newsreader itálico de 14 px, diz como ler as barras e as cores.
+- **No celular,** a legenda fica escondida.
+
 ## Texto
 
 - Frases simples, sem travessão. Separador de rótulo: ponto mediano.
@@ -143,6 +154,12 @@ O que ainda não aconteceu fica hachurado. O eixo muda de escala sem mudar de fo
 - A linha de apoio dá o número e a luz do lugar ("Eram 4h35 no Ceará, ainda noite").
 - Todo número do texto existe nos fatos do momento e leva a marca da base.
 - Tom calmo e curioso. Nada de alerta, nada de estimativa de danos.
+- **Vocabulário da interface (D64):**
+  - **"Terremotos",** não "tremores". Os títulos gerados podem usar "tremor" para os menores.
+  - **Os tipos** se chamam "Terremoto notável", "Terremoto e réplicas" e "Enxame sísmico".
+  - **As contagens de lugares** usam "acontecimentos sísmicos".
+  - **"Momento"** só aparece onde um título ao lado explica a palavra.
+  - **Nada de "motor"** nos avisos: quem lê vê "os dados".
 
 ## O que não entrou
 
