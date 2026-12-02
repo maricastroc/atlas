@@ -37,7 +37,16 @@ export async function generateMetadata({ searchParams }: { searchParams: Params 
   const base = new URL(`${head.get("x-forwarded-proto") ?? "http"}://${head.get("host") ?? "localhost:3000"}`);
   const momento = typeof params.momento === "string" ? params.momento : null;
   const instante = typeof params.instante === "string" && Number.isFinite(Number(params.instante)) ? Math.round(Number(params.instante)) : null;
-  if (!momento) return { metadataBase: base, title: SITE.title, description: SITE.description, openGraph: { title: SITE.title, description: SITE.description, siteName: "Atlas" } };
+  if (!momento) {
+    const cover = { url: "/imagem/atlas", width: 1200, height: 630, alt: "Os terremotos de magnitude 8 ou mais desde 1900 num hemisfério do globo" };
+    return {
+      metadataBase: base,
+      title: SITE.title,
+      description: SITE.description,
+      openGraph: { title: SITE.title, description: SITE.description, siteName: "Atlas", type: "website", locale: "pt_BR", images: [cover] },
+      twitter: { card: "summary_large_image", title: SITE.title, description: SITE.description, images: [cover.url] },
+    };
+  }
   const page = await readPage(momento);
   if (!page) return { metadataBase: base, title: SITE.title, description: SITE.description };
   const title = `${page.description.title} · Atlas`;
