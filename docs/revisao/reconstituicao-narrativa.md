@@ -1,6 +1,6 @@
 # A reconstituição para quem nunca estudou sismologia
 
-02/12/2026. Ramo `replay-narration`. **Proposta, à espera de aprovação** (D65).
+02/12/2026. Ramo `replay-narration`. **Aprovada por Mariana no mesmo dia, com a duração de 74 a 110 s (D66).**
 
 As capturas são do Chrome sem janela, com o banco local clonado e os textos regenerados com o método novo:
 - `antes/`: o código anterior, com a cena parada em instantes fixos;
@@ -227,11 +227,9 @@ As capturas paradas mostram a legenda das bases e as ações. Tocando, elas some
 
 Nenhum quadro passou de 16,8 ms.
 
-## 9. Para decidir
+## 9. Decidido
 
-1. **A duração.** De 74 a 110 s, contra 19 a 27 s. Para encurtar, há dois caminhos: ler mais rápido (a constante) ou cortar uma legenda das ondas.
-2. **O número da decisão.** Usei D65, porque o ramo das cópias de segurança já usa D64. A revisão de textos das outras telas, ainda sem commit no checkout principal, também usa D64. Os três precisam ser renumerados na hora de juntar.
-3. **Junção com a revisão de textos das outras telas.** As duas mexem em `Vigilia.tsx` e `identity/words.ts`, em trechos diferentes.
+1. **A duração: aprovada.** De 74 a 110 s, contra 19 a 27 s. Se for preciso encurtar, há dois caminhos: ler mais rápido (`REPLAY.reading`) ou cortar uma legenda das ondas.
+2. **O número da decisão: D66.** O `main` já tinha a D64 (textos da interface) e a D65 (memória e cópias de segurança).
+3. **Junção com a revisão de textos das outras telas:** feita. O ramo traz o `main` com a D64, e os dois lados de `Vigilia.tsx` e `identity/words.ts` ficaram. "Voltar ao Arquivo" segue a D64. Os rótulos "Ver reconstituição" e "Explorar o acontecimento" fecham o item que a D64 deixou em aberto.
 4. **O motor publicado** regera os textos sozinho com o método 13 na próxima detecção, e remonta o Arquivo pela versão dos métodos (D63).
-EOF
-echo ok

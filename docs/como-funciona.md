@@ -840,7 +840,7 @@ Revisto no passo 5.1 da etapa 5, em 02/12/2026 (D54).
 
 ### 5.9 Roteiro da reconstituição
 
-Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55), e de novo no mesmo dia, para quem nunca estudou sismologia (D65). Proposta e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [revisao/reconstituicao-narrativa.md](revisao/reconstituicao-narrativa.md).
+Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55), e de novo no mesmo dia, para quem nunca estudou sismologia (D66). Proposta e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [revisao/reconstituicao-narrativa.md](revisao/reconstituicao-narrativa.md).
 
 **A pergunta.** Como mostrar um acontecimento que dura de segundos a anos, sem esconder quanto o tempo foi comprimido, e com tempo para ler cada explicação?
 
@@ -891,7 +891,7 @@ A reconstituição dura de 74 s (um terremoto sem réplicas) a 110 s (um grande 
 
 ### 5.10 Pacote da reconstituição
 
-Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57). Formato 2 desde a D65.
+Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57). Formato 2 desde a D66.
 
 **A pergunta.** Como fazer a mesma cena sair igual hoje, amanhã e em qualquer aparelho, para poder ser linkada e virar imagem?
 

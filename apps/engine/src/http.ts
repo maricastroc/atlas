@@ -97,13 +97,13 @@ export function replayBody(page: MomentPage, stations: readonly ReplayStation[])
   return { version, made, ...replay };
 }
 
-export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
+export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null, shared?: () => Promise<ContextData>): Server {
   let catalogRead: { at: number; to: number | null } = { at: 0, to: null };
   let stations: Promise<{ code: string; position: LonLat }[]> | null = null;
   const stationList = () => (stations ??= readFile(join(config.fixturesDir, "earthscope", "stations-2024-01-01.txt"), "utf8").then(parseStations));
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
-  const places = () => (context ??= loadContextData(config.fixturesDir, config.catalogDir));
+  const places = shared ?? (() => (context ??= loadContextData(config.fixturesDir, config.catalogDir)));
   let index: Promise<PlaceIndex> | null = null;
   const placeIndex = () => (index ??= places().then(buildPlaces));
   let regionCache: { version: string; points: Promise<ArchivePoint[]>; counts: Promise<Map<string, number>>; members: Map<string, string[]> } | null = null;

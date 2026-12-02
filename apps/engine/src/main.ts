@@ -1,8 +1,11 @@
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { normalizeEmsc, normalizeUsgs, type Capture } from "@atlas/domain";
 import { archiveVersionOf, buildArchive, builtArchiveVersion, liveStart, saveArchive } from "./archive.ts";
+import { backup, backupDue, restore } from "./backup.ts";
 import { createCollector } from "./collect.ts";
 import { config } from "./config.ts";
 import { connect, holdLock, lastSuccesses, loadCatalog, migrate, readStatus, reset, storedCaptureLines, storedRevisionLines, type Db, type Lock } from "./db.ts";
@@ -13,6 +16,7 @@ import { serve } from "./http.ts";
 import { ingestCapture } from "./pipeline.ts";
 import { createRecorder, readCaptures, recordedDays } from "./recorder.ts";
 import { reviewReport } from "./report.ts";
+import { bucketConfig, createBucket } from "./s3.ts";
 import { digestLines, digestOf, replayRecorded } from "./replay.ts";
 
 const [command = "help", ...rest] = process.argv.slice(2);
@@ -27,7 +31,27 @@ const flags = new Map(
 const log = (line: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${line}`);
 const range = { from: flags.get("from"), to: flags.get("to") };
 const when = (time: number | null) => (time === null ? "nothing" : new Date(time).toISOString());
-const WRITERS = new Set(["collect", "backfill", "rebuild", "detect"]);
+const WRITERS = new Set(["collect", "backfill", "rebuild", "detect", "restore"]);
+const bucketSettings = bucketConfig();
+const bucket = bucketSettings ? createBucket(bucketSettings) : null;
+const SWITCHES = { inline: process.env.ATLAS_ARCHIVE_INLINE === "1", rebuild: process.env.ATLAS_ARCHIVE_REBUILD === "1", backups: process.env.ATLAS_BACKUP !== "off", restore: process.env.ATLAS_RESTORE ?? null };
+let running: ChildProcess | null = null;
+
+function runCommand(name: string): Promise<number> {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: "inherit", env: process.env });
+    running = child;
+    child.once("exit", (code, signal) => {
+      running = null;
+      resolve(code ?? (signal ? 1 : 0));
+    });
+    child.once("error", (error) => {
+      running = null;
+      log(`${name} could not start: ${error.message}`);
+      resolve(1);
+    });
+  });
+}
 
 async function writeReport(plan: Pick<DetectionPlan, "moments" | "feed" | "events" | "withheld" | "retired">, now: number, origin: string) {
   const text = reviewReport(plan.moments, plan.feed, { now, days: 30, events: plan.events, origin, withheld: plan.withheld, retired: plan.retired });
@@ -94,7 +118,7 @@ async function hasObservations(db: Db): Promise<boolean> {
 
 async function main(): Promise<number> {
   if (command === "help") {
-    console.log("commands: migrate | collect [--once] | serve | archive | catalog | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
+    console.log("commands: migrate | collect [--once] | serve | archive | catalog | backfill | detect | backup | restore [--snapshot=KEY] | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
     return 0;
   }
   if (command === "replay") {
@@ -162,6 +186,15 @@ async function main(): Promise<number> {
       console.log(ok ? "the database is exactly what the recorded captures produce" : "the database differs from the recorded captures. Run rebuild with the collector stopped.");
       return ok ? 0 : 1;
     }
+    if (command === "backup") {
+      if (!bucket) {
+        console.error("no bucket configured: set BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY and ENDPOINT");
+        return 1;
+      }
+      const result = await backup({ db, bucket, dataDir: config.dataDir, catalogDir: config.catalogDir, now: Date.now() });
+      console.log(`backup     ${result.uploaded} capture files (${(result.bytes / 1e6).toFixed(1)} MB), ${result.moments} moments and ${result.revisions} revisions in ${result.snapshot}, ${result.removedSnapshots} old snapshots removed${result.catalog ? ", catalog uploaded" : ""}`);
+      return 0;
+    }
     if (command === "catalog") {
       await migrate(db, config.migrationsDir);
       return await withLock(db, "archive", async () => {
@@ -204,6 +237,15 @@ async function main(): Promise<number> {
         await backfill(db);
         return 0;
       }
+      if (command === "restore") {
+        if (!bucket) {
+          console.error("no bucket configured: set BUCKET, ACCESS_KEY_ID, SECRET_ACCESS_KEY and ENDPOINT");
+          return 1;
+        }
+        const result = await restore({ db, bucket, dataDir: config.dataDir, catalogDir: config.catalogDir, snapshot: flags.get("snapshot") ?? "latest", log });
+        console.log(`restored   ${result.captures} captures (${result.downloaded} downloaded), ${result.moments} moments, ${result.revisions} revisions${result.catalog ? ", newer catalog" : ""}. Run collect: detection reconciles the moments and the archive is rebuilt.`);
+        return 0;
+      }
       if (command === "detect") {
         const now = Date.now();
         const result = await runDetection(db, await context(), now);
@@ -234,11 +276,17 @@ async function main(): Promise<number> {
         return 0;
       }
       let data = await context();
-      const server = serve(db, config.port);
+      const server = serve(db, config.port, undefined, () => Promise.resolve(data));
       log(`collecting into ${config.dataDir}, status at ${address}/status`);
       if (!(await hasObservations(db))) {
-        log(`empty database: fetching the last ${BACKFILL_DAYS} days first`);
-        await backfill(db);
+        if (SWITCHES.restore && bucket) {
+          log(`empty database: restoring ${SWITCHES.restore} from the bucket`);
+          await restore({ db, bucket, dataDir: config.dataDir, catalogDir: config.catalogDir, snapshot: SWITCHES.restore, log });
+          data = await context();
+        } else {
+          log(`empty database: fetching the last ${BACKFILL_DAYS} days first`);
+          await backfill(db);
+        }
       }
       collector.start();
       let detecting: Promise<void> = Promise.resolve();
@@ -252,18 +300,35 @@ async function main(): Promise<number> {
           ),
         );
       };
-      const archiveNow = () => {
+      const archiveNow = (force: boolean) => {
         detecting = detecting.then(async () => {
-          if ((await builtArchiveVersion(db)) === archiveVersionOf(data)) return;
+          if (stopping || (!force && (await builtArchiveVersion(db)) === archiveVersionOf(data))) return;
+          log(`archive    ${force ? "rebuild requested" : "missing or built by other methods or data"}, building it ${SWITCHES.inline ? "in this process" : "in a separate process"}`);
+          if (!SWITCHES.inline) {
+            const code = await runCommand("archive");
+            if (code !== 0) log(`archive build failed with code ${code}`);
+            return;
+          }
           const lock = await holdLock(db, "archive");
           if (!lock) return log("archive build skipped: another archive build is running");
           try {
-            log("archive    missing or built by other methods or data, building it again");
             await rebuildArchive(db, data);
           } catch (error) {
             log(`archive build failed: ${error instanceof Error ? error.message : String(error)}`);
           } finally {
             await lock.release();
+          }
+        });
+      };
+      const backupNow = () => {
+        if (stopping || !bucket || !SWITCHES.backups) return;
+        detecting = detecting.then(async () => {
+          if (!(await backupDue(config.dataDir, Date.now()))) return;
+          try {
+            const result = await backup({ db, bucket, dataDir: config.dataDir, catalogDir: config.catalogDir, now: Date.now() });
+            log(`backup     ${result.uploaded} capture files (${(result.bytes / 1e6).toFixed(1)} MB), ${result.moments} moments in ${result.snapshot}${result.catalog ? ", catalog uploaded" : ""}`);
+          } catch (error) {
+            log(`backup failed, next try in an hour: ${error instanceof Error ? error.message : String(error)}`);
           }
         });
       };
@@ -273,6 +338,12 @@ async function main(): Promise<number> {
         if (stopping || !catalogDue(data.history.to, now) || now - catalogTried < CATALOG.retryHours * 3_600_000) return;
         catalogTried = now;
         detecting = detecting.then(async () => {
+          if (!SWITCHES.inline) {
+            const code = await runCommand("catalog");
+            if (code === 0) data = await context();
+            else log(`catalog update failed with code ${code}, next try in ${CATALOG.retryHours} h`);
+            return;
+          }
           const lock = await holdLock(db, "archive");
           if (!lock) return log("catalog update skipped: an archive build is running");
           try {
@@ -286,9 +357,11 @@ async function main(): Promise<number> {
       };
       const first = setTimeout(() => {
         detectNow();
-        archiveNow();
+        archiveNow(SWITCHES.rebuild);
+        backupNow();
       }, 20_000);
       const every = setInterval(detectNow, 300_000);
+      const backupEvery = setInterval(backupNow, 3_600_000);
       const catalogFirst = setTimeout(catalogNow, 60_000);
       const catalogEvery = setInterval(catalogNow, 3_600_000);
       await new Promise<void>((resolve) => {
@@ -299,8 +372,10 @@ async function main(): Promise<number> {
       stopping = true;
       clearTimeout(first);
       clearInterval(every);
+      clearInterval(backupEvery);
       clearTimeout(catalogFirst);
       clearInterval(catalogEvery);
+      running?.kill("SIGTERM");
       await collector.stop();
       await detecting;
       await new Promise<void>((resolve) => server.close(() => resolve()));

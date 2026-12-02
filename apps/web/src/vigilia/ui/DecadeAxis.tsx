@@ -54,8 +54,11 @@ export function DecadeAxis({ points, matches, year, onYear }: { points: ArchiveP
   const decades = Array.from({ length: (TO - FROM) / 10 + 1 }, (_, i) => FROM + i * 10).filter((value) => value < TO);
   return (
     <div className="decadas">
-      <p className="luz-caption">Momentos do arquivo, por ano · a altura é a magnitude · antes de 1973, só os de 6,5 ou mais</p>
-      <div ref={track} className="decadas-track" role="slider" tabIndex={0} aria-label="Ano" aria-valuemin={FROM} aria-valuemax={TO - 1} aria-valuenow={year ?? undefined} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
+      <p className="luz-caption">
+        Terremotos do Arquivo por ano
+        <span className="luz-caption-note">A altura das barras indica a magnitude. Em âmbar, os que tiveram uma sequência de réplicas.</span>
+      </p>
+      <div ref={track} className="decadas-track" role="slider" tabIndex={0} aria-label="Linha do tempo do Arquivo, por ano" aria-valuemin={FROM} aria-valuemax={TO - 1} aria-valuenow={year ?? undefined} onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
         <Stems points={points} matches={matches} />
         <div className="decadas-ticks" aria-hidden>
           {decades.map((value) => (

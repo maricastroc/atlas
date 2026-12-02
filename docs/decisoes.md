@@ -644,9 +644,66 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - a parte de VPS do guia de publicação da D61;
   - as cópias no R2. O R2 continua previsto para as imagens, os pacotes e as prévias (D52).
 
+### D64. Os textos da interface e o rótulo da categoria
+
+- **Decisão:** sua, em 02/12/2026, sobre a proposta em [revisao/textos.md](revisao/textos.md), com os nomes completos dos tipos.
+  - **A categoria.** "Terremotos" fica abaixo de "Atlas", com a marca que o globo desenha em cada terremoto: anel, núcleo e halo, na cor sódio. No celular, "Buscar" desce para baixo dela. As categorias vêm de uma lista (`CATEGORIES` em `identity/words.ts`), pronta para as próximas.
+  - **Os tipos.** "Terremoto notável", "Terremoto e réplicas" e "Enxame sísmico" substituem "Notável", "Sequência" e "Enxame". Valem no cartão, nas listas, na Prancha e na imagem de compartilhamento.
+  - **O vocabulário.**
+    - A interface diz "terremotos", não "tremores", e não fala em "motor".
+    - As contagens de lugares usam "acontecimentos sísmicos".
+    - "Momento" fica onde um título ao lado explica a palavra.
+  - **Os eixos.** A legenda tem um rótulo em maiúsculas e uma explicação em itálico.
+    - Em Agora: "A altura das barras indica a magnitude. A cor da faixa mostra o dia e a noite, hora a hora, no centro do que você vê."
+    - No eixo dos anos, a explicação diz que as barras em âmbar são os terremotos com sequência de réplicas.
+  - **As notas do Arquivo** ficam em "Sobre os dados", fechado por padrão.
+- **Por quê:**
+  - **A categoria:** quem chegava pela primeira vez não percebia que o Atlas mostra terremotos.
+  - **Os tipos:** "Notável" e "Sequência" não diziam o que eram.
+  - **O eixo dos anos:** a cor âmbar das barras não tinha explicação.
+- **Revê** a legenda do eixo de Agora, da D48.
+- **Medido:**
+  - os 208 testes passam;
+  - a sonda de 10 s, no build de produção e no Chrome sem janela, deu 60 qps em Agora, no Arquivo e com o Japão;
+  - no celular, de 320 a 430 px, o rótulo, "Buscar", o botão de volta e os numerais não se sobrepõem.
+- **Custo aceito:**
+  - **Na coluna de Agora,** cada item ganha uma linha, cerca de 16 px, para o tipo ficar inteiro.
+  - **No celular,** a linha de cima do cartão quebra em duas.
+- **Fica em aberto:**
+  - "Ler a prancha", o termo menos claro para quem chega pela primeira vez;
+  - a faixa mais escura antes de 1973 no eixo dos anos, que só "Sobre os dados" explica.
+- **Detalhes:** [revisao/textos.md](revisao/textos.md).
+
+### D65. Menos memória no motor e cópias de segurança próprias num bucket
+
+- **Decisão:** sua, em 02/12/2026, sem migrar para o plano Pro.
+  - **Três reduções de memória,** medidas uma de cada vez na Railway:
+    - o Node direto, sem o pnpm na frente, de 0,408 para 0,212 GB;
+    - uma cópia só dos dados de contexto, compartilhada entre o coletor e o servidor, de 0,212 para 0,191 GB;
+    - a montagem do Arquivo e a atualização do catálogo num processo à parte. Depois de uma montagem, o motor fica em 0,183 GB, contra 0,209 GB com a montagem dentro do processo.
+  - **Cópia diária no bucket `atlas-backups`, da Railway:**
+    - o que vai: as capturas novas, o retrato das tabelas `moment` e `moment_revision`, guardando os 14 mais recentes, e o catálogo;
+    - o envio é pelo protocolo S3, com a assinatura AWS v4 escrita no motor, conferida contra o exemplo publicado pela AWS;
+    - nenhuma dependência nova.
+  - **Restauração:** num banco vazio, com `ATLAS_RESTORE`, o motor baixa as capturas, aplica-as, devolve os momentos e traz o catálogo. O comando `restore` faz o mesmo fora do coletor.
+  - **O motor publica a partir do `main`.**
+- **Por quê:**
+  - **As cópias da Railway** só existem no Pro, e você preferiu não mudar de plano.
+  - **A memória** era o maior item do custo.
+- **A precisão:**
+  - os algoritmos são os mesmos;
+  - a montagem no processo à parte dá o mesmo Arquivo, com 10.747 momentos;
+  - a restauração testada deu um banco idêntico ao que as capturas produzem, com os mesmos 34 momentos da produção.
+- **Os custos:**
+  - **No processo à parte,** a montagem leva mais tempo, 72,9 s contra 54,7 s, porque o processo novo carrega os dados de novo.
+  - **O bucket** custa US$ 0,015 por GB por mês, arredondado para cima.
+  - **O uso do Atlas** caiu de cerca de US$ 7,80 a 9,40 para US$ 6,30 a 6,80 por mês.
+- **Fica de fora:** a memória do banco, hoje o maior item, de 0,36 a 0,41 GB.
+- **Detalhes:** [publicacao.md](publicacao.md), seções 2.3 e 2.5.
+
 ## 2026-12-02 · A reconstituição para quem nunca estudou sismologia
 
-### D65. A reconstituição se lê no ritmo das legendas, e cada elemento entra quando é explicado
+### D66. A reconstituição se lê no ritmo das legendas, e cada elemento entra quando é explicado
 
 - **Decisão:**
   - **Legendas como marcos.** Cada capítulo é uma sequência de legendas, e cada legenda fica na tela o tempo de ser lida (1 s mais 1 s a cada 16 letras, entre 4,5 e 10 s). A duração do capítulo é a soma delas.
@@ -664,5 +721,6 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **O enxame era contado como réplicas,** e um momento sem magnitude mínima de contagem ganhava um capítulo de réplicas com o texto quebrado.
 - **Por quê:** o pedido de Mariana foi que uma pessoa sem conhecimento prévio acompanhasse a reconstituição e entendesse o que cada elemento mostra e o que é observado ou estimado. Com 19 a 27 s, as explicações passavam mais rápido do que dava para ler.
 - **Custo:** a reconstituição passa a durar de 74 s, num terremoto sem réplicas, a 110 s, num grande terremoto antigo com réplicas. Os capítulos continuam navegáveis.
-- **Revê:** a duração e os nomes dos capítulos da D55, o nome das bases na tela da D16 e a linha das estações da D44.
+- **Aprovado:** por Mariana, em 02/12/2026, com a duração de 74 a 110 s, sobre as capturas comparativas da interface real.
+- **Revê:** a duração e os nomes dos capítulos da D55, o nome das bases na tela da D16 e a linha das estações da D44. Fecha o item em aberto da D64 sobre "Reconstituir" e "Ler a prancha".
 - **Detalhes:** [revisao/reconstituicao-narrativa.md](revisao/reconstituicao-narrativa.md) e a ficha 5.9 em [como-funciona.md](como-funciona.md).

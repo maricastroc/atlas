@@ -1,5 +1,23 @@
 .vigilia .rail-open {
   margin-top: 14px;
+  letter-spacing: 0.16em;
+  text-align: left;
+}
+
+.vigilia .rail .rail-kind {
+  display: grid;
+  gap: 2px;
+}
+
+.vigilia .arquivo-list .rail-kind {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.vigilia .arquivo-list .rail-kind > span:first-child::after {
+  content: "·";
+  margin: 0 0.6em;
 }
 
 .vigilia[data-scene="momento"] .rail,
@@ -612,6 +630,117 @@
   }
 }
 
+.vigilia .wordmark {
+  display: grid;
+  grid-template-columns: 20px repeat(3, auto);
+  grid-template-areas: "disc name sub search" "cat cat cat cat";
+  justify-content: start;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.vigilia .wordmark > svg {
+  grid-area: disc;
+}
+
+.vigilia .wordmark-name {
+  grid-area: name;
+}
+
+.vigilia .wordmark-sub {
+  grid-area: sub;
+}
+
+.vigilia .wordmark .busca {
+  grid-area: search;
+}
+
+.vigilia .categoria {
+  grid-area: cat;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fg);
+}
+
+.vigilia .categoria-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+.vigilia .categoria-halo {
+  fill: var(--accent);
+  opacity: 0.16;
+}
+
+.vigilia .categoria-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.1;
+}
+
+.vigilia .categoria-core {
+  fill: var(--accent);
+}
+
+.vigilia .luz-caption-note {
+  margin-left: 14px;
+  font-family: var(--f-text);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--fg-soft);
+}
+
+.vigilia .arquivo-filters-label {
+  margin-right: 4px;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-faint);
+}
+
+.vigilia .arquivo-about summary {
+  width: fit-content;
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 4px;
+}
+
+.vigilia .arquivo-about summary::-webkit-details-marker {
+  display: none;
+}
+
+.vigilia .arquivo-about summary:hover,
+.vigilia .arquivo-about summary:focus-visible,
+.vigilia .arquivo-about[open] summary {
+  color: var(--fg);
+}
+
+.vigilia .arquivo-about .arquivo-note {
+  margin-top: 10px;
+}
+
 .vigilia .busca {
   position: relative;
   z-index: 4;
@@ -671,7 +800,7 @@
   position: absolute;
   top: calc(100% + 10px);
   left: 12px;
-  width: 360px;
+  width: 400px;
   margin: 0;
   padding: 6px 0;
   list-style: none;
@@ -713,6 +842,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--fg-soft);
+  text-wrap: balance;
 }
 
 .vigilia .busca-empty {
@@ -762,12 +892,19 @@
     display: inline;
   }
 
-  .vigilia .busca {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 32px;
+  .vigilia .wordmark {
+    grid-template-columns: 20px auto;
+    grid-template-areas: "disc name" "cat cat" ". search";
+    row-gap: 10px;
+  }
+
+  .vigilia .wordmark .busca {
     padding-left: 0;
     border-left: 0;
+  }
+
+  .vigilia .hora-back-where {
+    display: none;
   }
 
   .vigilia .busca[data-open="true"] {
@@ -798,6 +935,6 @@
 
 @media (max-width: 760px) {
   .vigilia[data-scene="agora"] .rail {
-    top: calc(var(--edge) + 72px);
+    top: calc(var(--edge) + 88px);
   }
 }

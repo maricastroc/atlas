@@ -54,7 +54,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const quakes = replay.events.filter((event) => event.time !== anchor.time && (at === null || event.time <= at)).map((event) => ({ xy: map.project(event.position), magnitude: event.magnitude }));
   const epicenter = map.project(anchor.position)!;
   const kicker = [page.archive ? "Arquivo" : null, KIND[page.moment.kind], dateLabel(anchor.time, description.timeZone), description.country ?? null].filter(Boolean) as string[];
-  const notes = ["Tremores observados pelo USGS", "mapa do Natural Earth", rings.length ? "ondas reconstruídas pelo modelo ak135" : null].filter(Boolean).join(" · ");
+  const notes = ["Terremotos observados pelo USGS", "mapa do Natural Earth", rings.length ? "ondas reconstruídas pelo modelo ak135" : null].filter(Boolean).join(" · ");
 
   const [regular, italic, label, mono] = await loadFonts();
   const cache = page.archive ? CACHE.archive : page.moment.stage === "ongoing" ? CACHE.ongoing : CACHE.closed;
