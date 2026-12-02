@@ -879,6 +879,36 @@ Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55). Proposta e capturas em [re
 - **Testes:** o roteiro, o tempo, as legendas, o contador e os anéis perto de 180°.
 - **No Chrome sem janela,** com o build de produção, a reconstituição roda a 60 quadros por segundo, inclusive no capítulo das réplicas de Tōhoku, com 4.631 tremores na cena.
 
+### 5.10 Pacote da reconstituição
+
+Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57).
+
+**A pergunta.** Como fazer a mesma cena sair igual hoje, amanhã e em qualquer aparelho, para poder ser linkada e virar imagem?
+
+**O método.** O motor monta, para cada momento, um pacote com tudo o que a cena precisa e que não depende da tela.
+- **O tremor principal:** hora, posição, profundidade e magnitude.
+- **O roteiro:** os capítulos, com o começo, o fim e o ritmo de cada um (5.9).
+- **As legendas:** cada uma com o ponto do roteiro em que começa.
+- **A regra do contador de réplicas:** a mesma magnitude mínima do texto.
+- **Os tremores do momento:** com a base observada.
+- **As estações:** com a chegada estimada da onda P, pela tabela do ak135 e com a profundidade do foco, com a base de reconstrução aproximada.
+- **As versões:** dos métodos e dos dados, as mesmas da descrição gravada.
+
+A câmera fica fora do pacote, porque depende do tamanho da tela.
+
+**Como funciona.**
+- **O fim do roteiro** vem do último tremor do momento, e não do relógio do computador. Por isso o pacote de um momento encerrado não muda com o tempo.
+- **A versão** é um resumo do conteúdo e das versões dos métodos e dos dados. Muda quando algo muda: uma réplica nova num momento em andamento, um método novo ou o catálogo atualizado.
+- **O site** pede o pacote em `/moments/:id/replay` e toca a cena a partir dele.
+
+**Os limites.**
+- **O pacote de Tōhoku** tem 473 KB sem compressão, por causa dos 4.631 tremores. Em produção, a resposta sai comprimida.
+- **No Arquivo,** o pacote é montado a cada pedido, e o cache de um dia evita repetir o trabalho.
+
+**A validação.**
+- **Testes:** o pacote não depende da ordem dos tremores e termina no último deles. Ele dá as mesmas legendas que a cena e declara as bases. A versão muda quando o método do texto muda.
+- **Nos quatro momentos de referência,** o pacote saiu igual byte a byte em duas leituras e depois de reiniciar o motor.
+
 ## 6. Adiado
 
 Estes processos existem no código, com os testes rodando, mas não aparecem para quem usa. Nada foi apagado.

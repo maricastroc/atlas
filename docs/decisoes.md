@@ -514,3 +514,17 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Efeito:** o Arquivo foi de 12.597 para 10.746 momentos. Saíram 1.850, de magnitude 4,5 a 5,9, que só entravam porque a regra "perto de cidade grande" (D40) media até o epicentro, e não até o foco. Nenhum de 7 ou mais saiu. A lista de revisão de 30 dias não mudou.
 - **Detalhes:** [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [motor.md](motor.md).
 
+### D57. O pacote da reconstituição, formato 1, servido pelo motor
+
+- **Decisão:**
+  - **O pacote.** O motor monta, para cada momento, o pacote da reconstituição: o tremor principal, o roteiro, as legendas, a regra do contador, os tremores observados e a chegada estimada da onda P às estações.
+  - **A versão.** Sai do conteúdo e das versões dos métodos e dos dados.
+  - **A rota.** O pacote é servido em `/moments/:id/replay`, com `ETag`. O cache é de um dia no Arquivo, uma hora num momento encerrado e um minuto num momento em andamento.
+  - **O site.** Toca a cena a partir do pacote.
+  - **A câmera.** Fica fora do pacote.
+  - **Os arquivos no R2** ficam para a publicação, como aprovado na D52.
+- **Por quê:** o link da cena (5.4) e a imagem de compartilhamento (5.5) precisam de uma cena que saia igual sempre. O fim do roteiro passou a vir do último tremor do momento, e não do relógio, para o pacote de um momento encerrado não mudar com o tempo.
+- **Também:** a variante dos primeiros 3 dias, usada só na comparação do 5.2, saiu do código.
+- **Medido:** os quatro momentos de referência saíram iguais byte a byte em duas leituras e depois de reiniciar o motor.
+- **Detalhes:** ficha 5.10 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.3.
+

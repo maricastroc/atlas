@@ -118,13 +118,19 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
     - movimento reduzido.
   - **Validação:** testes do roteiro e do estado, e uma sonda nova de quadros por segundo durante a reconstituição, no Chrome sem janela.
 
-**5.3. Pacote.**
-- **Formato:** versão 1, com as versões dos métodos e dos dados, como a descrição gravada já faz.
-- **Validação:** determinismo byte a byte, sobre os momentos de referência:
-  - Tōhoku 2011;
-  - um tremor profundo;
-  - a sequência do Mar de Bering;
-  - um notável sem réplicas.
+**5.3. Pacote.** Feito em 02/12 (D57).
+- **Resultado:**
+  - **A rota:** o motor serve o pacote em `/moments/:id/replay`, e o site toca a reconstituição a partir dele.
+  - **Determinismo:** nos quatro momentos de referência, o pacote saiu igual byte a byte em duas leituras e depois de reiniciar o motor.
+  - **Os quatro:** Tōhoku 2011, a Bolívia em 1994 (631 km), a sequência do Mar de Bering e Vanuatu (notável sem réplicas).
+  - **Cache:** o `ETag` e o 304 funcionam.
+- **Plano original:**
+  - **Formato:** versão 1, com as versões dos métodos e dos dados, como a descrição gravada já faz.
+  - **Validação:** determinismo byte a byte, sobre os momentos de referência:
+    - Tōhoku 2011;
+    - um tremor profundo;
+    - a sequência do Mar de Bering;
+    - um notável sem réplicas.
 
 **5.4. Link da cena.**
 - **Formato:** `?momento=…&instante=…`, com a câmera opcional.
