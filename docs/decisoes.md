@@ -643,3 +643,33 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - a VPS da proposta e do plano da fase 1;
   - a parte de VPS do guia de publicação da D61;
   - as cópias no R2. O R2 continua previsto para as imagens, os pacotes e as prévias (D52).
+
+### D64. Os textos da interface e o rótulo da categoria
+
+- **Decisão:** sua, em 02/12/2026, sobre a proposta em [revisao/textos.md](revisao/textos.md), com os nomes completos dos tipos.
+  - **A categoria.** "Terremotos" fica abaixo de "Atlas", com a marca que o globo desenha em cada terremoto: anel, núcleo e halo, na cor sódio. No celular, "Buscar" desce para baixo dela. As categorias vêm de uma lista (`CATEGORIES` em `identity/words.ts`), pronta para as próximas.
+  - **Os tipos.** "Terremoto notável", "Terremoto e réplicas" e "Enxame sísmico" substituem "Notável", "Sequência" e "Enxame". Valem no cartão, nas listas, na Prancha e na imagem de compartilhamento.
+  - **O vocabulário.**
+    - A interface diz "terremotos", não "tremores", e não fala em "motor".
+    - As contagens de lugares usam "acontecimentos sísmicos".
+    - "Momento" fica onde um título ao lado explica a palavra.
+  - **Os eixos.** A legenda tem um rótulo em maiúsculas e uma explicação em itálico.
+    - Em Agora: "A altura das barras indica a magnitude. A cor da faixa mostra o dia e a noite, hora a hora, no centro do que você vê."
+    - No eixo dos anos, a explicação diz que as barras em âmbar são os terremotos com sequência de réplicas.
+  - **As notas do Arquivo** ficam em "Sobre os dados", fechado por padrão.
+- **Por quê:**
+  - **A categoria:** quem chegava pela primeira vez não percebia que o Atlas mostra terremotos.
+  - **Os tipos:** "Notável" e "Sequência" não diziam o que eram.
+  - **O eixo dos anos:** a cor âmbar das barras não tinha explicação.
+- **Revê** a legenda do eixo de Agora, da D48.
+- **Medido:**
+  - os 208 testes passam;
+  - a sonda de 10 s, no build de produção e no Chrome sem janela, deu 60 qps em Agora, no Arquivo e com o Japão;
+  - no celular, de 320 a 430 px, o rótulo, "Buscar", o botão de volta e os numerais não se sobrepõem.
+- **Custo aceito:**
+  - **Na coluna de Agora,** cada item ganha uma linha, cerca de 16 px, para o tipo ficar inteiro.
+  - **No celular,** a linha de cima do cartão quebra em duas.
+- **Fica em aberto:**
+  - "Ler a prancha", o termo menos claro para quem chega pela primeira vez;
+  - a faixa mais escura antes de 1973 no eixo dos anos, que só "Sobre os dados" explica.
+- **Detalhes:** [revisao/textos.md](revisao/textos.md).

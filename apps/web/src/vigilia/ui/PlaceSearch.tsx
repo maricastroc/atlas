@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { CATEGORY, countOf } from "../../identity/words";
 import { readPlaces, type PlaceResult } from "../data";
 
 const SEA_WORD = /^(Oceano|Mar|Golfo|Baía)/;
@@ -11,10 +12,9 @@ export function placeKind(place: Pick<PlaceResult, "kind" | "name">): string {
   return place.name.match(SEA_WORD)?.[1] ?? "Mar";
 }
 
-export function placeCount(count: number, city: boolean): string {
-  const around = city ? " a até 300 km" : "";
-  if (count === 0) return city ? "Nenhum momento a até 300 km" : "Nenhum momento no Arquivo";
-  return `${count.toLocaleString("pt-BR")} ${count === 1 ? "momento" : "momentos"}${city ? around : " no Arquivo"}`;
+export function placeCount(count: number, city: boolean, inArchive = true): string {
+  const where = city ? " a até 300 km" : inArchive ? " no Arquivo" : "";
+  return `${count === 0 ? CATEGORY.unit.none : countOf(count)}${where}`;
 }
 
 export function PlaceSearch({ onChoose }: { onChoose: (place: PlaceResult) => void }) {
