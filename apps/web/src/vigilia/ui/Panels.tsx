@@ -45,10 +45,20 @@ export function Highlights({ facts }: { facts: Fact[] }) {
 }
 
 export function Rail({ moments, onThisDay, activeId, realNow, onOpen, onArchive }: { moments: MomentSummary[]; onThisDay: MomentSummary | null; activeId: string | null; realNow: number; onOpen: (moment: MomentSummary) => void; onArchive: () => void }) {
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const check = () => list.toggleAttribute("data-scroll", list.scrollHeight > list.clientHeight + 1);
+    const observer = new ResizeObserver(check);
+    observer.observe(list);
+    check();
+    return () => observer.disconnect();
+  }, [moments, onThisDay]);
   return (
     <nav className="rail" aria-label="Momentos">
       {moments.length > 0 && <p className="rail-title">Momentos recentes</p>}
-      <ol>
+      <ol ref={listRef}>
         {moments.map((moment, index) => (
           <li key={moment.id}>
             <button type="button" className="rail-item" aria-current={moment.id === activeId} aria-label={`Momento ${numeral(index)}: ${moment.title}`} onClick={() => onOpen(moment)}>
