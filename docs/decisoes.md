@@ -614,8 +614,9 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
     - o `motor`, do repositório, com um volume em `/data` para as capturas, o catálogo histórico e o cache do ComCat;
     - o `PostGIS`, da imagem `postgis/postgis:17-3.7`, com as mesmas versões do banco local e um volume próprio.
   - **A conexão** entre os dois passa pela rede privada. O HTTPS público é o da Railway.
-  - **As cópias de segurança** são as da Railway: diária e semanal nos dois volumes. O monitoramento usa as métricas e os logs da Railway, um alerta de gastos e um monitor externo no `/health`.
-  - **A configuração fica no painel,** descrita em [publicacao.md](publicacao.md). O `railway.json` foi descontinuado, e o substituto pediria uma dependência nova.
+  - **O monitoramento** usa as métricas e os logs da Railway, um alerta de gastos em US$ 15 e um fluxo do GitHub Actions que consulta o `/health` a cada 15 minutos.
+  - **As cópias de segurança da Railway** só existem no plano Pro, o que a API informou na configuração. A escolha entre o Pro, uma cópia própria num bucket e ficar sem cópias está em aberto.
+  - **A configuração** foi feita pela CLI e pela API da Railway e pela CLI da Vercel, em 02/12/2026, e está registrada em [publicacao.md](publicacao.md), seção 2.6. O `railway.json` foi descontinuado, e o substituto pediria uma dependência nova.
 - **O que mudou no motor:**
   - **Onde atende:** a porta e o endereço vêm do ambiente (`PORT`, `ENGINE_HOST`).
   - **O catálogo:** pode morar fora do repositório (`ATLAS_CATALOG_DIR`). Ele é copiado do repositório quando a pasta está vazia ou tem um catálogo mais antigo.
@@ -633,7 +634,10 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Custo estimado:**
   - **O uso:** de US$ 3,50 a 5,00 por mês;
   - **A fatura:** US$ 5, o valor do plano Hobby, enquanto o uso ficar abaixo do incluído.
-- **Fica para conferir no primeiro deploy:** o pnpm 11.24.0 e o Node 22.22.3 no build da Railway. Essa combinação não foi testada lá.
+- **No ar,** em 02/12/2026:
+  - o build da Railway usou o Node 22.22.3 e o pnpm 11.24.0;
+  - o primeiro boot buscou os 30 dias e montou o Arquivo em 64 s;
+  - o site na Vercel lê o motor pela rota `/api/motor`.
 - **Revê:**
   - a VPS da proposta e do plano da fase 1;
   - a parte de VPS do guia de publicação da D61;

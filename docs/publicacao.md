@@ -68,11 +68,11 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 | `PostGIS` | A imagem `postgis/postgis:17-3.7`: PostgreSQL 17 e PostGIS 3.7, as mesmas versões do banco local | `/var/lib/postgresql/data` | Só a rede privada |
 | `motor` | O repositório `maricastroc/atlas`, ramo `main` | `/data`, com as capturas, o catálogo histórico e o cache do ComCat | Domínio público com HTTPS da Railway, e a rede privada até o banco |
 
-**Por que a configuração vai pelo painel.** O `railway.json` foi descontinuado, e serviços novos não podem usá-lo. O substituto, um arquivo `.railway/railway.ts`, pede a biblioteca e a linha de comando da Railway. São poucos campos, então eles ficam no painel, e esta seção é a fonte deles.
+**Onde a configuração mora.** O `railway.json` foi descontinuado, e serviços novos não podem usá-lo. O substituto, um arquivo `.railway/railway.ts`, pede uma biblioteca nova. A configuração foi feita pela CLI e pela API da Railway (seção 2.6), e as tabelas abaixo são a referência dela, campo a campo, também para refazer pelo painel.
 
 **Por que o banco vem de uma imagem.** O PostgreSQL padrão da Railway não tem PostGIS. O modelo de PostGIS da Railway usa o PostgreSQL 16, e o banco local está no 17. A imagem oficial `postgis/postgis:17-3.7` mantém as mesmas versões.
 
-### 2.1 No painel, uma vez
+### 2.1 A configuração, campo a campo
 
 **O banco.**
 1. Criar um projeto vazio e, nele, **+ New**, **Docker Image**, `postgis/postgis:17-3.7`. Renomear o serviço para `PostGIS`.
@@ -144,25 +144,29 @@ Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num p
 
 ### 2.3 Cópias de segurança
 
-- **Na aba Backups** de cada serviço com volume, `PostGIS` e `motor`, ligar as cópias diária e semanal.
-  - **A diária** é feita a cada 24 h e guardada por 6 dias.
-  - **A semanal** é feita a cada 7 dias e guardada por 27 dias.
-  - Também existe uma mensal, guardada por 89 dias.
-- **Restaurar:** na aba Backups, escolher a data e clicar em Restore. A cópia volta como um volume novo, no mesmo lugar, e o antigo fica desmontado até o deploy.
-- **As capturas no volume do motor são a fonte de verdade.** Se o banco se perder e não houver cópia, `pnpm engine rebuild`, com o coletor parado, refaz as observações a partir delas, e o Arquivo se remonta sozinho no boot seguinte.
-- **Limites:**
-  - as cópias só voltam no mesmo projeto e no mesmo ambiente;
-  - apagar um volume apaga as cópias dele;
-  - a documentação não diz quanto custa guardá-las.
+**As cópias da Railway exigem o plano Pro.** A documentação não restringe, mas a API respondeu, ao tentar ligar o agendamento em 02/12/2026: "Manual backups and backup schedules are only available for Pro workspaces".
+
+**Sem cópias, o que protege os dados.**
+- **As capturas no volume do motor são a fonte de verdade.** Se o banco se perder, `pnpm engine rebuild`, com o coletor parado, refaz as observações a partir delas, e o Arquivo se remonta sozinho no boot seguinte.
+- **O que não se refaz:** o histórico dos momentos congelados há mais de 67 dias. O volume das capturas também não tem cópia fora dele.
+
+**As saídas,** em decisão:
+- **O plano Pro,** com cópias diárias, semanais e mensais. Para restaurar, basta escolher a data na aba Backups.
+- **Uma cópia própria num bucket da Railway,** que o plano Hobby permite.
+- **Ficar sem cópias por enquanto.**
 
 ### 2.4 Monitoramento
 
 - **Na própria Railway:**
   - as abas Metrics e Logs de cada serviço, com CPU, memória, disco e rede por 30 dias;
   - a política de reinício Always traz o motor de volta depois de uma queda.
-- **O healthcheck do deploy não vigia o serviço depois.** A documentação diz que ele só é usado durante o deploy.
-- **Monitor externo, recomendado:** um serviço gratuito de disponibilidade consultando `https://<domínio do motor>/health` a cada 5 minutos, com alerta por e-mail quando a resposta não for 200. Isso cobre o motor fora do ar, a coleta parada e o catálogo atrasado (D50, D56).
-- **Gastos:** em Workspace, Usage, ligar um alerta por e-mail, por exemplo em US$ 8, e, se quiser, um limite rígido. O limite rígido desliga tudo ao ser atingido, e o mínimo é US$ 10.
+- **O healthcheck do deploy** (`/live`) não vigia o serviço depois. A documentação diz que ele só é usado durante o deploy.
+- **Disponibilidade:** o fluxo `.github/workflows/engine-health.yml` consulta `/health` a cada 15 minutos.
+  - **O endereço** fica na variável `ENGINE_HEALTH_URL` do repositório, fora dos arquivos.
+  - **Quando a resposta não é 200,** a execução falha, e o GitHub manda e-mail para quem alterou o agendamento por último.
+  - **O que cobre:** o motor fora do ar, a coleta parada e o catálogo atrasado (D50, D56).
+  - **Quando começa:** fluxos agendados só rodam no ramo principal, então ele vale depois do merge. O GitHub pode atrasar execuções agendadas em alguns minutos.
+- **Gastos:** o workspace tem um alerta por e-mail em US$ 15 no ciclo. Não há limite rígido, que desligaria tudo ao ser atingido.
 
 ### 2.5 Custo mensal estimado
 
@@ -208,15 +212,52 @@ A cobrança é pelo uso de fato, por segundo.
 
 **O que não entrou na conta:** o armazenamento das cópias de segurança, que a documentação não precifica, e a Vercel, que tem o plano próprio.
 
-### 2.6 O que conferir no primeiro deploy
+### 2.6 O que foi configurado
 
-- **O log do build:** Node 22.22.3 e pnpm 11.24.0. A Railway escolhe o pnpm pelo `packageManager`, e essa combinação não foi testada lá.
-- **O log do motor:**
-  - `catalog copied from the repository`;
-  - `empty database: fetching the last 30 days first`;
-  - uma linha `archive` com cerca de 10.700 momentos.
-- **O endereço público:** `https://<domínio do motor>/health` responde 200 em cerca de um minuto.
-- **O site na Vercel:** mostra os momentos, o Arquivo e a busca.
+Configurado em 02/12/2026 pela CLI da Railway (5.74.0) e pela API dela, e pela CLI da Vercel (59.1.4). Nenhum valor secreto foi gravado no repositório.
+
+**Railway, projeto `atlas`, ambiente `production`, região `us-east4`.**
+
+| Serviço | Configuração |
+|---|---|
+| `PostGIS` | Imagem `postgis/postgis:17-3.7`. Volume `postgis-volume-5Iqr` em `/var/lib/postgresql/data`. Endereço privado `postgis.railway.internal`. Sem domínio público. Variáveis `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` (gerada na configuração) e `PGDATA` |
+| `motor` | Repositório `maricastroc/atlas`, ramo `railway-engine` até o merge do PR #12. Depois, `main`. Build `pnpm --filter @atlas/engine typecheck`, início `pnpm engine collect`, healthcheck `/live` com 300 s, reinício Always e os watch paths da seção 2.1. Volume `motor-volume` em `/data`. Domínio `https://motor-production-3cab7b08.up.railway.app`, na porta 8080. Variáveis da seção 2.1, com o `ENGINE_SECRET` gerado na configuração |
+
+- **Os ajustes de build e deploy** foram aplicados pela mutação `serviceInstanceUpdate` da API, porque o `railway environment edit` respondia "No changes to apply".
+
+**Vercel, projeto `atlas`.**
+- **As variáveis:** `ENGINE_URL` e `ENGINE_SECRET` em Production e Preview, com o segredo marcado como sensível. `ENABLE_EXPERIMENTAL_COREPACK` já existia.
+- **O Node:** passou de 26.x para 22.x.
+- **As funções** ficam em `iad1`, em Washington, perto do motor.
+- **A produção** foi publicada de novo, e o endereço é `https://atlas-omega-gold-64.vercel.app`.
+
+**GitHub.** A variável `ENGINE_HEALTH_URL` do repositório, usada pelo fluxo de disponibilidade.
+
+**Validado em 02/12/2026.**
+- **O build na Railway:** Node 22.22.3 e pnpm 11.24.0, pelo `.nvmrc` e pelo `packageManager`.
+- **O primeiro boot do motor:**
+  - o catálogo foi copiado para `/data/catalog`;
+  - vieram os 30 dias: 9.636 eventos do USGS e 11.244 do EMSC;
+  - 34 momentos ao vivo;
+  - o Arquivo, com 10.747 momentos, foi montado em 64 s. Localmente, a montagem leva 18 s.
+- **O motor pelo endereço público:**
+  - `/live` e `/health` respondem 200 sem a chave;
+  - `/now` sem a chave responde 401;
+  - com a chave, as rotas respondem em 0,3 a 0,6 s;
+  - a primeira chamada, que carrega os dados de contexto, levou 13 s.
+- **O site na Vercel:**
+  - `/api/motor/now` traz os momentos atuais;
+  - a busca acha o Japão, com 869 momentos;
+  - a página `/?momento=a-201103110546` chega do servidor com o título;
+  - a imagem de compartilhamento sai em PNG;
+  - `/api/motor/health` não é repassado.
+- **No Chrome sem janela,** o site público mostrou o Agora e o Japão com os dados reais, sem erros no console. As capturas estão em [revisao/capturas-publicacao](revisao/capturas-publicacao/).
+
+![O site público com o Japão escolhido](revisao/capturas-publicacao/producao-japao.jpg)
+
+**Fica para depois do merge do PR #12:**
+- trocar o ramo do `motor` para `main`;
+- confirmar a primeira execução do fluxo de disponibilidade.
 
 ## 3. O que vai para o R2
 
