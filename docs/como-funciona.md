@@ -97,6 +97,7 @@ Cada processo tem um número de versão em `packages/domain/src/versions.ts`. O 
 | Texto | 7 | "No interior da placa" de volta sob três condições. Subducção preferida nos empates perto das fossas. A dorsal forma "crosta nova" |
 | Texto | 8 | Nomes romenos com vírgula embaixo (Brașov), Golmud no lugar do nome em pinyin, e São Francisco |
 | Texto | 10 | Título, abertura e linha de cima da ficha 4.10, nomes consagrados do USGS e nomes curtos de cidades. A versão 9 foi um passo intermediário e não chegou a ser publicada |
+| Texto | 11 | 49 nomes consagrados, com a fonte do nome na nota e o nome em português quando fontes confiáveis o sustentam (D51) |
 
 A versão 1 de cada processo é a descrita no diagnóstico.
 
@@ -722,11 +723,11 @@ Exemplos:
 | Sentido | Significativo para o USGS e 100 respostas ou mais | Abaixo de 100 respostas, "sentido" diria pouco. "Por milhares" a partir de mil, "por centenas" abaixo |
 | Raro no texto | O último do mesmo tamanho há 5 anos ou mais | O mesmo limiar da raridade (4.6). Com um tremor igual há poucos meses, "raro" soaria como contradição, embora a taxa de 54 anos sustente a raridade. A raridade continua na pontuação |
 | Sequência curta | Até 55 caracteres com "e suas réplicas" | Medido: acima disso, o título passa de duas linhas nas telas largas |
-| Nome consagrado | O nome que o USGS dá ao evento, conferido na página dele, em português | Reconhecido por tempo (2 minutos), magnitude (0,2) e lugar (100 km), porque o Arquivo guarda o tempo arredondado ao minuto |
+| Nome consagrado | Lista curada de 49 tremores, cada um ligado a um evento do USGS. O nome é o do USGS, em português, ou o nome consagrado em português quando fontes confiáveis o sustentam | Reconhecido por tempo (2 minutos), magnitude (0,2) e lugar (100 km), porque o Arquivo guarda o tempo arredondado ao minuto. A lista parte dos 20 maiores desde 1900 e dos de 3 mil mortes ou mais, sem que isso exclua outros reconhecidos, como Loma Prieta e Northridge |
 | Largura do cartão | `min(44vw, 720px)` nas telas a partir de 761 px | A letra do título cresce com a tela; com o cartão preso em 540 px, títulos de duas linhas iam para três em 1440 e 1920 |
 
 **Os limites.**
-- **Nomes consagrados:** por enquanto só os quatro conferidos: São Francisco 1906, Alasca 1964, Sumatra-Andamã 2004 e Tōhoku 2011. Valdívia 1960, o maior registrado, ainda sai "Um grande terremoto e suas réplicas a 97 km de Temuco".
+- **Nomes consagrados:** a lista é curada à mão e não cresce sozinha. Um grande terremoto novo sai com o título pela regra até alguém conferir o nome e incluí-lo. A lista e as fontes de cada nome estão em [revisao/opcionais.md](revisao/opcionais.md).
 - **Nomes do GeoNames:** alguns nomes oficiais longos foram trocados à mão (Acapulco, Tapachula, Lázaro Cárdenas e outros). Na China, os sufixos "Zhen" e "County" saem por regra. Outros podem aparecer com o nome oficial completo.
 - **Momentos congelados:** um momento congelado guarda os motivos da época em que foi detectado (D34). O texto dele é refeito com a regra nova, mas os motivos não mudam.
 - **O questionário do USGS** é muito usado nos Estados Unidos e pouco fora deles (4.7).
@@ -819,7 +820,7 @@ O método sismológico inteiro é código do Atlas. Foi uma escolha: cada regra 
 4. **Texto.** Na mesma rodada, `describeWith` gera o texto de cada momento ativo e o grava na coluna `description` com as versões (`migrations/0004_descriptions.sql`).
 5. **API.** `http.ts` lê o texto gravado e responde `/now` (tremores das últimas 27 horas, momentos do dia e o "neste dia" do calendário de quem pede), `/moments`, `/moments/:id`, `/archive/points` e `/archive/list`.
 6. **Proxy.** O site não fala direto com o motor: `apps/web/src/app/api/motor/[...path]/route.ts` repassa só as rotas permitidas, com a chave `ENGINE_SECRET` quando ela existe.
-7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`vigilia/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
+7. **Tela.** `apps/web/src/vigilia/Vigilia.tsx` desenha o globo sem esperar o motor, lê `/now` a cada 60 s, desenha os tremores e os momentos no globo (`engines/maplibre/engine.ts`) e no eixo de luz (`vigilia/ui/LightAxis.tsx`), e abre cartões, Prancha, reconstituição e Arquivo (`vigilia/ui/Panels.tsx`, `DecadeAxis.tsx`). O endereço acompanha o momento aberto (`?momento=`). No fim da Prancha, "Antes, nesta área" lista os maiores do Arquivo num raio de 300 km, anteriores ao momento (`/archive/list?mode=place&before=`). Folhear guarda o percurso, que "Prancha anterior" e o voltar do navegador desfazem. As páginas de leitura ficam em `apps/web/src/app/momentos/` e `app/fichas/`.
 
 ## 9. Reprodutibilidade
 

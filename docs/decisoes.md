@@ -441,3 +441,16 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Por quê:** o coletor ficou 29 horas parado sem aviso, e a tela continuava dizendo "Agora".
 - **O resto do R19** (`verify` das revisões e capturas, `report` só de leitura, `rebuild` sem tocar nos momentos e a trava de um escritor por vez) já estava feito num commit anterior desta revisão (`d2d991b`) e foi conferido no banco local. O R19 está completo.
 - **Detalhes:** [revisao/r19-coleta.md](revisao/r19-coleta.md).
+
+## 2026-12-01 · Revisão da fase 1: opcionais da onda 3
+
+### D51. Nomes consagrados com base no USGS, Prancha que se folheia com volta, e sem ícones de tipo
+
+- **Decisão:**
+  - **Nomes (O1).** 49 tremores do Arquivo levam o nome consagrado. Os 20 maiores desde 1900 e os de 3 mil mortes ou mais são o ponto de partida, sem ser critério excludente: Loma Prieta e Northridge entraram por serem historicamente reconhecidos. O USGS identifica cada evento. O nome em português vale quando fontes confiáveis o sustentam, como em "O grande terremoto de Kantō", "O terremoto de Haiyuan", "O terremoto do México de 1985" e "O terremoto de Mianmar de 2025". A nota do nome declara a fonte.
+  - **Antes, nesta área (O2).** O fim da Prancha mostra os três maiores momentos do Arquivo num raio de 300 km, anteriores ao momento aberto. Tocar num deles folheia a Prancha. "Prancha anterior", no topo, e o voltar do navegador refazem o percurso para trás sem sair da Prancha.
+  - **Ícones (O3).** Os ícones dos tipos de momento não voltam. O rótulo basta, e o globo já desenha o padrão de cada tipo.
+- **Por quê:** os nomes são como o público conhece os grandes terremotos, e o Arquivo tinha só quatro. A Prancha passa a contar a história sísmica de uma região a partir de qualquer momento, inclusive um em andamento. Os ícones se repetiam em quase toda linha e liam como outra coisa.
+- **Medido:** os 49 nomes casam com um momento do Arquivo. No Chrome sem janela, Agora e Arquivo a 60 quadros por segundo.
+- **Detalhes:** [revisao/opcionais.md](revisao/opcionais.md).
+

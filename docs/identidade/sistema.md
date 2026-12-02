@@ -156,9 +156,12 @@ Anil, Gravura e a didone continuam abertos em `/estudo` por parâmetro, para con
 ## Em aberto
 
 - **Hospedagem da imagem de dia.** O protótipo busca os tiles direto no GIBS da NASA. Antes de publicar, precisa de uma cópia nossa (R2) e de uma decisão registrada.
-- **Sonda de 10 s no Safari** com a identidade nova. A D15 exige; a medição ainda não foi feita com a janela visível.
-- **Movimento reduzido:** corte seco no lugar do voo e do replay para quem pede menos movimento.
+- **Movimento reduzido no replay.** Os voos já são instantâneos para quem pede menos movimento (D46, D48). Falta o corte seco na reconstituição.
 - **Sonda por teclado e por toque.**
-- **Celular:** conferido, não desenhado em detalhe.
-- **Contraste do texto sobre a imagem:** hoje depende de um degradê fixo. Falta medir nos piores casos, como o deserto de dia.
-- **Ícones dos tipos de momento:** a primeira rodada desenhou quatro. A segunda usa só o rótulo. Falta decidir se voltam.
+
+## Fechado na revisão da fase 1
+
+- **Ícones dos tipos de momento:** não voltam. O rótulo basta, e o globo já desenha o padrão de cada tipo (D51).
+- **Sonda de 10 s no Safari:** 60 e 59 quadros por segundo na onda 3. As sondas seguintes rodam no Chrome sem janela.
+- **Celular:** desenhado no R17 (D47).
+- **Contraste sobre a imagem:** medido nos piores casos, de dia sobre deserto, e resolvido com o halo nas letras (D45).
