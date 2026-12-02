@@ -8,7 +8,8 @@ import { ago } from "../format";
 import { BasisMark } from "../../identity/BasisMark";
 import { BASIS, KIND, NUMERALS } from "../../identity/words";
 import { magnitude } from "../format";
-import type { ArchiveMode, MomentPage, MomentSummary } from "../data";
+import type { ArchiveMode, MomentPage, MomentSummary, RegionData } from "../data";
+import { placeCount, placeKind } from "./PlaceSearch";
 
 export { KIND };
 export const numeral = (index: number) => NUMERALS[index] ?? String(index + 1);
@@ -234,6 +235,7 @@ export function archiveTitle(mode: ArchiveMode, minMagnitude: number): string {
   if (mode.mode === "year") return `Os maiores de ${mode.year}`;
   if (mode.mode === "day") return `Neste dia, ${mode.day} de ${new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(Date.UTC(2000, mode.month - 1, 1))}`;
   if (mode.mode === "place") return `Num raio de 300 km de ${mode.label}`;
+  if (mode.mode === "region") return mode.place.kind === "city" ? `Num raio de 300 km de ${mode.place.name}` : mode.place.name;
   return `Os maiores desde 1900, de magnitude ${floor} ou mais`;
 }
 
@@ -251,6 +253,11 @@ export function ArchivePanel({
   picked,
   onHover,
   onPick,
+  region,
+  realNow,
+  onOpenRecent,
+  onYear,
+  onClearPlace,
 }: {
   mode: ArchiveMode;
   minMagnitude: number;
@@ -265,8 +272,16 @@ export function ArchivePanel({
   picked: string | null;
   onHover: (id: string | null) => void;
   onPick: (moment: MomentSummary) => void;
+  region: RegionData | null;
+  realNow: number;
+  onOpenRecent: (moment: MomentSummary) => void;
+  onYear: (year: number | null) => void;
+  onClearPlace: () => void;
 }) {
   const today = new Date();
+  const place = mode.mode === "region" ? mode.place : null;
+  const recent = mode.mode === "region" && mode.year === null && region?.place.id === mode.place.id ? region.recent : [];
+  const floor = minMagnitude.toLocaleString("pt-BR");
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     if (picked) list.current?.querySelector('[data-picked="true"]')?.scrollIntoView({ block: "nearest" });
@@ -275,9 +290,28 @@ export function ArchivePanel({
     <section className="arquivo-panel">
       <p className="kicker">
         <span>Arquivo</span>
-        <span>Catálogo do USGS desde 1900</span>
+        {place ? <span>{placeKind(place)}</span> : <span>Catálogo do USGS desde 1900</span>}
+        {place && <span>{placeCount(place.count, place.kind === "city")}</span>}
       </p>
       <h1 className="arquivo-title">{archiveTitle(mode, minMagnitude)}</h1>
+      {mode.mode === "region" ? (
+        <div className="arquivo-modes" role="group" aria-label="Período">
+          <button type="button" className="chip" aria-pressed={mode.year === null} onClick={() => onYear(null)}>
+            Desde 1900
+          </button>
+          {mode.year !== null && (
+            <button type="button" className="chip" aria-pressed="true">
+              {mode.year}
+            </button>
+          )}
+          <button type="button" className="arquivo-clear" onClick={onClearPlace}>
+            Todos os lugares
+          </button>
+          <span className="arquivo-hint">
+            {mode.year === null ? `Os maiores desde 1900, de magnitude ${floor} ou mais. Toque no eixo para ver um ano.` : `Os maiores de ${mode.year}, de magnitude ${floor} ou mais.`}
+          </span>
+        </div>
+      ) : (
       <div className="arquivo-modes" role="group" aria-label="O que mostrar">
         <button type="button" className="chip" aria-pressed={mode.mode === "top"} onClick={() => onMode({ mode: "top" })}>
           Os maiores
@@ -287,6 +321,7 @@ export function ArchivePanel({
         </button>
         <span className="arquivo-hint">{mode.mode === "place" ? "Toque em outro ponto do globo para mudar o lugar." : "Toque no globo para ver um lugar. Toque no eixo para ver um ano."}</span>
       </div>
+      )}
       <div className="arquivo-filters" role="group" aria-label="Magnitude mínima">
         {MAGNITUDES.map((value) => (
           <button key={value} type="button" className="chip" aria-pressed={minMagnitude === value} onClick={() => onMagnitude(value)}>
@@ -296,6 +331,21 @@ export function ArchivePanel({
       </div>
       <ol ref={list} className="arquivo-list" data-loading={loading}>
         {failed && <li className="arquivo-empty">O arquivo não respondeu. Tente de novo em instantes.</li>}
+        {recent.length > 0 && <li className="arquivo-section">Recentes, ao vivo</li>}
+        {recent.map((item) => (
+          <li key={item.id} className="arquivo-recent">
+            <button type="button" className="rail-item" onClick={() => onOpenRecent(item)}>
+              <span className="rail-numeral" aria-hidden>·</span>
+              <span className="rail-text">
+                <span className="rail-kind">
+                  {KIND[item.kind]} · magnitude {magnitude(item.magnitude)} · {whenLabel(item.time, false, realNow)}
+                </span>
+                <span className="rail-name">{item.title}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+        {recent.length > 0 && <li className="arquivo-section">Desde 1900</li>}
         {items.length === 0 && !loading && !failed && <li className="arquivo-empty">Nenhum momento com esses filtros.</li>}
         {items.map((item, index) => (
           <li key={item.id} data-picked={item.id === picked} onMouseEnter={() => onHover(item.id)} onMouseLeave={() => onHover(null)}>
@@ -324,6 +374,16 @@ export function ArchivePanel({
           </li>
         ))}
       </ol>
+      {place && (
+        <p className="arquivo-note">
+          <BasisMark basis="calculated" />
+          {place.kind === "country"
+            ? "O país de cada momento é o da cidade de referência, o mesmo da linha de cima. Momentos sem país entram no país mais próximo, a até 300 km da costa."
+            : place.kind === "sea"
+              ? "Entram os momentos com epicentro dentro dos limites deste mar, pelo Natural Earth."
+              : `Entram os momentos com epicentro a até 300 km de ${place.name}.`}
+        </p>
+      )}
       <p className="arquivo-note">
         <BasisMark basis="observed" />
         De 1900 a 1972, o catálogo usado só tem tremores de magnitude 6,5 ou mais.

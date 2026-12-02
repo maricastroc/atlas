@@ -33,6 +33,15 @@ export async function loadNightLights(): Promise<NightLights> {
   };
 }
 
+export async function loadNightLightsOrNone(): Promise<NightLights | null> {
+  try {
+    return await loadNightLights();
+  } catch (reason) {
+    console.warn("night lights unavailable, drawing the night without them", reason);
+    return null;
+  }
+}
+
 export interface QuakeData {
   feed: QuakeFeed;
   provenance: Provenance;

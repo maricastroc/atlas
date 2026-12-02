@@ -571,3 +571,38 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - Agora, Arquivo e a reconstituição a 60 quadros por segundo.
 - **Detalhes:** [revisao/etapa-5-fechamento.md](revisao/etapa-5-fechamento.md).
 
+
+### D61. As luzes da noite no repositório até o R2, e o globo segue sem elas
+
+- **Decisão:**
+  - **No repositório, por enquanto.** As duas imagens do Black Marble 2016, de 1,3 MB e 0,4 MB, saem do `.gitignore` e entram no repositório até existir a cópia no R2.
+  - **O globo não depende delas.** Se a imagem não chegar, a tela principal desenha a noite com uma textura vazia. Ficam o dia, a noite e o crepúsculo, e somem as cidades acesas.
+  - **A publicação** fica descrita em [publicacao.md](publicacao.md): as variáveis da Vercel, o motor na VPS e o que vai para o R2.
+- **Por quê:**
+  - **O build da Vercel** monta o site a partir do repositório. Sem as imagens, ele terminava sem erro, mas a tela principal parava ao preparar o globo e mostrava "Algo deu errado ao preparar o globo".
+  - **Baixar no build** chamaria a NASA a cada publicação, contra a regra de baixar uma vez e guardar.
+  - **Uma imagem que falta** não deve derrubar o globo, que é o meio de interação.
+- **Medido no Chrome sem janela,** com as imagens bloqueadas: o globo e o cartão do momento aparecem, sem erro na página. O lado noturno perde também o contorno fraco dos continentes, que vem da mesma imagem.
+- **Fica para a publicação:** mover as imagens para o R2 e voltar a ignorar `fixtures/imagery/`.
+
+### D62. A busca geográfica, com o contorno do país e a costa de 300 km
+
+- **Decisão:** as quatro recomendações da proposta em [revisao/busca.md](revisao/busca.md).
+  - **O campo.** "Buscar um lugar" fica no cabeçalho, ao lado da marca. No celular, "Buscar" fica abaixo dela. A busca acha países, mares e cidades, com o número de momentos de cada um.
+  - **O lugar no Arquivo.** Escolher um lugar leva ao Arquivo filtrado: a câmera enquadra o lugar, e o globo, o eixo e a lista mostram só os momentos dele. Combina com a magnitude e com um ano do eixo.
+  - **O contorno.** O país escolhido ganha uma linha fina, por cima da noite. Mares e cidades não têm contorno.
+  - **A costa.** Um país reúne os momentos do cartão e também os momentos sem país a até 300 km da costa dele. Isso revê, com um dado novo, a regra da D52, que só usava o país do cartão.
+  - **A lista.** Até 3 momentos recentes do ao vivo e, depois, os maiores desde 1900.
+  - **O Mar do Caribe.** "Mar das Caraíbas", a grafia de Portugal, vira "Mar do Caribe". A versão do texto passa a 12.
+- **Por quê:**
+  - **O contorno:** à noite, o país escolhido só aparecia pelas luzes das cidades. A linha mostra o lugar e deixa claro por que tremores no mar também entram.
+  - **A costa:** só com o país do cartão, os Estados Unidos ficavam sem 285 momentos, 47 deles de magnitude 7 ou mais, como os das Ilhas Rat, Andreanof e Unimak. A Rússia ficava sem o das Ilhas Curilas. Eles não têm país porque nenhuma cidade de 15 mil habitantes fica perto.
+  - **O Caribe:** buscar "caribe" não achava nada, e 86 textos do Arquivo usavam a grafia de Portugal.
+- **Medido:**
+  - 9.530 dos 10.746 momentos do Arquivo têm país, 1.510 deles pela costa;
+  - a montagem do Arquivo passou de cerca de 15 s para 17 s;
+  - a lista de revisão de 30 dias ficou igual;
+  - a sonda de 10 s no build de produção deu 60 quadros por segundo em Agora, no Arquivo e com o Japão escolhido.
+- **Achado no caminho:** a camada do rastro da Estação Espacial era reenviada ao deck.gl depois de descartada, quando a Estação sumia e voltava, e ele recusava. A camada agora vai como cópia nova a cada quadro.
+- **Fica de fora:** o lugar no endereço da página, estados e províncias, e os outros nomes de mares suspeitos (Mar Arábico, Mar de Andamão e Mar de Alborão), que só mudam com uma fonte brasileira.
+- **Detalhes:** [revisao/busca.md](revisao/busca.md) e ficha 5.13 em [como-funciona.md](como-funciona.md).

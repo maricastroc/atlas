@@ -6,7 +6,7 @@ import { BasisMark } from "../../identity/BasisMark";
 import { BASIS } from "../../identity/words";
 import { ago, coordinates, lightLine, magnitude, solarClock, utcClock, utcDate } from "../format";
 
-export function Wordmark({ fraction, angle }: { fraction: number; angle: number }) {
+export function Wordmark({ fraction, angle, children }: { fraction: number; angle: number; children?: React.ReactNode }) {
   const r = 7;
   const k = 2 * fraction - 1;
   const rx = Math.max(0.01, Math.abs(k) * r);
@@ -20,6 +20,7 @@ export function Wordmark({ fraction, angle }: { fraction: number; angle: number 
       </svg>
       <span className="wordmark-name">Atlas</span>
       <span className="wordmark-sub">o planeta agora</span>
+      {children}
     </header>
   );
 }
