@@ -156,7 +156,6 @@ Anil, Gravura e a didone continuam abertos em `/estudo` por parâmetro, para con
 ## Em aberto
 
 - **Hospedagem da imagem de dia.** O protótipo busca os tiles direto no GIBS da NASA. Antes de publicar, precisa de uma cópia nossa (R2) e de uma decisão registrada.
-- **Movimento reduzido no replay.** Os voos já são instantâneos para quem pede menos movimento (D46, D48). Falta o corte seco na reconstituição.
 - **Sonda por teclado e por toque.**
 
 ## Fechado na revisão da fase 1
@@ -165,3 +164,4 @@ Anil, Gravura e a didone continuam abertos em `/estudo` por parâmetro, para con
 - **Sonda de 10 s no Safari:** 60 e 59 quadros por segundo na onda 3. As sondas seguintes rodam no Chrome sem janela.
 - **Celular:** desenhado no R17 (D47).
 - **Contraste sobre a imagem:** medido nos piores casos, de dia sobre deserto, e resolvido com o halo nas letras (D45).
+- **Movimento reduzido:** voos instantâneos (D46, D48) e a reconstituição em cinco quadros fixos, com corte seco (D55).

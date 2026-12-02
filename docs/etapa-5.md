@@ -97,19 +97,26 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
   - **Validação com dado observado:** as chegadas medidas que o USGS publica no registro de cada evento (`phase-data`). É a fonte que o projeto já usa, sem dependência nova.
   - **Entrega:** comparação da tabela antiga com a nova, num tremor raso e num profundo, com capturas dos anéis.
 
-**5.2. Roteiro e cena.**
-- **Proposta visual primeiro:** capítulos, duração total e o capítulo das réplicas, com capturas da tela real.
-- **Ponto de partida para a proposta:**
-  - antes: o lugar no minuto anterior;
-  - ruptura;
-  - a onda pelo planeta;
-  - réplicas: os primeiros 3 dias comprimidos em poucos segundos, só quando houver réplicas;
-  - depois: o estado final, com "Ler a prancha" e o link.
-- **Duração:** entre 25 e 35 s no total, contra os 19 s de hoje.
-- **Junto com o roteiro:**
-  - O8: a câmera e o relógio viram tarefas separadas, e arrastar cancela só a câmera;
-  - movimento reduzido.
-- **Validação:** testes do roteiro e do estado, e uma sonda nova de quadros por segundo durante a reconstituição, no Chrome sem janela.
+**5.2. Roteiro e cena.** Feito em 02/12 (D55 e D56). Proposta, decisões e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md), ficha 5.9 em [como-funciona.md](como-funciona.md).
+- **Aprovado:** cinco capítulos; relógio logarítmico nas réplicas, no lugar dos 3 dias; réplicas recentes com anel e antigas em pontilhado; o eixo como roteiro; 27 s com réplicas e 19 s sem elas.
+- **Pedido na aprovação e feito:**
+  - o relógio sempre com o tempo desde a ruptura, mais a linha de ritmo;
+  - pausar, continuar, voltar e avançar capítulo, e rever, também pela barra de espaço.
+- **Profundidade no Arquivo (D56):** o catálogo histórico ganhou a profundidade e a atualização mensal. O Arquivo foi de 12.597 para 10.746 momentos, porque a regra "perto de cidade grande" passou a medir até o foco também ali.
+- **Também corrigido:** a linha que cruzava o globo perto de 180°.
+- **Plano original:**
+  - **Proposta visual primeiro:** capítulos, duração total e o capítulo das réplicas, com capturas da tela real.
+  - **Ponto de partida para a proposta:**
+    - antes: o lugar no minuto anterior;
+    - ruptura;
+    - a onda pelo planeta;
+    - réplicas: os primeiros 3 dias comprimidos em poucos segundos, só quando houver réplicas;
+    - depois: o estado final, com "Ler a prancha" e o link.
+  - **Duração:** entre 25 e 35 s no total, contra os 19 s de hoje.
+  - **Junto com o roteiro:**
+    - O8: a câmera e o relógio viram tarefas separadas, e arrastar cancela só a câmera;
+    - movimento reduzido.
+  - **Validação:** testes do roteiro e do estado, e uma sonda nova de quadros por segundo durante a reconstituição, no Chrome sem janela.
 
 **5.3. Pacote.**
 - **Formato:** versão 1, com as versões dos métodos e dos dados, como a descrição gravada já faz.

@@ -17,7 +17,7 @@ Conferidas em 02/12/2026, a pedido, antes de fechar o ramo.
 | Hora no oceano | **Resolvida** (D49). Sem cidade a até 500 km, a tela segue a descrição e mostra a hora em UTC, sem chamar de hora local | Nada | Fechada |
 | Monitoramento da coleta (R19) | **Resolvido no código** (D50): `GET /health`, aviso no `pnpm engine status` e o relógio da tela | Em produção, o coletor como serviço próprio na VPS, que volta sozinho se cair, e um monitor externo que chama o `/health` e avisa alguém quando ele não responde 200. Aqui o coletor só roda quando é chamado | Na publicação, com a VPS |
 | Corte entre o Arquivo e o ao vivo | **Resolvida no passo 5.0** (D53). A consulta de atualização do USGS (D35) trouxe revisões de tremores de outubro, e o início do ao vivo tinha recuado de 31/10 para 06/10, deixando 17 momentos fora dos dois lados. Agora o início conta só os tremores que chegaram pelos feeds até 31 dias depois de acontecer. O Arquivo voltou a 12.597 momentos, até 31/10 | Nada | Fechada |
-| Atualização do catálogo histórico | **Aberta.** O catálogo vai até 28/11/2026 e é atualizado à mão (`node scripts/context-data.ts history`). A partir de 04/01/2027, a busca de 37 dias passa do fim do catálogo, e a réplica de um terremoto anterior só é vista se ele estiver num momento carregado | Uma rotina mensal de atualização, com o resumo dos dados mudando de versão e os textos refeitos pelo motor | Antes da publicação |
+| Atualização do catálogo histórico | **Resolvida no passo 5.2** (D56). O coletor atualiza o catálogo sozinho quando ele passa de 31 dias, e `pnpm engine catalog` faz o mesmo na hora. O catálogo ganhou a profundidade do foco, e o `status` e o `/health` avisam quando ele passa de 45 dias | Nada | Fechada |
 
 ## Veredito
 

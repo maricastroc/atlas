@@ -486,3 +486,31 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **De onde vem a cópia:** o original da ANU não responde mais. A cópia em texto é a dos testes do ObsPy (LGPL), que a usa para conferir o próprio cálculo e o do TauP. Os números são os da tabela publicada.
 - **Detalhes:** ficha 5.6 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.1.
 
+### D55. A reconstituição é um roteiro de cinco capítulos
+
+- **Decisão:**
+  - **Capítulos.** A reconstituição tem cinco: antes, ruptura, a onda, réplicas e depois. Dura 27 s quando há réplicas depois da onda e 19 s quando não há.
+  - **Réplicas.** O capítulo vai até a última réplica, com relógio logarítmico. As recentes aparecem com anel e as antigas em pontilhado.
+  - **A cena.** É uma função do tempo da tela.
+  - **O eixo.** Vira o roteiro: os capítulos ficam marcados, e arrastar leva a cena para aquele ponto.
+  - **O relógio.** Mostra sempre o tempo desde a ruptura, e uma linha de ritmo diz quanto o tempo está acelerado.
+  - **Os controles.** Pausar, continuar, voltar e avançar capítulo, e rever, também pela barra de espaço.
+  - **Arrastar o globo.** Solta só a câmera (O8).
+  - **Movimento reduzido.** Cinco quadros fixos, com corte seco.
+- **Por quê:** a reconstituição contava só os 11 primeiros minutos, sem dizer quanto o tempo estava comprimido. Com os 3 primeiros dias, como se pensou no plano, o capítulo de Sanriku (1933) ficaria vazio. Pela lei de Omori, num relógio logarítmico as réplicas chegam num ritmo quase constante.
+- **Também corrigido:** os traços dos anéis que cruzavam 180° eram desenhados pelo lado longo do globo.
+- **Medido:** 60 quadros por segundo durante a reconstituição, também com os 4.631 tremores de Tōhoku na cena.
+- **Detalhes:** [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e ficha 5.9 em [como-funciona.md](como-funciona.md).
+
+### D56. Catálogo histórico com a profundidade e atualização mensal
+
+- **Decisão:**
+  - **A profundidade.** O catálogo histórico guarda a profundidade do foco que o USGS publica. Os momentos do Arquivo a usam na detecção, no texto e na reconstituição.
+  - **Quando falta.** Nos 47 tremores sem profundidade, a reconstituição diz que calcula as ondas como se o tremor fosse raso.
+  - **A rotina mensal.** O coletor atualiza o catálogo quando ele passa de 31 dias: baixa de novo do ComCat os anos dos últimos 60 dias, refaz o catálogo e remonta o Arquivo. Se falhar, tenta de novo depois de 24 horas.
+  - **Pela mão.** `pnpm engine catalog` faz o mesmo na hora.
+  - **O aviso.** O `status` e o `/health` avisam depois de 45 dias.
+- **Por quê:** com a profundidade presumida zero, o ak135 (D54) não servia ao Arquivo. Um tremor de 631 km tinha a onda adiantada em mais de um minuto. Sem atualização, a busca de 37 dias passaria do fim do catálogo em 04/01/2027.
+- **Efeito:** o Arquivo foi de 12.597 para 10.746 momentos. Saíram 1.850, de magnitude 4,5 a 5,9, que só entravam porque a regra "perto de cidade grande" (D40) media até o epicentro, e não até o foco. Nenhum de 7 ou mais saiu. A lista de revisão de 30 dias não mudou.
+- **Detalhes:** [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [motor.md](motor.md).
+
