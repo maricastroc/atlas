@@ -711,10 +711,10 @@ O título é o primeiro caso que valer:
 A abertura é a primeira que valer: onde ficou o epicentro, para os nomes consagrados; a réplica de um terremoto anterior; as réplicas registradas; a raridade; as pessoas que disseram ter sentido; o alerta PAGER; a profundidade, a partir de 300 km; o interior da placa, uma dorsal, uma falha no fundo do oceano ou uma subducção; a profundidade, de 70 a 300 km; o lugar exato, com distância e rumo.
 
 Exemplos:
-- "Foram registradas 4.574 réplicas de magnitude 4,5 ou mais. A maior teve magnitude 7,9."
+- "Foram registradas 4.574 prováveis réplicas de magnitude 4,5 ou mais. A maior teve magnitude 7,9."
 - "No questionário do USGS, 28.961 pessoas disseram ter sentido o tremor."
 - "Sem contar réplicas, foi o primeiro tremor de magnitude 5,0 ou mais num raio de 300 km desde 1973."
-- "É uma réplica do terremoto de magnitude 8,8 de 29 de julho de 2025, cujo epicentro ficou a 202 km."
+- "Provável réplica do terremoto de magnitude 8,8 de 29 de julho de 2025, cujo epicentro ficou a 202 km."
 
 **Os parâmetros.**
 
@@ -840,56 +840,66 @@ Revisto no passo 5.1 da etapa 5, em 02/12/2026 (D54).
 
 ### 5.9 Roteiro da reconstituição
 
-Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55). Proposta e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md).
+Revisto no passo 5.2 da etapa 5, em 02/12/2026 (D55), e de novo no mesmo dia, para quem nunca estudou sismologia (D66). Proposta e capturas em [revisao/etapa-5-roteiro.md](revisao/etapa-5-roteiro.md) e [revisao/reconstituicao-narrativa.md](revisao/reconstituicao-narrativa.md).
 
-**A pergunta.** Como mostrar, em menos de meio minuto, um acontecimento que dura de segundos a anos, sem esconder quanto o tempo foi comprimido?
+**A pergunta.** Como mostrar um acontecimento que dura de segundos a anos, sem esconder quanto o tempo foi comprimido, e com tempo para ler cada explicação?
 
-**O método.** A reconstituição é um roteiro de capítulos. Cada capítulo liga um trecho do tempo da tela a um trecho do tempo do tremor, com o seu próprio ritmo. A cena inteira é uma função do tempo da tela: o relógio, os anéis, as estações acesas, as réplicas, a câmera e a legenda saem do ponto do roteiro. Por isso dá para pausar, voltar, avançar e arrastar o eixo sem que nada se perca.
+**O método.** A reconstituição é um roteiro de capítulos, e cada capítulo é uma sequência de legendas. Cada legenda fica na tela o tempo de ser lida: 1 s mais 1 s a cada 16 letras, entre 4,5 e 10 s. A duração de cada capítulo é a soma das suas legendas. Cada capítulo liga esse trecho do tempo da tela a um trecho do tempo do tremor, com o seu próprio ritmo. A cena inteira é uma função do tempo da tela: o relógio, os anéis, as estações, as réplicas, a câmera e a legenda saem do ponto do roteiro. Por isso dá para pausar, voltar, avançar e arrastar o eixo sem que nada se perca.
 
-| Capítulo | Tela | Tempo do tremor | Ritmo |
+| Capítulo | Legendas | Tempo do tremor | Ritmo |
 |---|---|---|---|
-| Antes | 3 s | 45 s antes da ruptura | Constante, 15 vezes |
-| Ruptura | 3 s | Até 12 s depois, ou até 6 s depois de a onda P chegar à superfície | Constante |
-| A onda | 11 s | Até a onda P chegar a 98° | Acelera de forma contínua, de cerca de 15 para 130 vezes |
-| Réplicas | 8 s | Até a última réplica, quando há réplicas depois da onda | Logarítmico: cada década de tempo ganha o mesmo tempo de tela |
-| Depois | 2 s | Parado no fim | Parado |
+| Antes | O contexto: o terremoto maior de que este é provável réplica, um tremor anterior na mesma área ou o último terremoto do mesmo tamanho | 45 s antes da ruptura | Constante |
+| O terremoto | A ruptura, a profundidade e, conforme o caso, a espera da onda num foco profundo, a falta de profundidade no catálogo ou o tamanho da ruptura num terremoto de 8 ou mais | Até 12 s depois, até 6 s depois de a onda P chegar à superfície, ou até a soma das legendas, o que for maior. Nunca mais devagar que o relógio real | Constante |
+| As ondas | A energia vira ondas; as ondas P; as ondas S; as estações; o enfraquecimento com a distância; o alcance em 14 minutos | Até a onda P chegar a 98° | Por marcos, acelerando de forma contínua, de cerca de 3 para 25 vezes |
+| Réplicas | O que é uma réplica; que a ligação é uma estimativa; por que o relógio acelera | Até a última réplica, quando há réplicas depois da onda | Logarítmico |
+| O enxame | No lugar de Réplicas, num enxame: o que é um enxame e que o agrupamento é uma estimativa | Até o último tremor do enxame | Logarítmico |
+| Depois | A maior réplica, ou o que os registros reais permitem saber; os avisos de catálogo antigo, de sequência em andamento ou de réplica provável | Parado no fim | Parado |
+
+A reconstituição dura de 74 s (um terremoto sem réplicas) a 110 s (um grande terremoto antigo, com réplicas).
+
+**O ritmo por marcos.** O capítulo das ondas passa por um marco a cada legenda. Cada marco é o maior de três instantes: o fenômeno que a legenda explica (a onda P a 3° do epicentro, quando ganha rótulo; a onda S a 3°; a primeira estação alcançada; a onda P a 25°; a onda P a 50°), uma curva de aceleração de base e o marco anterior somado ao avanço da curva. Assim, uma legenda nunca explica algo que ainda não está no globo, e o relógio nunca para entre duas legendas. Entre os marcos, a interpolação é monotônica (PCHIP), sem saltos de velocidade. O ritmo por marcos fica em `packages/core/src/timeline.ts` e serve a qualquer categoria.
 
 **Por que logarítmico.** Pela lei de Omori, o número de réplicas cai mais ou menos com o inverso do tempo. Num relógio logarítmico, elas chegam num ritmo quase constante. Com os primeiros 3 dias, como se pensou antes, o capítulo de Sanriku (1933) ficaria vazio, e o de Tōhoku mostraria 990 das 4.574 réplicas.
 
 **O que diz quanto o tempo foi comprimido.**
-- **O relógio grande** mostra sempre o tempo desde a ruptura, como "T + 00:05:03" ou "T + 21 meses". A data e a hora exatas continuam no relógio do canto.
-- **A linha de ritmo,** logo abaixo, diz a velocidade de cada trecho: "Tempo 15 vezes mais rápido" ou "Cada segundo aqui vale 5 dias".
+- **O relógio grande** mostra o tempo desde a ruptura e diz de que lado está: "00:05:03 · após o terremoto" ou "21 meses · após o terremoto". A data e a hora exatas continuam no relógio do canto. O cartão, a bandeira do eixo e o relógio do canto saem do mesmo instante.
+- **A linha de ritmo,** logo abaixo, diz a velocidade em palavras: "Tempo real", "Reprodução acelerada · 24×" ou "Cada segundo da reprodução representa 5 dias".
 - **A legenda das réplicas** explica por que o relógio acelera.
 
-**As réplicas na tela.** As que chegaram nos últimos 0,3 s de tela aparecem com o anel do tremor. As antigas ficam como um ponto pequeno e fraco, e o pontilhado desenha a zona de ruptura. O contador observado usa a mesma regra do texto e termina no mesmo número.
+**A apresentação progressiva.** Cada elemento entra quando a legenda o apresenta. O rótulo de cada onda aparece com a sua legenda, com o mesmo traço do anel (traços longos para a P, pontilhado para a S), e fica na cor de destaque enquanto a legenda fala dela. As estações aparecem com a legenda delas, e só então surge a linha "Estima-se que as primeiras ondas já tenham alcançado 45 das 164 estações de monitoramento sísmico". O espaço dessa linha fica reservado, para o cartão não pular.
+
+**As réplicas na tela.** As que chegaram nos últimos 0,3 s de tela aparecem com o anel do tremor. As antigas ficam como um ponto pequeno e fraco, e o pontilhado desenha a zona de ruptura. O contador usa a mesma regra do texto e termina no mesmo número. Ele diz "prováveis réplicas" e leva a marca de dado calculado, porque a ligação com o terremoto principal vem do método (4.5).
 
 **Os controles.**
-- **O botão principal** alterna entre Pausar, Continuar e Rever.
+- **O botão principal** alterna entre Pausar, Continuar e Reproduzir novamente. Enquanto a câmera voa para o começo, ele fica desligado, e a linha de ritmo diz "Preparando a reconstituição".
 - **Anterior e Próximo** saltam de capítulo.
 - **A barra de espaço** pausa e continua.
-- **Arrastar o eixo** leva a cena para aquele ponto.
+- **Arrastar o eixo** leva a cena para aquele ponto, e a câmera continua seguindo a onda.
 - **Arrastar o globo** solta a câmera, que fica onde a pessoa deixou, e a cena continua (O8).
-- **Com movimento reduzido,** a reconstituição vira cinco quadros fixos de 3,5 s, com corte seco.
+- **Com movimento reduzido,** a reconstituição vira um quadro fixo por legenda, com o tempo de leitura dela e corte seco.
+- **A legenda das bases e as ações** ("Explorar o acontecimento", "Voltar") aparecem com a cena parada.
 
 **Os limites.**
-- **A duração da ruptura** não é calculada: o capítulo marca o começo, sem dizer quanto durou.
-- **No celular,** o nome "ruptura" some do eixo, porque o capítulo é curto demais para o rótulo.
+- **A duração da ruptura** não é calculada. Num terremoto de 8 ou mais, raso, a legenda diz que a ruptura avança por mais de cem quilômetros e que as ondas partem de onde ela começou.
+- **As estações** são as de hoje. Num terremoto antigo, a legenda diz quantas já funcionavam, ou que ainda não existiam, e fala no condicional.
+- **No celular,** o nome "o terremoto" pode sumir do eixo quando o capítulo é curto demais para o rótulo, e a bandeira do eixo mostra só o tempo.
 - **As luzes da noite** são as de 2016, também nos tremores antigos.
 
 **A validação.**
-- **Testes:** o roteiro, o tempo, as legendas, o contador e os anéis perto de 180°.
-- **No Chrome sem janela,** com o build de produção, a reconstituição roda a 60 quadros por segundo, inclusive no capítulo das réplicas de Tōhoku, com 4.631 tremores na cena.
+- **Testes:** o roteiro, o ritmo por marcos, o tempo de leitura de cada legenda, a ordem das explicações, cada legenda depois do seu fenômeno, os casos raso, profundo, sem profundidade, grande, antigo, em andamento, réplica provável e enxame, o contador e a linha das estações.
+- **No Chrome sem janela,** o cartão e a bandeira do eixo mostraram o mesmo tempo em todas as amostras, tocando, pausando, saltando capítulo, arrastando o eixo, abrindo um link e reproduzindo de novo.
 
 ### 5.10 Pacote da reconstituição
 
-Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57).
+Feito no passo 5.3 da etapa 5, em 02/12/2026 (D57). Formato 2 desde a D66.
 
 **A pergunta.** Como fazer a mesma cena sair igual hoje, amanhã e em qualquer aparelho, para poder ser linkada e virar imagem?
 
 **O método.** O motor monta, para cada momento, um pacote com tudo o que a cena precisa e que não depende da tela.
 - **O tremor principal:** hora, posição, profundidade e magnitude.
 - **O roteiro:** os capítulos, com o começo, o fim e o ritmo de cada um (5.9).
-- **As legendas:** cada uma com o ponto do roteiro em que começa.
+- **As legendas:** cada uma com o ponto do roteiro em que começa e o que ela apresenta (a onda P, as estações, as réplicas), para a cena mostrar cada elemento na hora certa.
+- **A rede de estações:** quantas existem hoje e quantas já funcionavam no dia do tremor, pela data de início de cada uma.
 - **A regra do contador de réplicas:** a mesma magnitude mínima do texto.
 - **Os tremores do momento:** com a base observada.
 - **As estações:** com a chegada estimada da onda P, pela tabela do ak135 e com a profundidade do foco, com a base de reconstrução aproximada.

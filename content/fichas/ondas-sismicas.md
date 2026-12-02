@@ -20,4 +20,4 @@ A onda S chega a uma estação sempre depois da onda P. Quanto mais longe está 
 
 ## O que o Atlas mostra
 
-Na reconstituição de um momento, os dois círculos tracejados são as frentes das ondas P e S. Eles são calculados por um modelo simplificado da Terra, e por isso são uma reconstrução aproximada: ninguém mediu a onda ponto a ponto. As estações sismográficas acendem quando a frente da onda P passa por elas, pelo mesmo modelo.
+Na reconstituição de um momento, os dois círculos são as frentes das ondas: o de traços longos é a onda P, e o pontilhado é a onda S. O rótulo de cada um repete o mesmo traço. Eles são calculados por um modelo simplificado da Terra, e por isso são uma simulação aproximada: ninguém mediu a onda ponto a ponto. As estações de monitoramento sísmico acendem quando, pelo mesmo modelo, a onda P deve chegar a elas. Não é o registro real de cada estação. Num terremoto antigo, as estações são as de hoje, e muitas ainda não existiam.

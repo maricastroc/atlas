@@ -42,3 +42,32 @@ test("screen time and event time are inverse", () => {
     assert.ok(Math.abs(screenAt(replay, point.offset)! - s) < 1e-6, `${s}`);
   }
 });
+
+const keyed = script([
+  { id: "onda", screen: 30, from: 12, to: 822, pace: "keys", keys: [[0, 12], [0.2, 48], [0.45, 90], [0.6, 160], [0.8, 300], [1, 822]] },
+  { id: "depois", screen: 5, from: 822, to: 822, pace: "linear" },
+]);
+
+test("a keyed chapter passes through every key it was given", () => {
+  for (const [progress, offset] of keyed.chapters[0]!.keys!) assert.ok(Math.abs(scriptAt(keyed, progress * 30).offset - offset) < 1e-9, `${progress}`);
+});
+
+test("a keyed chapter never runs the clock backwards, and the speed has no jumps", () => {
+  let previous = -Infinity;
+  let speed = 0;
+  for (let s = 0.01; s <= 30; s += 0.01) {
+    const offset = scriptAt(keyed, s).offset;
+    assert.ok(offset >= previous - 1e-9, `${s}`);
+    const next = (offset - previous) / 0.01;
+    if (s > 0.05) assert.ok(Math.abs(next - speed) < Math.max(2, speed * 0.05), `${s}: ${speed} → ${next}`);
+    speed = next;
+    previous = offset;
+  }
+});
+
+test("a keyed chapter can be found back from the event time", () => {
+  for (const s of [0.3, 5, 12.5, 21, 29.9]) {
+    const point = scriptAt(keyed, s);
+    assert.ok(Math.abs(screenAt(keyed, point.offset)! - s) < 1e-6, `${s}`);
+  }
+});

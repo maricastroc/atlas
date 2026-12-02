@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { describePlace, fuseObservations, replayPackage, RULES, SOURCES, wherePhrase, type ArchivePoint, type Moment, type MomentPage, type MomentSummary, type NowDay } from "@atlas/domain";
+import { describePlace, fuseObservations, replayPackage, RULES, SOURCES, wherePhrase, type ArchivePoint, type Moment, type MomentPage, type MomentSummary, type NowDay, type ReplayStation } from "@atlas/domain";
 import { archiveCountryCounts, archiveCountryIds, archiveEvents, archiveList, archivePoints, archiveRecord, archiveRegion, archiveVersion, type ArchiveQuery } from "./archive.ts";
 import { buildPlaces, cityMembers, codesByName, insideSea, placeOutline, regionCountry, searchPlaces, seaMembers, type Place, type PlaceIndex } from "./places.ts";
 import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
@@ -74,22 +74,23 @@ export function archiveQuery(query: URLSearchParams): ArchiveQuery {
   return { mode: "top", minMagnitude, limit, kind };
 }
 
-export function parseStations(text: string): { code: string; position: LonLat }[] {
+export function parseStations(text: string): ReplayStation[] {
   const seen = new Set<string>();
-  const stations: { code: string; position: LonLat }[] = [];
+  const stations: ReplayStation[] = [];
   for (const line of text.split("\n")) {
     if (!line || line.startsWith("#")) continue;
-    const [, code, lat, lon] = line.split("|");
+    const [, code, lat, lon, , , start] = line.split("|");
     if (!code || seen.has(code)) continue;
     seen.add(code);
-    stations.push({ code, position: [Number(lon), Number(lat)] });
+    const since = start ? Date.parse(`${start.trim().slice(0, 19)}Z`) : NaN;
+    stations.push({ code, position: [Number(lon), Number(lat)], since: Number.isFinite(since) ? since : null });
   }
   return stations;
 }
 
 export const REPLAY_CACHE = { archive: "public, max-age=86400", closed: "public, max-age=3600", ongoing: "public, max-age=60" };
 
-export function replayBody(page: MomentPage, stations: readonly { code: string; position: LonLat }[]) {
+export function replayBody(page: MomentPage, stations: readonly ReplayStation[]) {
   const replay = replayPackage(page, stations);
   const made = (page.description as { made?: unknown }).made ?? null;
   const version = createHash("sha256").update(canonical({ replay, made })).digest("hex").slice(0, 16);

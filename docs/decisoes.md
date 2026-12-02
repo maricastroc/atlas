@@ -700,3 +700,27 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
   - **O uso do Atlas** caiu de cerca de US$ 7,80 a 9,40 para US$ 6,30 a 6,80 por mês.
 - **Fica de fora:** a memória do banco, hoje o maior item, de 0,36 a 0,41 GB.
 - **Detalhes:** [publicacao.md](publicacao.md), seções 2.3 e 2.5.
+
+## 2026-12-02 · A reconstituição para quem nunca estudou sismologia
+
+### D66. A reconstituição se lê no ritmo das legendas, e cada elemento entra quando é explicado
+
+- **Decisão:**
+  - **Legendas como marcos.** Cada capítulo é uma sequência de legendas, e cada legenda fica na tela o tempo de ser lida (1 s mais 1 s a cada 16 letras, entre 4,5 e 10 s). A duração do capítulo é a soma delas.
+  - **Ritmo por marcos.** No capítulo das ondas, cada legenda começa no maior de três instantes: o fenômeno que ela explica, uma curva de aceleração de base e o marco anterior somado ao avanço da curva. Nenhuma legenda explica o que ainda não está no globo, e o relógio nunca para. O ritmo por marcos fica no núcleo e serve a outras categorias.
+  - **Textos.** As ondas P e S são apresentadas uma de cada vez, com o significado das letras. As estações, as réplicas e o enxame são explicados quando aparecem. A ligação de um tremor a uma sequência é dita como estimativa ("provável réplica"), na reconstituição e nas outras telas. Há textos próprios para foco profundo, profundidade desconhecida, ruptura de 8 ou mais, catálogo antigo, estações que ainda não existiam, sequência em andamento e enxame.
+  - **Capítulos.** Antes, O terremoto, As ondas, Réplicas (ou O enxame) e Depois.
+  - **Rótulos.** "00:03:47 · após o terremoto" no lugar de "T + 00:03:47". "Reprodução acelerada · 24×" e "Cada segundo da reprodução representa 5 dias" no lugar de "Tempo 24 vezes mais rápido". "Onda P · cerca de 800 km", com o mesmo traço do anel. Os botões passam a "Ver reconstituição", "Explorar o acontecimento" e "Reproduzir novamente".
+  - **Nomes das bases na tela.** "Dados observados", "Dados calculados" e "Simulação aproximada". As três bases da D16 continuam as mesmas, só o nome na tela muda.
+  - **A contagem de réplicas** passa a ter a base calculada, porque a ligação ao tremor principal vem da janela de Gardner e Knopoff. Método do texto na versão 13, pacote da reconstituição no formato 2.
+  - **Leitura em movimento.** A legenda fica sem itálico. A linha das estações usa a letra de rótulo, a 15 px, e tem o espaço reservado. A legenda das bases e as ações aparecem com a cena parada.
+- **Corrigido:**
+  - **"Fim da reconstituição" antes do terremoto.** Uma reconstituição nova herdava o estado da anterior durante o voo de abertura. Agora ela começa em "Preparando a reconstituição", com os controles desligados.
+  - **Relógios diferentes.** O cartão atualizava a cada quadro, e a bandeira do eixo e o relógio do canto a cada 200 ms. A 68 vezes, isso dava até 14 s de diferença. Os três passam a sair do mesmo instante.
+  - **Arrastar o eixo soltava a câmera.** Agora só arrastar o globo solta a câmera, como diz a D55.
+  - **O enxame era contado como réplicas,** e um momento sem magnitude mínima de contagem ganhava um capítulo de réplicas com o texto quebrado.
+- **Por quê:** o pedido de Mariana foi que uma pessoa sem conhecimento prévio acompanhasse a reconstituição e entendesse o que cada elemento mostra e o que é observado ou estimado. Com 19 a 27 s, as explicações passavam mais rápido do que dava para ler.
+- **Custo:** a reconstituição passa a durar de 74 s, num terremoto sem réplicas, a 110 s, num grande terremoto antigo com réplicas. Os capítulos continuam navegáveis.
+- **Aprovado:** por Mariana, em 02/12/2026, com a duração de 74 a 110 s, sobre as capturas comparativas da interface real.
+- **Revê:** a duração e os nomes dos capítulos da D55, o nome das bases na tela da D16 e a linha das estações da D44. Fecha o item em aberto da D64 sobre "Reconstituir" e "Ler a prancha".
+- **Detalhes:** [revisao/reconstituicao-narrativa.md](revisao/reconstituicao-narrativa.md) e a ficha 5.9 em [como-funciona.md](como-funciona.md).

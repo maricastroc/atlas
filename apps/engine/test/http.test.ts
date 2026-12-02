@@ -147,6 +147,11 @@ describe("replay package", () => {
     assert.equal(first.version, replayBody(structuredClone(page), stations).version);
     const changed = { ...page, description: { ...page.description, made: { methods: { description: 12 }, data: "abc" } } } as unknown as MomentPage;
     assert.notEqual(first.version, replayBody(changed, stations).version);
-    assert.equal(first.format, 1);
+    assert.equal(first.format, 2);
+  });
+
+  it("keeps the start date of each station, to tell which ones existed at the time of a quake", () => {
+    const dated = parseStations("#Network|Station|Latitude|Longitude|Elevation|SiteName|StartTime|EndTime\nIU|ANMO|34.95|-106.46|1850|Albuquerque|1989-08-31T00:00:00.0000|\nG|XYZ|5.2|-52.73|0|Nowhere||\n");
+    assert.deepEqual(dated.map((station) => station.since), [Date.UTC(1989, 7, 31), null]);
   });
 });
