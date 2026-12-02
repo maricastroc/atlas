@@ -448,7 +448,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
             getLineWidth: 1,
             parameters: { depthCompare: "less-equal", depthWriteEnabled: false },
           }),
-        ...(stationVisible ? stationLayers : []),
+        ...(stationVisible ? stationLayers.map((layer) => layer?.clone({})) : []),
         station &&
           stationVisible &&
           new ScatterplotLayer({
