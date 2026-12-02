@@ -42,8 +42,9 @@ import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/L
 import "../identity/tokens.css";
 import "./stage.css";
 import "./vigilia.css";
-import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, readReplay, type ServedReplay, toQuake, type ArchiveMode, type ArchivePoint, type MomentPage, type MomentSummary, type NowData } from "./data";
-import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter } from "./archive";
+import { NEARBY, readArchiveList, readArchivePoints, readMoment, readNearby, readNow, readPlaces, readRegion, readReplay, type ServedReplay, toQuake, type ArchiveMode, type ArchivePoint, type PlaceResult, type RegionData, type MomentPage, type MomentSummary, type NowData } from "./data";
+import { archiveBuffer, archivePose, inMode, listCenter, rangeForDiameter, regionPose } from "./archive";
+import { PlaceSearch } from "./ui/PlaceSearch";
 import { DecadeAxis } from "./ui/DecadeAxis";
 import { ArchivePanel, Highlights, Kicker, numeral, Rail, Sheet, type PlateStep } from "./ui/Panels";
 
@@ -240,7 +241,9 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
   const touched = useRef(false);
   const leadRef = useRef<MomentSummary | null>(null);
   const pickedRef = useRef<string | null>(null);
-  const archiveMatch = useMemo(() => (archiveMode.mode === "top" ? null : (point: ArchivePoint) => inMode(archiveMode, point)), [archiveMode]);
+  const [region, setRegion] = useState<RegionData | null>(null);
+  const regionIds = useMemo(() => new Set(region?.ids ?? []), [region]);
+  const archiveMatch = useMemo(() => (archiveMode.mode === "top" ? null : (point: ArchivePoint) => inMode(archiveMode, point, regionIds)), [archiveMode, regionIds]);
   const framed = useRef("");
   const archiveResultRef = useRef(archiveResult);
   const pickedId = picked && archiveResult.items.some((item) => item.id === picked) ? picked : null;
@@ -403,7 +406,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
   );
 
   const openArchive = useCallback(
-    async (options: { fromHistory?: boolean } = {}) => {
+    async (options: { fromHistory?: boolean; to?: CameraPose } = {}) => {
       const a = api.current;
       if (!a) return;
       const ticket = ++request.current;
@@ -422,11 +425,40 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       framed.current = known.map((item) => item.id).join(",");
       const center: LonLat = known.length ? listCenter(known) : [a.engine.getCamera().lon, 12];
       const live = a.clock.isLive();
-      const arrived = await a.director.fly({ to: archivePose(center, archiveRange()), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
+      const arrived = await a.director.fly({ to: options.to ?? archivePose(center, archiveRange()), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
       if (arrived && current(ticket)) a.clock.goLive();
     },
     [leavePlate],
   );
+
+  const choosePlace = useCallback(
+    async (place: PlaceResult) => {
+      const data = await readRegion(place.id);
+      if (!data) return;
+      setRegion(data);
+      setArchiveMode({ mode: "region", place: data.place, year: null });
+      api.current?.engine.setOutline?.(data.outline.length ? data.outline : null);
+      const pad = paddingFor("arquivo");
+      const free = Math.min(window.innerWidth - pad.left - pad.right, window.innerHeight - pad.top - pad.bottom);
+      const to = regionPose(data.place, (0.68 * free) / window.innerHeight, Math.max(21000, archiveRange()));
+      if (sceneRef.current !== "arquivo") {
+        void openArchive({ to });
+        return;
+      }
+      setPicked(null);
+      const a = api.current;
+      if (!a) return;
+      const live = a.clock.isLive();
+      void a.director.fly({ to, padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined });
+    },
+    [openArchive],
+  );
+
+  const clearPlace = useCallback(() => {
+    setRegion(null);
+    setArchiveMode({ mode: "top" });
+    api.current?.engine.setOutline?.(null);
+  }, []);
 
   const back = useCallback(() => {
     if (originRef.current === "arquivo") void openArchive();
@@ -888,6 +920,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       setReady(true);
       window.setTimeout(() => setFirstGone(true), 900);
       if (probeMode === "arquivo") window.setTimeout(() => void openArchive(), 1500);
+      if (probeMode === "lugar") window.setTimeout(() => void readPlaces("japão").then((found) => found?.places[0] && choosePlace(found.places[0])), 1500);
       if (initialMoment) {
         const link = readSceneLink(location.search);
         void openMoment(initialMoment, initialMoment.startsWith("a-") ? "arquivo" : "agora", { fromHistory: true, still: link?.instant !== null && link?.instant !== undefined }).then(() => {
@@ -911,7 +944,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       engine?.destroy();
       api.current = null;
     };
-  }, [showReplayFrame, showLive, openMoment, openArchive, goHome, turnPlate, openReplayAt, initialMoment]);
+  }, [showReplayFrame, showLive, openMoment, openArchive, choosePlace, goHome, turnPlate, openReplayAt, initialMoment]);
 
   const archiveKey = JSON.stringify([archiveMode, archiveMagnitude]);
   useEffect(() => {
@@ -923,7 +956,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       setArchiveResult({ key: archiveKey, items, failed: result === null });
       const ids = items.map((item) => item.id).join(",");
       const a = api.current;
-      if (!a || ids === framed.current || archiveMode.mode === "place" || !items.length) return;
+      if (!a || ids === framed.current || archiveMode.mode === "place" || archiveMode.mode === "region" || !items.length) return;
       framed.current = ids;
       const live = a.clock.isLive();
       void a.director.fly({ to: archivePose(listCenter(items), archiveRange()), padding: paddingFor("arquivo"), time: live ? undefined : a.clock.realNow(), lift: 0, seconds: reduced.current ? 0.001 : undefined }).then((arrived) => {
@@ -953,8 +986,8 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
   }, [scene, archiveMagnitude]);
 
   useEffect(() => {
-    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints, archiveMode, archiveScale()));
-  }, [scene, archivePoints, archiveMode, viewport]);
+    if (scene === "arquivo") api.current?.engine.setArchive?.(archiveBuffer(archivePoints, archiveMode, archiveScale(), regionIds));
+  }, [scene, archivePoints, archiveMode, viewport, regionIds]);
 
   useEffect(() => {
     pickedRef.current = pickedId;
@@ -1121,6 +1154,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
   }, [pins]);
   useEffect(() => {
     if (scene === "arquivo" && archiveMode.mode === "place") anchors.current.set("place", { position: [archiveMode.lon, archiveMode.lat], altitude: 0 });
+    else if (scene === "arquivo" && archiveMode.mode === "region" && archiveMode.place.kind === "city") anchors.current.set("place", { position: archiveMode.place.center, altitude: 0 });
     else anchors.current.delete("place");
   }, [scene, archiveMode]);
 
@@ -1190,7 +1224,9 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
       <Probe probe={probe} />
       {mounted && (
         <div className="chrome" inert={scene === "prancha"}>
-          <Wordmark fraction={phase.fraction} angle={phase.angle} />
+          <Wordmark fraction={phase.fraction} angle={phase.angle}>
+            <PlaceSearch onChoose={(place) => void choosePlace(place)} />
+          </Wordmark>
           <Readout time={tick.time} live={tick.live} realNow={tick.realNow} zoneLabel={selected?.archive ? (atSea ? null : "hora local") : "no seu horário"} zoneClock={hourMinute(tick.time, axis.zone)} onLive={() => void goHome()} staleSince={stale ? (live?.collectedAt ?? null) : null} />
           {scene === "arquivo" ? (
             <ArchivePanel
@@ -1207,6 +1243,11 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
               picked={pickedId}
               onHover={setHovered}
               onPick={pick}
+              region={region}
+              realNow={tick.realNow}
+              onOpenRecent={(item) => void openMoment(item.id, "arquivo")}
+              onYear={(year) => setArchiveMode((mode) => (mode.mode === "region" ? { ...mode, year } : mode))}
+              onClearPlace={clearPlace}
             />
           ) : inReplay && scene !== "prancha" && selected ? (
             <section className="card card-replay">
@@ -1346,7 +1387,7 @@ export default function Vigilia({ initialMoment, firstCard = null }: { initialMo
           )}
           {scene === "agora" && <Rail moments={listed} onThisDay={live?.onThisDay ?? null} activeId={null} realNow={tick.realNow} onOpen={(moment) => void openMoment(moment.id, moment.archive ? "arquivo" : "agora")} onArchive={() => void openArchive()} />}
           {scene === "arquivo" ? (
-            <DecadeAxis points={archivePoints} matches={archiveMatch} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode({ mode: "year", year })} />
+            <DecadeAxis points={archivePoints} matches={archiveMatch} year={archiveMode.mode === "year" ? archiveMode.year : null} onYear={(year) => setArchiveMode((mode) => (mode.mode === "region" ? { ...mode, year } : { mode: "year", year }))} />
           ) : (
             <LightAxis
               handle={axisRef}

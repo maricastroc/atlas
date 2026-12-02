@@ -1,6 +1,6 @@
 const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:4310";
 const KEY = process.env.ENGINE_SECRET ? { "x-atlas-key": process.env.ENGINE_SECRET } : undefined;
-const ALLOWED = /^(now|archive\/points|archive\/list|moments\/[^/]+(\/replay)?)$/;
+const ALLOWED = /^(now|places|places\/[^/]+|archive\/points|archive\/list|moments\/[^/]+(\/replay)?)$/;
 
 export const dynamic = "force-dynamic";
 

@@ -140,6 +140,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
   const heads3 = data.tracks ? new Float32Array(data.tracks.phases.length * 3) : null;
   let quakeBucket = Number.NaN;
   let archive: ArchiveBuffer | null = data.archive;
+  let outlinePaths: number[][][] | null = null;
   let archiveVersion = 0;
   let archiveData = archive ? archiveAttributes(archive, refined ? look.station : null) : null;
   let archiveHaloData = archive ? archiveShape(archive) : null;
@@ -411,6 +412,17 @@ export const createEngine: CreateEngine = async (container, data, options) => {
           },
         }),
         ...(refined ? refinedMarks(t, phase, recent) : classicMarks(phase, recent)),
+        outlinePaths &&
+          new PathLayer<number[][]>({
+            id: "region-outline",
+            data: outlinePaths,
+            getPath: (d) => d as never,
+            getColor: [...look.station, 190],
+            getWidth: 1.3,
+            widthUnits: "pixels",
+            jointRounded: true,
+            parameters: depth,
+          }),
         archive &&
           refined &&
           new ScatterplotLayer({
@@ -549,6 +561,15 @@ export const createEngine: CreateEngine = async (container, data, options) => {
     },
     setOrbit(visible) {
       orbitOn = visible;
+    },
+    setOutline(outline) {
+      outlinePaths = outline
+        ? outline.map((ring) => {
+            const path: number[][] = [];
+            for (let i = 0; i < ring.length; i += 2) path.push([ring[i]!, ring[i + 1]!, MARK_LIFT_M]);
+            return path;
+          })
+        : null;
     },
     setPadding(padding) {
       map.setPadding(padding);

@@ -85,6 +85,7 @@ export interface GlobeEngine {
   setOrbit?(visible: boolean): void;
   setQuakes?(quakes: Quake[]): void;
   setArchive?(archive: ArchiveBuffer | null): void;
+  setOutline?(outline: number[][] | null): void;
   setPadding?(padding: Padding): void;
   pick?(x: number, y: number): Pick;
   visible?(lon: number, lat: number, altitudeMeters?: number): boolean;

@@ -1,6 +1,6 @@
 import { angularDistance, DEG, EARTH_RADIUS_KM, type CameraPose, type LonLat } from "@atlas/core";
-import { MARK_LIFT_M } from "../engines/types";
-import { PLACE_RADIUS_KM, type ArchiveMode, type ArchivePoint, type MomentSummary } from "./data";
+import { MARK_LIFT_M } from "../engines/types.ts";
+import { PLACE_RADIUS_KM, type ArchiveMode, type ArchivePoint, type MomentSummary } from "./data.ts";
 
 const HALF_FOV = Math.tan((36.87 / 2) * DEG);
 
@@ -32,16 +32,23 @@ export function listCenter(items: MomentSummary[]): LonLat {
   return best;
 }
 
-export function inMode(mode: ArchiveMode, point: ArchivePoint): boolean {
+export function inMode(mode: ArchiveMode, point: ArchivePoint, members?: ReadonlySet<string>): boolean {
   if (mode.mode === "top") return true;
   const date = new Date(point.time);
+  if (mode.mode === "region") return (members?.has(point.id) ?? false) && (mode.year === null || date.getUTCFullYear() === mode.year);
   if (mode.mode === "year") return date.getUTCFullYear() === mode.year;
   if (mode.mode === "day") return date.getUTCMonth() + 1 === mode.month && date.getUTCDate() === mode.day;
   return angularDistance([mode.lon, mode.lat], [point.lon, point.lat]) * DEG * EARTH_RADIUS_KM <= PLACE_RADIUS_KM;
 }
 
-export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode, scale = 1) {
-  const shown = points.filter((point) => inMode(mode, point)).sort((a, b) => b.magnitude - a.magnitude);
+export function regionPose(place: { center: LonLat; radiusDegrees: number }, fit = 0.6, maxRangeKm = 21000): CameraPose {
+  const r = Math.min(80, Math.max(2.5, place.radiusDegrees)) * DEG;
+  const range = (EARTH_RADIUS_KM * Math.sin(r)) / (fit * HALF_FOV) - EARTH_RADIUS_KM * (1 - Math.cos(r));
+  return { lon: place.center[0], lat: place.center[1], rangeKm: Math.min(maxRangeKm, Math.max(1600, range)), heading: 0, tilt: 0 };
+}
+
+export function archiveBuffer(points: ArchivePoint[], mode: ArchiveMode, scale = 1, members?: ReadonlySet<string>) {
+  const shown = points.filter((point) => inMode(mode, point, members)).sort((a, b) => b.magnitude - a.magnitude);
   const positions = new Float32Array(shown.length * 3);
   const radii = new Float32Array(shown.length);
   const weights = new Float32Array(shown.length);

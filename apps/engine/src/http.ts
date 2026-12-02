@@ -1,10 +1,11 @@
-import type { LonLat } from "@atlas/core";
+import { angularDistance, type LonLat } from "@atlas/core";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createServer, type Server } from "node:http";
-import { describePlace, fuseObservations, replayPackage, RULES, SOURCES, wherePhrase, type Moment, type MomentPage, type NowDay } from "@atlas/domain";
-import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersion, type ArchiveQuery } from "./archive.ts";
+import { describePlace, fuseObservations, replayPackage, RULES, SOURCES, wherePhrase, type ArchivePoint, type Moment, type MomentPage, type MomentSummary, type NowDay } from "@atlas/domain";
+import { archiveCountryCounts, archiveCountryIds, archiveEvents, archiveList, archivePoints, archiveRecord, archiveRegion, archiveVersion, type ArchiveQuery } from "./archive.ts";
+import { buildPlaces, cityMembers, codesByName, insideSea, placeOutline, regionCountry, searchPlaces, seaMembers, type Place, type PlaceIndex } from "./places.ts";
 import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
 import { config } from "./config.ts";
 import { collectionHealth } from "./health.ts";
@@ -15,6 +16,7 @@ const DAY = 86_400_000;
 const HOUR = 3_600_000;
 const NOW_CACHE_MS = 30_000;
 export const NOW_DAY = { minMagnitude: 2.5, strongMagnitude: 4.5 };
+export const REGION = { recent: 3, recentDays: 60 };
 
 type DayEvent = { time: number; magnitude: number; position: LonLat };
 
@@ -100,6 +102,54 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
   const places = () => (context ??= loadContextData(config.fixturesDir));
+  let index: Promise<PlaceIndex> | null = null;
+  const placeIndex = () => (index ??= places().then(buildPlaces));
+  let regionCache: { version: string; points: Promise<ArchivePoint[]>; counts: Promise<Map<string, number>>; members: Map<string, string[]> } | null = null;
+  const codes = () => places().then((data) => codesByName(data.countries));
+
+  async function regionData() {
+    const version = (await archiveVersion(db)) ?? "none";
+    if (!regionCache || regionCache.version !== version) regionCache = { version, points: archivePoints(db, 4.5), counts: archiveCountryCounts(db), members: new Map() };
+    return regionCache;
+  }
+
+  const codeOf = (place: Place) => place.id.slice("country:".length);
+
+  async function membersOf(place: Place): Promise<string[]> {
+    const cache = await regionData();
+    const known = cache.members.get(place.id);
+    if (known) return known;
+    const ids =
+      place.kind === "country"
+        ? await archiveCountryIds(db, codeOf(place))
+        : place.kind === "sea"
+          ? seaMembers(await placeIndex(), place.id, await cache.points).map((point) => point.id)
+          : cityMembers(place, await cache.points).map((point) => point.id);
+    cache.members.set(place.id, ids);
+    return ids;
+  }
+
+  async function countOf(place: Place): Promise<number> {
+    if (place.kind === "country") return (await (await regionData()).counts).get(codeOf(place)) ?? 0;
+    return (await membersOf(place)).length;
+  }
+
+  async function recentIn(place: Place, now: number): Promise<MomentSummary[]> {
+    const entry = (await placeIndex()).byId.get(place.id)!;
+    const { countries } = await places();
+    const byName = await codes();
+    const inside = (row: StoredMoment) =>
+      place.kind === "country"
+        ? regionCountry(countries, byName, row.description!.country, row.moment.anchor.position) === codeOf(place)
+        : place.kind === "sea"
+          ? insideSea(entry, row.moment.anchor.position)
+          : angularDistance(place.center, row.moment.anchor.position) <= place.radiusDegrees;
+    return (await loadMoments(db, now - REGION.recentDays * DAY))
+      .filter((row) => visible(row) && row.inFeed && inside(row))
+      .sort((a, b) => b.moment.anchor.time - a.moment.anchor.time)
+      .slice(0, REGION.recent)
+      .map((row) => summarize(row.moment, row.description!, row.inFeed, false));
+  }
 
   async function livePage(found: StoredMoment, hops = 0): Promise<MomentPage | null> {
     if (found.moment.stage === "retired") {
@@ -179,6 +229,29 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
         }
         const points = await archivePoints(db, minMagnitude);
         return send(200, { count: points.length, points }, "public, max-age=3600", { etag });
+      }
+      if (url.pathname === "/places") {
+        const found = searchPlaces(await placeIndex(), (query.get("q") ?? "").slice(0, 60));
+        const counts = await Promise.all(found.map(countOf));
+        return send(200, { places: found.map((place, i) => ({ ...place, count: counts[i] })) }, "public, max-age=300");
+      }
+      const region = /^\/places\/([^/]+)$/.exec(url.pathname);
+      if (region) {
+        const entry = (await placeIndex()).byId.get(decodeURIComponent(region[1]!));
+        if (!entry) return send(404, { error: "place not found" });
+        const [ids, recent] = await Promise.all([membersOf(entry.place), recentIn(entry.place, now)]);
+        const outline = placeOutline(await placeIndex(), entry.place.id);
+        return send(200, { place: { ...entry.place, count: ids.length }, ids, recent, outline }, "public, max-age=300");
+      }
+      if (url.pathname === "/archive/list" && query.get("mode") === "region") {
+        const entry = (await placeIndex()).byId.get(query.get("place") ?? "");
+        if (!entry) throw new BadRequest("unknown place");
+        const minMagnitude = decimal(query, "minmag", 6.5, 4.5, 10);
+        const limit = whole(query, "limit", 12, 1, 40);
+        const year = query.has("year") ? whole(query, "year", 2000, 1900, 2100) : null;
+        const filter = entry.place.kind === "country" ? { countryCode: codeOf(entry.place) } : { ids: await membersOf(entry.place) };
+        const moments = (await archiveRegion(db, { ...filter, minMagnitude, year, limit })).map((record) => summarize(record.moment, record.description, false, true));
+        return send(200, { count: moments.length, moments });
       }
       if (url.pathname === "/archive/list") {
         const spec = archiveQuery(query);

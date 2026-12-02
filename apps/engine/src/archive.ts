@@ -1,6 +1,7 @@
 import { CLUSTERING, detect, METHODS, selectForFeed, type ArchivePoint, type HistoryCatalog, type Moment, type QuakeObservation, type SeismicEvent } from "@atlas/domain";
 import { transaction, type Db } from "./db.ts";
 import { describeWith, type ContextData, type StoredDescription } from "./detection.ts";
+import { codesByName, regionCountry } from "./places.ts";
 
 export type CompactEvent = [time: number, lon: number, lat: number, magnitude: number, depthKm?: number | null];
 
@@ -72,7 +73,7 @@ export function historyObservations(history: HistoryCatalog, until: number): Qua
 
 export const archiveFloor = (history: HistoryCatalog, time: number) => Math.max(CLUSTERING.countFloor, time < history.allFrom ? 6.5 : 4.5);
 
-export function buildArchive(data: ContextData, until: number): { records: DescribedArchiveRecord[]; feed: Set<string>; version: string } {
+export function buildArchive(data: ContextData, until: number): { records: DescribedArchiveRecord[]; feed: Set<string>; countries: Map<string, string>; version: string } {
   const end = Math.min(until, data.history.to);
   const { events, moments } = detect(historyObservations(data.history, end), { history: data.history, cities: data.cities, now: end });
   const selected = selectForFeed(moments);
@@ -90,7 +91,13 @@ export function buildArchive(data: ContextData, until: number): { records: Descr
     const record: ArchiveRecord = { moment, members };
     return { ...record, description: describeWith(data, moment, archiveEvents(record), archiveFloor(data.history, moment.anchor.time)) };
   });
-  return { records, feed, version: `${data.version}:${Object.values(METHODS).join(".")}` };
+  const byName = codesByName(data.countries);
+  const countries = new Map<string, string>();
+  for (const record of records) {
+    const code = regionCountry(data.countries, byName, record.description.country, record.moment.anchor.position);
+    if (code) countries.set(record.moment.id, code);
+  }
+  return { records, feed, countries, version: `${data.version}:${Object.values(METHODS).join(".")}` };
 }
 
 export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
@@ -103,19 +110,20 @@ export function archiveEvents(record: ArchiveRecord): SeismicEvent[] {
   });
 }
 
-export async function saveArchive(db: Db, built: { records: readonly DescribedArchiveRecord[]; feed: ReadonlySet<string>; version: string }, until: number): Promise<number> {
+export async function saveArchive(db: Db, built: { records: readonly DescribedArchiveRecord[]; feed: ReadonlySet<string>; countries?: ReadonlyMap<string, string>; version: string }, until: number): Promise<number> {
   return transaction(db, async (client) => {
     await client.query("truncate archive_moment");
     for (let i = 0; i < built.records.length; i += 1000) {
-      const rows = built.records.slice(i, i + 1000).map(({ description, ...record }) => ({ record, description, in_feed: built.feed.has(record.moment.id) }));
+      const rows = built.records.slice(i, i + 1000).map(({ description, ...record }) => ({ record, description, in_feed: built.feed.has(record.moment.id), country_code: built.countries?.get(record.moment.id) ?? null }));
       await client.query(
-        `insert into archive_moment (id, kind, score, in_feed, anchor_time, position, magnitude, data, description)
+        `insert into archive_moment (id, kind, score, in_feed, anchor_time, position, magnitude, data, description, country_code)
          select r.row->'record'->'moment'->>'id', r.row->'record'->'moment'->>'kind', (r.row->'record'->'moment'->>'score')::double precision, (r.row->>'in_feed')::boolean,
                 to_timestamp((r.row->'record'->'moment'->'anchor'->>'time')::double precision / 1000),
                 st_setsrid(st_makepoint((r.row->'record'->'moment'->'anchor'->'position'->>0)::double precision, (r.row->'record'->'moment'->'anchor'->'position'->>1)::double precision), 4326)::geography,
                 (r.row->'record'->'moment'->'anchor'->>'magnitude')::double precision,
                 r.row->'record',
-                r.row->'description'
+                r.row->'description',
+                r.row->>'country_code'
          from jsonb_array_elements($1::jsonb) as r(row)`,
         [JSON.stringify(rows)],
       );
@@ -183,6 +191,38 @@ export async function archiveList(db: Db, query: ArchiveQuery): Promise<Describe
               [query.minMagnitude, query.limit, query.lon, query.lat, query.radiusKm * 1000, new Date(query.before ?? 8.64e15)],
             );
   return described(result.rows);
+}
+
+export interface RegionFilter {
+  countryCode?: string;
+  ids?: readonly string[];
+  minMagnitude: number;
+  year: number | null;
+  limit: number;
+}
+
+export async function archiveRegion(db: Db, filter: RegionFilter): Promise<DescribedArchiveRecord[]> {
+  const params: unknown[] = [filter.minMagnitude, filter.limit];
+  const where = ["magnitude >= $1"];
+  const add = (value: unknown, clause: (slot: string) => string) => {
+    params.push(value);
+    where.push(clause(`$${params.length}`));
+  };
+  if (filter.countryCode !== undefined) add(filter.countryCode, (slot) => `country_code = ${slot}`);
+  if (filter.ids !== undefined) add(filter.ids, (slot) => `id = any(${slot})`);
+  if (filter.year !== null) add(filter.year, (slot) => `extract(year from anchor_time at time zone 'UTC') = ${slot}`);
+  const result = await db.query<ArchiveRow>(`select data, description from archive_moment where ${where.join(" and ")} order by magnitude desc, score desc, id limit $2`, params);
+  return described(result.rows);
+}
+
+export async function archiveCountryIds(db: Db, code: string): Promise<string[]> {
+  const result = await db.query<{ id: string }>("select id from archive_moment where country_code = $1", [code]);
+  return result.rows.map((row) => row.id);
+}
+
+export async function archiveCountryCounts(db: Db): Promise<Map<string, number>> {
+  const result = await db.query<{ code: string; n: string }>("select country_code as code, count(*) as n from archive_moment where country_code is not null group by 1");
+  return new Map(result.rows.map((row) => [row.code, Number(row.n)]));
 }
 
 export async function archiveRecord(db: Db, id: string): Promise<DescribedArchiveRecord | null> {
