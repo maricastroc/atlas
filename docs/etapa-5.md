@@ -132,10 +132,16 @@ Cada passo termina em algo que você vê, com ficha, decisão registrada, captur
     - a sequência do Mar de Bering;
     - um notável sem réplicas.
 
-**5.4. Link da cena.**
-- **Formato:** `?momento=…&instante=…`, com a câmera opcional.
-- **Comportamento:** abrir o link pausa a cena naquele instante, e "Rever" continua dali.
-- **Validação:** ida e volta do endereço, e conferência no celular.
+**5.4. Link da cena.** Feito em 02/12 (D58). Proposta e capturas em [revisao/etapa-5-link.md](revisao/etapa-5-link.md), ficha 5.11 em [como-funciona.md](como-funciona.md).
+- **Resultado:**
+  - `?momento=…&instante=…` abre a reconstituição parada naquele instante, e a câmera entra no link só quando foi movida;
+  - "Copiar link" fica nos controles, e o endereço acompanha a cena parada;
+  - copiado e aberto de novo, o link volta ao mesmo instante;
+  - no celular, os controles cabem numa linha, e o rótulo da onda não cobre mais o cabeçalho.
+- **Plano original:**
+  - **Formato:** `?momento=…&instante=…`, com a câmera opcional.
+  - **Comportamento:** abrir o link pausa a cena naquele instante, e "Rever" continua dali.
+  - **Validação:** ida e volta do endereço, e conferência no celular.
 
 **5.5. Imagem de compartilhamento.**
 - **Proposta visual primeiro**, com as alternativas da decisão 6.

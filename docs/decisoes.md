@@ -528,3 +528,14 @@ Cada entrada diz o que foi decidido, por quê, e o que faria a decisão mudar. A
 - **Medido:** os quatro momentos de referência saíram iguais byte a byte em duas leituras e depois de reiniciar o motor.
 - **Detalhes:** ficha 5.10 em [como-funciona.md](como-funciona.md) e [etapa-5.md](etapa-5.md), passo 5.3.
 
+### D58. O link guarda o instante desde a ruptura e, se movida, a câmera
+
+- **Decisão:**
+  - **O formato.** `?momento=…&instante=…` abre a reconstituição parada naquele instante, em segundos desde a ruptura. `&camera=…` entra só quando a pessoa moveu o globo.
+  - **Pegar o link.** "Copiar link" fica nos controles, e o endereço da página acompanha a cena parada.
+  - **No celular.** Os botões de capítulo viram só as setas.
+  - **Os rótulos das ondas.** Somem enquanto cobririam o cabeçalho.
+- **Por quê:** o tempo do tremor é o que o link quer guardar. A posição no roteiro mudaria se o roteiro mudasse de duração. Com a cena como função do tempo (D55), abrir o link é só achar o ponto do roteiro.
+- **Medido:** o link copiado e aberto de novo voltou ao mesmo instante. No celular, os controles cabem numa linha. Agora, Arquivo e reconstituição seguem a 60 quadros por segundo.
+- **Detalhes:** [revisao/etapa-5-link.md](revisao/etapa-5-link.md) e ficha 5.11 em [como-funciona.md](como-funciona.md).
+

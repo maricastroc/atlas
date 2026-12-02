@@ -909,6 +909,32 @@ A câmera fica fora do pacote, porque depende do tamanho da tela.
 - **Testes:** o pacote não depende da ordem dos tremores e termina no último deles. Ele dá as mesmas legendas que a cena e declara as bases. A versão muda quando o método do texto muda.
 - **Nos quatro momentos de referência,** o pacote saiu igual byte a byte em duas leituras e depois de reiniciar o motor.
 
+### 5.11 Link da cena
+
+Feito no passo 5.4 da etapa 5, em 02/12/2026 (D58). Proposta e capturas em [revisao/etapa-5-link.md](revisao/etapa-5-link.md).
+
+**A pergunta.** Como mandar para alguém o instante exato de uma reconstituição, e não só o momento?
+
+**O formato.** `?momento=a-201103110546&instante=300&camera=142.37,38.30,4200,-18,50`.
+- **`instante`:** os segundos desde a ruptura, inteiros, também negativos. É o tempo do tremor, e não a posição no roteiro, para o link continuar valendo se o roteiro mudar de duração.
+- **`camera`:** só aparece quando a pessoa arrastou o globo. Leva longitude, latitude, distância em quilômetros, rumo e inclinação.
+- **Valores inválidos** são ignorados.
+
+**Como funciona.**
+- **O código:** a leitura e a escrita do link ficam em `packages/core/src/link.ts`, e servem a qualquer categoria.
+- **Ao abrir o link,** a reconstituição para naquele instante, porque a cena é uma função do tempo (5.9): basta achar o ponto do roteiro.
+- **"Copiar link"** copia o endereço da cena. O endereço da página também acompanha a cena parada, sem criar entradas no histórico.
+
+**Os limites.**
+- **Só o instante e a câmera:** o link não guarda o tamanho da tela. A mesma câmera pode enquadrar um pouco diferente num celular.
+- **Um momento em andamento** pode ganhar réplicas depois. O link abre o mesmo instante, mas o contador e o fim do roteiro podem ter mudado.
+
+**A validação.**
+- **Testes:** ida e volta do link, os parâmetros antigos que somem e os valores inválidos.
+- **No Chrome sem janela:**
+  - abertos em T − 20 s, T + 5 min, T + 10 min com câmera e T + 15 dias;
+  - copiado e aberto de novo, o link voltou a T + 00:12:59.
+
 ## 6. Adiado
 
 Estes processos existem no código, com os testes rodando, mas não aparecem para quem usa. Nada foi apagado.
