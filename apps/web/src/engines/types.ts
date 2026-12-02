@@ -44,6 +44,7 @@ export interface EngineScene {
   wave: { origin: LonLat; pDegrees: number | null; sDegrees: number | null; strength: number } | null;
   stations: { position: LonLat; reached: number }[] | null;
   focus: LonLat | null;
+  fade?: { recentMs: number } | null;
 }
 
 export interface Padding {

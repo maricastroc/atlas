@@ -5,6 +5,7 @@ import {
   DAY,
   DEG,
   angularDistance,
+  chapterStart,
   destination,
   EARTH_RADIUS_KM,
   HOUR,
@@ -12,12 +13,16 @@ import {
   MINUTE,
   solarState,
   sunElevationAt,
+  screenAt,
+  scriptAt,
   wrapLongitude,
   type CameraPose,
   type Clock,
   type FrameState,
   type LonLat,
+  type Script,
 } from "@atlas/core";
+import { aftershocksUntil, CHAPTER_NAMES, quakeScript, replayCaption, type AftershockClock, type ReplayChapter } from "@atlas/domain";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { browserName } from "../atlas/bench/metrics";
 import { submitResult } from "../atlas/bench/runner";
@@ -25,8 +30,8 @@ import { loadNightLights, loadStation } from "../atlas/data";
 import { startLoop } from "../atlas/loop";
 import { IDENTITY } from "../engines/maplibre/looks";
 import type { GlobeEngine, Padding, SeismicStation } from "../engines/types";
-import { createDirector, REPLAY_END_SECONDS, type Director, type ReplayFrame } from "./director";
-import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, shortCoordinates, timecode } from "./format";
+import { createDirector, type Director, type ReplayFrame } from "./director";
+import { ago, dayMonth, hourMinute, hourOf, hourOnly, kilometers, magnitude, paceLabel, shortCoordinates, timecode } from "./format";
 import { BasisMark } from "../identity/BasisMark";
 import { BasisLegend, Probe, Readout, Wordmark, type ProbeState } from "./ui/Chrome";
 import { LightAxis, type AxisHandle, type AxisMark, type AxisTick } from "./ui/LightAxis";
@@ -107,13 +112,27 @@ function bearing(from: LonLat, to: LonLat): number {
   return Math.atan2(Math.sin(delta) * Math.cos(phi2), Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(delta)) / DEG;
 }
 
-function captionFor(page: MomentPage, seconds: number): string {
-  if (seconds < 0) return page.description.lede;
-  if (seconds < 26) return `A ruptura começa. Magnitude ${magnitude(page.moment.anchor.magnitude)}.`;
-  if (seconds < 230) return "A onda P, a mais rápida, abre caminho. A onda S vem atrás, mais lenta e mais forte.";
-  if (seconds < REPLAY_END_SECONDS) return "Mais longe do epicentro, só os sismógrafos registram a passagem das ondas.";
-  return "A frente da onda P já percorreu mais de um terço do caminho até o outro lado do planeta.";
+const countFloor = (page: MomentPage) => {
+  const display = page.description.facts.find((fact) => fact.id === "countFloor")?.display;
+  return display ? Number(display.replace(",", ".")) : null;
+};
+
+const aftershockEvents = (page: MomentPage) => {
+  const floor = countFloor(page) ?? 0;
+  return page.events.filter((event) => event.time > page.moment.anchor.time && event.magnitude >= floor - 1e-9);
+};
+
+function aftershockPose(page: MomentPage): CameraPose | null {
+  const origin = page.moment.anchor.position;
+  const distances = aftershockEvents(page)
+    .map((event) => angularDistance(origin, event.position) * DEG * EARTH_RADIUS_KM)
+    .sort((a, b) => a - b);
+  if (!distances.length) return null;
+  const spread = distances[Math.min(distances.length - 1, Math.floor(distances.length * 0.9))]!;
+  return { lon: origin[0], lat: origin[1], rangeKm: Math.min(9000, Math.max(800, spread * 6)), heading: 0, tilt: 0 };
 }
+
+const replayClock = (): AftershockClock => (new URLSearchParams(location.search).get("replicas") === "dias" ? "days" : "log");
 
 function momentInUrl(): string | null {
   return new URLSearchParams(location.search).get("momento");
@@ -180,7 +199,9 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const [center, setCenter] = useState<LonLat>([0, 0]);
   const [phase, setPhase] = useState({ fraction: 0.5, angle: 0 });
   const [caption, setCaption] = useState("");
-  const [stat, setStat] = useState<{ p: number | null; s: number | null; reached: number; total: number }>({ p: null, s: null, reached: 0, total: 0 });
+  const [stat, setStat] = useState<{ p: number | null; s: number | null; reached: number; total: number; chapter: ReplayChapter | null; aftershocks: number; at: number; speed: number; playing: boolean; done: boolean }>({ p: null, s: null, reached: 0, total: 0, chapter: null, aftershocks: 0, at: 0, speed: 0, playing: false, done: false });
+  const [replayScript, setReplayScript] = useState<Script<ReplayChapter> | null>(null);
+  const replayScriptRef = useRef<Script<ReplayChapter> | null>(null);
   const [probe, setProbe] = useState<ProbeState | null>(null);
   const [archiveMode, setArchiveMode] = useState<ArchiveMode>({ mode: "top" });
   const [archiveMagnitude, setArchiveMagnitude] = useState(7);
@@ -237,19 +258,21 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     const page = selectedRef.current;
     if (!page) return;
     const origin = page.moment.anchor.position;
-    if (timecodeRef.current) timecodeRef.current.textContent = timecode(frame.seconds);
+    const offset = frame.point.offset;
+    if (timecodeRef.current) timecodeRef.current.textContent = timecode(offset);
     if (frame.pDegrees && frame.pDegrees > 3) anchors.current.set("wave-p", { position: destination(origin, 22, frame.pDegrees), altitude: 0 });
     else anchors.current.delete("wave-p");
     if (frame.sDegrees && frame.sDegrees > 3) anchors.current.set("wave-s", { position: destination(origin, 58, frame.sDegrees), altitude: 0 });
     else anchors.current.delete("wave-s");
-    const text = captionFor(page, frame.seconds);
+    const text = replayCaption(frame.point, page.description.facts, page.moment.anchor.depthKm, replayClock());
     if (text !== captionRef.current) {
       captionRef.current = text;
       setCaption(text);
     }
-    if (at - statAt.current > 240 || frame.done) {
+    if (at - statAt.current > 240 || frame.done || !frame.playing) {
       statAt.current = at;
-      setStat((previous) => ({ ...previous, p: frame.pDegrees, s: frame.sDegrees, reached: frame.reached }));
+      const time = page.moment.anchor.time + offset * 1000;
+      setStat((previous) => ({ ...previous, p: frame.pDegrees, s: frame.sDegrees, reached: frame.reached, chapter: frame.point.chapter.id, aftershocks: aftershocksUntil(page.events, page.moment.anchor.time, countFloor(page) ?? 0, time), at: time, speed: frame.speed, playing: frame.playing, done: frame.done }));
     }
   }, []);
 
@@ -393,10 +416,31 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     captionRef.current = page.description.lede;
     setCaption(page.description.lede);
     clearWaves();
+    const anchor = page.moment.anchor;
+    const replay = quakeScript({ time: anchor.time, depthKm: anchor.depthKm, aftershocks: aftershockEvents(page).map((event) => event.time), until: a.clock.realNow() }, replayClock());
+    replayScriptRef.current = replay;
+    setReplayScript(replay);
     const pose = momentPose(page);
-    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: page.moment.anchor.time - 18_000, seconds: seconds(1.6) });
+    const plan = { script: replay, origin: anchor.position, originTime: anchor.time, depthKm: anchor.depthKm ?? 0, stations: a.stations, close: pose, aftershocks: aftershockPose(page), reduced: reduced.current };
+    a.director.prepare(plan);
+    const arrived = await a.director.fly({ to: pose, padding: paddingFor("replay"), time: anchor.time + replay.chapters[0]!.from * 1000, seconds: seconds(1.6) });
     if (!current(ticket)) return;
-    if (arrived) await a.director.replay(pose, page.moment.anchor.position, page.moment.anchor.time, a.stations, page.moment.anchor.depthKm ?? 0);
+    if (arrived) await a.director.replay(plan);
+    if (current(ticket) && sceneRef.current === "replay") setScene("momento");
+  }, []);
+
+  const toggleReplay = useCallback(async () => {
+    const a = api.current;
+    if (!a) return;
+    if (a.director.playingReplay()) {
+      a.director.pause();
+      return;
+    }
+    const running = a.director.resume();
+    setScene("replay");
+    if (!running) return;
+    const ticket = ++request.current;
+    await running;
     if (current(ticket) && sceneRef.current === "replay") setScene("momento");
   }, []);
 
@@ -651,7 +695,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
           beforeUpdate: (at) => director.tick(at),
           afterUpdate(at, frame) {
             sample(at);
-            axisRef.current?.setTime(frame.time);
+            const screen = director.replayScreen();
+            axisRef.current?.setTime(screen !== null ? screen * 1000 : frame.time);
             placeAnchors(frame);
             if (at - lastUi < 200) return;
             lastUi = at;
@@ -816,7 +861,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   const scrub = useCallback((time: number) => {
     const a = api.current;
-    if (!a || sceneRef.current === "replay") return;
+    if (!a) return;
+    if (a.director.replayScreen() !== null) {
+      a.director.touch(performance.now());
+      a.director.seek(time / 1000);
+      return;
+    }
+    if (sceneRef.current === "replay") return;
     a.director.touch(performance.now());
     if (!selectedRef.current && Math.abs(time - a.clock.realNow()) < 4 * MINUTE) a.clock.goLive();
     else a.clock.scrubTo(time);
@@ -852,6 +903,13 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === " " && api.current?.director.replayScreen() !== null && (sceneRef.current === "replay" || sceneRef.current === "momento")) {
+        const target = event.target as HTMLElement | null;
+        if (target?.closest("button, input, textarea, select, [contenteditable]")) return;
+        event.preventDefault();
+        void toggleReplay();
+        return;
+      }
       if (event.key !== "Escape") return;
       if (sceneRef.current === "prancha") void closePlate();
       else if (selectedRef.current) back();
@@ -860,7 +918,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closePlate, goHome, back]);
+  }, [closePlate, goHome, back, toggleReplay]);
 
   const live = now;
   const listed = useMemo(() => live?.moments ?? [], [live]);
@@ -875,16 +933,30 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
     let max = anchorTime + 3 * HOUR;
     let step = 10 * MINUTE;
     let liveAxis = true;
-    if (selected && inReplay && scene !== "prancha") {
+    let timeAt: ((value: number) => number | null) | null = null;
+    if (selected && inReplay && scene !== "prancha" && replayScript) {
       const origin = selected.moment.anchor.time;
-      min = origin - MINUTE;
-      max = origin + 12 * MINUTE;
-      step = 10_000;
+      min = 0;
+      max = replayScript.total * 1000;
+      step = 500;
       liveAxis = false;
-      for (let t = origin; t <= max; t += MINUTE) {
-        const minutes = Math.round((t - origin) / MINUTE);
-        ticks.push({ time: t, label: minutes === 0 ? "ruptura" : minutes % 2 === 0 ? `+${minutes} min` : null });
+      replayScript.chapters.forEach((chapter, index) => {
+        const start = chapterStart(replayScript, index);
+        if (index > 0) ticks.push({ time: start * 1000, label: null });
+        ticks.push({ time: (start + chapter.screen / 2) * 1000, label: CHAPTER_NAMES[chapter.id] });
+      });
+      const floor = countFloor(selected) ?? 0;
+      for (const event of selected.events) {
+        if (event.time !== origin && (event.time < origin || event.magnitude < floor - 1e-9)) continue;
+        const screen = screenAt(replayScript, (event.time - origin) / 1000);
+        if (screen === null) continue;
+        marks.push({ key: event.id, time: screen * 1000, magnitude: event.magnitude, basis: "observed", numeral: event.time === origin ? "∗" : undefined, momentId: event.time === origin ? selected.moment.id : undefined, label: event.time === origin ? selected.description.title : undefined });
       }
+      timeAt = (value) => {
+        const point = scriptAt(replayScript, value / 1000);
+        return point.chapter.id === "replicas" || (point.chapter.id === "depois" && replayScript.chapters.some((chapter) => chapter.id === "replicas")) ? null : origin + point.offset * 1000;
+      };
+      return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis, timeAt };
     } else {
       if (selected && !recent) {
         min = selected.moment.anchor.time - 2 * HOUR;
@@ -914,8 +986,8 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
         label: found ? found.moment.title : isAnchor ? selected!.description.title : undefined,
       });
     }
-    return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis };
-  }, [selected, inReplay, scene, listed, live, anchorTime, zone]);
+    return { min, max, ticks, marks, step, zone: axisZone, live: liveAxis, timeAt };
+  }, [selected, inReplay, scene, listed, live, anchorTime, zone, replayScript]);
 
   const lead = listed[0] ?? null;
   const stale = live !== null && (live.collectedAt === null || tick.realNow - live.collectedAt > STALE_MS);
@@ -923,7 +995,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
   const place: LonLat = selected ? selected.moment.anchor.position : center;
   const atSea = selected?.archive === true && selected.description.timeZone === "UTC";
   const zoneWord = selected?.archive ? (atSea ? "UTC" : "hora local") : "seu horário";
-  const axisCaption = selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
+  const axisCaption = selected && inReplay && scene !== "prancha" && replayScript ? "Reconstituição em capítulos · a cor é a luz no epicentro" : selected ? `Luz no epicentro · ${zoneWord}` : `Tremores de magnitude ${magnitude(LIVE_FLOOR)} ou mais nas últimas 24 horas · a cor é a luz do dia no centro da imagem`;
   const flag =
     inReplay && scene !== "prancha" && selected
       ? timecode((tick.time - selected.moment.anchor.time) / 1000)
@@ -1013,26 +1085,46 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               onPick={pick}
             />
           ) : inReplay && scene !== "prancha" && selected ? (
-            <section className="card card-replay" aria-live="polite">
+            <section className="card card-replay">
               <Kicker kind={selected.moment.kind} time={selected.moment.anchor.time} archive={selected.archive} country={selected.description.country ?? null} realNow={tick.realNow} timeZone={selected.description.timeZone} />
               <p className="timecode">
                 <span ref={timecodeRef}>{timecode((tick.time - selected.moment.anchor.time) / 1000)}</span>
               </p>
-              <p className="caption" key={caption}>
+              <p className="pace" aria-hidden>
+                {paceLabel(stat.speed, stat.playing, stat.done)}
+              </p>
+              <p className="caption" key={caption} aria-live="polite">
                 {caption}
               </p>
               <p className="stat">
                 <span>
-                  <BasisMark basis="approximate" />
-                  {stat.reached === 0 ? `Pela estimativa, a onda P ainda não chegou a nenhuma das ${stat.total} estações sismológicas.` : `Pela estimativa, a onda P já chegou a ${stat.reached} das ${stat.total} estações sismológicas.`}
+                  {(stat.chapter === "replicas" || stat.chapter === "depois") && replayScript?.chapters.some((chapter) => chapter.id === "replicas") ? (
+                    <>
+                      <BasisMark basis="observed" />
+                      {`${stat.aftershocks === 0 ? "Nenhuma réplica" : `${stat.aftershocks.toLocaleString("pt-BR")} ${stat.aftershocks === 1 ? "réplica" : "réplicas"}`} de magnitude ${selected.description.facts.find((fact) => fact.id === "countFloor")?.display ?? ""} ou mais até ${new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: selected.archive ? selected.description.timeZone : zone }).format(stat.at)}`}
+                    </>
+                  ) : (
+                    <>
+                      <BasisMark basis="approximate" />
+                      {stat.reached === 0 ? `Pela estimativa, a onda P ainda não chegou a nenhuma das ${stat.total} estações sismológicas.` : `Pela estimativa, a onda P já chegou a ${stat.reached} das ${stat.total} estações sismológicas.`}
+                    </>
+                  )}
                 </span>
               </p>
               <BasisLegend bases={["observed", "calculated", "approximate"]} />
-              {scene === "momento" && (
+              <div className="replay-controls" role="group" aria-label="Controles da reconstituição">
+                <button type="button" className="action" onClick={() => void toggleReplay()}>
+                  {stat.done ? "Rever" : stat.playing ? "Pausar" : "Continuar"}
+                </button>
+                <button type="button" className="action action-quiet" aria-label="Capítulo anterior" onClick={() => api.current?.director.chapterJump(-1)}>
+                  ‹ Anterior
+                </button>
+                <button type="button" className="action action-quiet" aria-label="Próximo capítulo" onClick={() => api.current?.director.chapterJump(1)}>
+                  Próximo ›
+                </button>
+              </div>
+              {!stat.playing && (
                 <div className="actions">
-                  <button type="button" className="action" onClick={() => void play()}>
-                    Rever
-                  </button>
                   <button type="button" className="action" onClick={() => void openPlate()}>
                     Ler a prancha
                   </button>
@@ -1142,6 +1234,7 @@ export default function Vigilia({ initialMoment }: { initialMoment?: string | nu
               step={axis.step}
               onScrub={scrub}
               onMoment={openFromAxis}
+              valueTime={axis.timeAt}
             />
           )}
           {notice && (

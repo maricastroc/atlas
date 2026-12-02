@@ -19,4 +19,5 @@ export * from "./moment.ts";
 export * from "./normalize/emsc.ts";
 export * from "./normalize/usgs.ts";
 export * from "./observation.ts";
+export * from "./replay.ts";
 export * from "./versions.ts";

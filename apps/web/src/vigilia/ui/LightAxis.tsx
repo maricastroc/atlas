@@ -40,6 +40,7 @@ interface Props {
   handle: Ref<AxisHandle>;
   onScrub: (time: number) => void;
   onMoment: (id: string) => void;
+  valueTime?: ((value: number) => number | null) | null;
 }
 
 const SAMPLES = 108;
@@ -67,7 +68,7 @@ function shownLabels(ticks: AxisTick[], now: number | null, nowLabel: string, mi
   return shown;
 }
 
-export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment }: Props) {
+export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, marks, ticks, caption, nowLabel, flag, flagNote = null, step, handle, onScrub, onMoment, valueTime = null }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
   const width = useRef(0);
@@ -82,11 +83,12 @@ export const LightAxis = memo(function LightAxis({ min, max, now, place, theme, 
   const ribbon = useMemo(() => {
     const stops: string[] = [];
     for (let i = 0; i <= SAMPLES; i++) {
-      const time = min + (span * i) / SAMPLES;
-      stops.push(`${lightColor(sunElevationAt([place0, place1], time), theme)} ${((i / SAMPLES) * 100).toFixed(2)}%`);
+      const value = min + (span * i) / SAMPLES;
+      const time = valueTime ? valueTime(value) : value;
+      stops.push(`${time === null ? "var(--rule)" : lightColor(sunElevationAt([place0, place1], time), theme)} ${((i / SAMPLES) * 100).toFixed(2)}%`);
     }
     return `linear-gradient(to right, ${stops.join(", ")})`;
-  }, [min, span, place0, place1, theme]);
+  }, [min, span, place0, place1, theme, valueTime]);
 
   const moveHead = () => {
     const node = headRef.current;

@@ -31,6 +31,10 @@ export function waveFrontDegrees(phase: WavePhase, seconds: number, depthKm = 0)
 
 export function smallCircle(center: LonLat, radiusDegrees: number, steps = 180): LonLat[] {
   const points: LonLat[] = [];
-  for (let i = 0; i <= steps; i++) points.push(destination(center, (i / steps) * 360, radiusDegrees));
+  for (let i = 0; i <= steps; i++) {
+    const [lon, lat] = destination(center, (i / steps) * 360, radiusDegrees);
+    const previous = points[i - 1]?.[0];
+    points.push([previous === undefined ? lon : lon + 360 * Math.round((previous - lon) / 360), lat]);
+  }
   return points;
 }

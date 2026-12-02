@@ -14,6 +14,7 @@ import { vigilia } from "./looks";
 import { applyLook, atlasStyle, FIRST_LABEL_LAYER, GIBS, lookPaint } from "./style";
 
 const STATION_TRAIL_POINTS = 13;
+const SETTLED = 0.3;
 
 function fillHeads(source: Float32Array, target: Float32Array): Float32Array {
   for (let i = 0, n = source.length / 2; i < n; i++) {
@@ -262,7 +263,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => d.radius * 2.1,
         radiusUnits: "pixels",
-        getFillColor: (d) => [...look.quake, Math.round(26 * d.opacity)],
+        getFillColor: (d) => [...look.quake, scene.fade ? 0 : Math.round(26 * d.opacity)],
         updateTriggers: { getFillColor: trigger },
         parameters: depth,
       }),
@@ -274,7 +275,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         radiusUnits: "pixels",
         filled: false,
         stroked: true,
-        getLineColor: (d) => [...look.quake, Math.round((d.quake.magnitude >= 2.5 ? 235 : 0) * d.opacity)],
+        getLineColor: (d) => [...look.quake, d.opacity === SETTLED ? 0 : Math.round((d.quake.magnitude >= 2.5 ? 235 : 0) * d.opacity)],
         getLineWidth: (d) => (d.quake.magnitude >= 4.5 ? 1.3 : 0.9),
         lineWidthUnits: "pixels",
         updateTriggers: { getLineColor: trigger },
@@ -286,7 +287,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         getPosition: (d) => [d.position[0], d.position[1], MARK_LIFT_M],
         getRadius: (d) => Math.max(1.1, d.radius * 0.2),
         radiusUnits: "pixels",
-        getFillColor: (d) => [...look.quake, Math.round(255 * Math.min(1, d.opacity * 1.4))],
+        getFillColor: (d) => [...look.quake, d.opacity === SETTLED ? 120 : Math.round(255 * Math.min(1, d.opacity * 1.4))],
         updateTriggers: { getFillColor: trigger },
         parameters: depth,
       }),
@@ -354,16 +355,19 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       const station = frame.station;
       const t = frame.time;
       const stationVisible = orbitOn && !debug.has("noStation") && data.station !== null && Math.abs(t - data.station.epoch) < 14 * 86_400_000;
-      const bucket = Math.floor(t / 30_000);
+      const fade = scene.fade ?? null;
+      const bucket = fade ? t : Math.floor(t / 30_000);
       if (bucket !== quakeBucket) {
         quakeBucket = bucket;
         visibleQuakes = [];
         for (const quake of quakes) {
-          quake.opacity = quakeOpacity(t - quake.time);
+          const age = t - quake.time;
+          quake.opacity = fade ? (age < 0 ? 0 : age <= fade.recentMs ? 1 : SETTLED) : quakeOpacity(age);
           if (quake.opacity > 0) visibleQuakes.push(quake);
         }
       }
-      const recent = visibleQuakes.filter((q) => t - q.time < PULSE_MAX_AGE);
+      const pulseAge = fade ? fade.recentMs : PULSE_MAX_AGE;
+      const recent = visibleQuakes.filter((q) => t - q.time < pulseAge);
       const phase = (realTime % PULSE_PERIOD_MS) / PULSE_PERIOD_MS;
       const layers = [
         !debug.has("noNight") && new NightLayer({
@@ -529,6 +533,7 @@ export const createEngine: CreateEngine = async (container, data, options) => {
       paint = applyLook(map, next, paint);
     },
     setScene(next) {
+      if ((next.fade ?? null) !== (scene.fade ?? null)) quakeBucket = Number.NaN;
       scene = next;
     },
     setQuakes(next) {

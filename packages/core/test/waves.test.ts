@@ -63,6 +63,16 @@ test("wave front circle sits at the requested distance from the epicenter", () =
   for (const point of smallCircle(center, 30, 24)) assert.ok(Math.abs(angularDistance(center, point) - 30) < 1e-6);
 });
 
+test("a ring that crosses 180 degrees never jumps across the globe", () => {
+  for (const center of [[178.7, 51.3], [169.6, -19.9], [-179.5, -15.2]] as [number, number][]) {
+    for (const radius of [5, 22.5, 68]) {
+      const ring = smallCircle(center, radius, 360);
+      for (let i = 1; i < ring.length; i++) assert.ok(Math.abs(ring[i]![0] - ring[i - 1]![0]) < 180 && angularDistance(ring[i]!, ring[i - 1]!) < 2, `${center} ${radius}`);
+      for (const point of ring) assert.ok(Math.abs(angularDistance(center, point) - radius) < 1e-6);
+    }
+  }
+});
+
 test("camera flight starts at the origin, ends at the target and rises in between", () => {
   const from: CameraPose = { lon: -12, lat: 24, rangeKm: 12500, heading: 0, tilt: 0 };
   const to: CameraPose = { lon: 137.2, lat: 37.4, rangeKm: 1500, heading: -28, tilt: 52 };
