@@ -348,6 +348,13 @@
 
 .stage .timecode {
   margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.stage .timecode-value {
   font-family: var(--f-data);
   font-size: clamp(34px, 3.8vw, 56px);
   line-height: 1;
@@ -356,12 +363,21 @@
   white-space: pre;
 }
 
+.stage .timecode-relation {
+  font-family: var(--f-label);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-soft);
+}
+
 .stage .pace {
   margin: -2px 0 0;
   font-family: var(--f-label);
   font-weight: 600;
-  font-size: 12.5px;
-  letter-spacing: 0.16em;
+  font-size: 13px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--accent);
 }
@@ -414,27 +430,41 @@
 
 .stage .caption {
   margin: 0;
-  min-height: 3.9em;
-  max-width: 24em;
+  min-height: 5.4em;
+  max-width: 25em;
   font-family: var(--f-display);
-  font-style: italic;
-  font-size: clamp(19px, 1.75vw, 26px);
-  line-height: 1.3;
-  text-wrap: balance;
+  font-size: clamp(19px, 1.6vw, 24px);
+  line-height: 1.35;
+  text-wrap: pretty;
   animation: estudo-rise 700ms var(--ease) both;
 }
 
 .stage .stat {
   margin: 0;
+  min-height: calc(2.7em + 12px);
   padding-top: 12px;
   border-top: 1px solid var(--rule);
   display: flex;
   flex-wrap: wrap;
   gap: 4px 22px;
-  font-family: var(--f-data);
-  font-size: 13px;
+  font-family: var(--f-label);
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--fg-soft);
   font-variant-numeric: tabular-nums;
+}
+
+.stage .stat > span {
+  transition: opacity 400ms var(--ease);
+}
+
+.stage .stat[data-on="false"] > span {
+  opacity: 0;
+}
+
+.stage .action:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .stage .rail {
@@ -857,9 +887,23 @@
   color: var(--fg);
 }
 
-.stage .tag-wave .basis {
-  width: 12px;
-  margin-right: 6px;
+.stage .tag-wave[data-focus="true"] {
+  color: var(--accent);
+}
+
+.stage .wave-key {
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  margin-right: 8px;
+  vertical-align: 0.3em;
+  background: repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 10px);
+}
+
+.stage .tag-wave[data-wave="s"] .wave-key {
+  height: 3px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
 }
 
 .stage .probe {
@@ -1207,6 +1251,33 @@
     right: var(--edge);
     bottom: 138px;
     gap: 10px;
+  }
+
+  .stage .card-replay .kicker {
+    display: none;
+  }
+
+  .stage .card-replay .caption {
+    min-height: 6.75em;
+    font-size: 18px;
+  }
+
+  .stage .card-replay .stat {
+    min-height: calc(2.7em + 10px);
+    padding-top: 10px;
+    font-size: 14px;
+  }
+
+  .stage .timecode {
+    gap: 2px 12px;
+  }
+
+  .stage .timecode-value {
+    font-size: 32px;
+  }
+
+  .stage .timecode-relation {
+    font-size: 12.5px;
   }
 
   .stage .luz-caption {

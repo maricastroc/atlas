@@ -75,14 +75,17 @@ export interface ReplayPlan {
   depthKm: number;
   stations: SeismicStation[];
   arrivals?: (number | null)[];
+  stationsFrom?: number;
+  beats?: { screen: number; hold: number }[];
   close: CameraPose;
   aftershocks: CameraPose | null;
   reduced: boolean;
 }
 
-function stills(script: Script<ReplayChapter>): number[] {
+function stills(plan: ReplayPlan): { screen: number; hold: number }[] {
+  if (plan.beats?.length) return plan.beats.map((beat) => ({ screen: Math.min(plan.script.total, beat.screen + beat.hold * 0.6), hold: Math.max(STILL_SECONDS, beat.hold) }));
   const at: Record<ReplayChapter, number> = { antes: 0.5, ruptura: 0.999, onda: 0.55, replicas: 0.5, enxame: 0.5, depois: 0 };
-  return script.chapters.map((chapter, index) => chapterStart(script, index) + chapter.screen * at[chapter.id]);
+  return plan.script.chapters.map((chapter, index) => ({ screen: chapterStart(plan.script, index) + chapter.screen * at[chapter.id], hold: STILL_SECONDS }));
 }
 
 function replayCamera(plan: ReplayPlan, point: ScriptPoint<ReplayChapter>): CameraPose {
@@ -217,17 +220,26 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
       playing = true;
       runStart = 0;
       runFrom = from;
-      const keys = stills(next.script);
-      const firstStill = Math.max(0, keys.findIndex((key) => key >= from - 1e-6));
+      const keys = stills(next);
+      let still = 0;
+      let stillStart = 0;
       return run("replay", (now) => {
         if (!playing) {
           runStart = 0;
           return false;
         }
-        if (!runStart) runStart = now;
+        if (!runStart) {
+          runStart = now;
+          stillStart = now;
+          const found = keys.findIndex((key) => key.screen >= runFrom - 1e-6);
+          still = found === -1 ? keys.length - 1 : found;
+        }
+        if (next.reduced && now - stillStart >= keys[Math.min(still, keys.length - 1)]!.hold * 1000) {
+          still++;
+          stillStart = now;
+        }
         const elapsed = (now - runStart) / 1000;
-        const still = firstStill + Math.floor(elapsed / STILL_SECONDS);
-        const screen = next.reduced ? keys[Math.min(still, keys.length - 1)]! : runFrom + elapsed;
+        const screen = next.reduced ? keys[Math.min(still, keys.length - 1)]!.screen : runFrom + elapsed;
         const done = next.reduced ? still >= keys.length : screen >= next.script.total;
         if (done) playing = false;
         this.showReplay(Math.min(screen, next.script.total));
@@ -286,12 +298,13 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
       const frame = this.waveScene(plan.origin, plan.stations, arrivals, wave ? point.offset : Math.max(point.offset, 0), plan.depthKm, {
         rings: wave,
         fade: settled ? { recentMs } : null,
+        stations: screen >= (plan.stationsFrom ?? 0) - 1e-6,
       });
       if (follow) engine.setCamera(replayCamera(plan, point));
       const speed = (scriptAt(plan.script, Math.min(screen + 0.05, plan.script.total)).offset - point.offset) / 0.05;
       onReplay({ point, speed, playing, pDegrees: frame.pDegrees, sDegrees: frame.sDegrees, reached: frame.reached, done: screen >= plan.script.total });
     },
-    waveScene(origin: LonLat, stations: SeismicStation[], arrivals: (number | null)[] | null, seconds: number, depthKm = 0, options: { rings: boolean; fade: { recentMs: number } | null } = { rings: true, fade: null }) {
+    waveScene(origin: LonLat, stations: SeismicStation[], arrivals: (number | null)[] | null, seconds: number, depthKm = 0, options: { rings: boolean; fade: { recentMs: number } | null; stations?: boolean } = { rings: true, fade: null }) {
       const times = arrivals ?? stationArrivals(origin, stations, depthKm);
       const pDegrees = options.rings && seconds > 0 ? waveFrontDegrees("P", seconds, depthKm) : null;
       const sDegrees = options.rings && seconds > 0 ? waveFrontDegrees("S", seconds, depthKm) : null;
@@ -304,7 +317,7 @@ export function createDirector({ engine, clock, padding: initialPadding, looks, 
       });
       engine.setScene?.({
         wave: options.rings && seconds > 0 ? { origin, pDegrees, sDegrees, strength: 1 } : null,
-        stations: marks,
+        stations: options.stations === false ? null : marks,
         focus: origin,
         fade: options.fade,
       });

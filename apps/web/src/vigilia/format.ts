@@ -37,15 +37,20 @@ export function ago(delta: number): string {
   return delta >= 0 ? `há ${span(delta)}` : `em ${span(delta)}`;
 }
 
-export function timecode(seconds: number): string {
+export function replayClock(seconds: number): { value: string; relation: string } {
   const abs = Math.abs(Math.trunc(seconds));
   const days = abs / 86_400;
-  const sign = seconds < 0 ? "−" : "+";
-  if (days >= 730) return `T ${sign} ${(days / 365.25).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} anos`;
-  if (days >= 60) return `T ${sign} ${Math.floor(days / 30.44)} meses`;
-  if (days >= 2) return `T ${sign} ${Math.floor(days)} dias`;
+  const relation = seconds < 0 ? "antes do terremoto" : abs < 1 ? "início do terremoto" : "após o terremoto";
   const part = (value: number) => String(value).padStart(2, "0");
-  return `T ${seconds < 0 ? "−" : "+"} ${part(Math.floor(abs / 3600))}:${part(Math.floor((abs % 3600) / 60))}:${part(abs % 60)}`;
+  if (days >= 730) return { value: `${(days / 365.25).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} anos`, relation };
+  if (days >= 60) return { value: `${Math.floor(days / 30.44)} meses`, relation };
+  if (days >= 2) return { value: `${Math.floor(days)} dias`, relation };
+  return { value: `${part(Math.floor(abs / 3600))}:${part(Math.floor((abs % 3600) / 60))}:${part(abs % 60)}`, relation };
+}
+
+export function timecode(seconds: number): string {
+  const { value, relation } = replayClock(seconds);
+  return `${value} · ${relation}`;
 }
 
 export function coordinates([lon, lat]: LonLat): string {
@@ -87,11 +92,12 @@ function paceSpan(seconds: number): string {
   return unit(Math.round((seconds / (365.25 * 86_400)) * 10) / 10, "ano", "anos");
 }
 
-export function paceLabel(speed: number, playing: boolean, done: boolean): string {
+export function paceLabel(speed: number, playing: boolean, done: boolean, preparing = false): string {
+  if (preparing) return "Preparando a reconstituição";
   if (done) return "Fim da reconstituição";
   if (!playing) return "Pausado";
   if (speed < 0.5) return "Relógio parado";
-  if (speed < 200) return `Tempo ${Math.round(speed)} vezes mais rápido`;
-  return `Cada segundo aqui vale ${paceSpan(speed)}`;
+  if (speed < 1.5) return "Tempo real";
+  if (speed < 200) return `Reprodução acelerada · ${Math.round(speed)}×`;
+  return `Cada segundo da reprodução representa ${paceSpan(speed)}`;
 }
-

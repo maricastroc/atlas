@@ -307,8 +307,8 @@ export const createEngine: CreateEngine = async (container, data, options) => {
         updateTriggers: { getRadius: phase, getLineColor: phase },
         parameters: depth,
       }),
-      ring("wave-p", wave?.pDegrees ?? null, 5, 3, 1.1, 215),
-      ring("wave-s", wave?.sDegrees ?? null, 2, 2, 1.5, 245),
+      ring("wave-p", wave?.pDegrees ?? null, 6, 3, 1.2, 215),
+      ring("wave-s", wave?.sDegrees ?? null, 1, 3, 2.6, 245),
       scene.stations &&
         new ScatterplotLayer<{ position: LonLat; reached: number }>({
           id: "seismic-stations",
