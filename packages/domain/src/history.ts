@@ -14,6 +14,7 @@ export interface HistoryCatalog {
   lat: Float32Array;
   magnitude: Float64Array;
   time: Float64Array;
+  depth: Float32Array;
   main: Uint8Array;
   mains: Map<string, number[]>;
   byTime: Int32Array;
@@ -33,18 +34,22 @@ export const HISTORY = {
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
-export function indexHistory(raw: { from: { large: string; all: string }; to: string; rows: number[] }): HistoryCatalog {
-  const count = raw.rows.length / 4;
+export function indexHistory(raw: { from: { large: string; all: string }; to: string; columns?: string[]; rows: (number | null)[] }): HistoryCatalog {
+  const width = raw.columns?.length ?? 4;
+  const depthAt = raw.columns?.indexOf("depthKm") ?? -1;
+  const count = raw.rows.length / width;
   const lon = new Float32Array(count);
   const lat = new Float32Array(count);
   const magnitude = new Float64Array(count);
   const time = new Float64Array(count);
+  const depth = new Float32Array(count).fill(Number.NaN);
   const events: SeismicEvent[] = [];
   for (let i = 0; i < count; i++) {
-    lon[i] = raw.rows[i * 4]!;
-    lat[i] = raw.rows[i * 4 + 1]!;
-    magnitude[i] = round1(raw.rows[i * 4 + 2]!);
-    time[i] = raw.rows[i * 4 + 3]! * 60_000;
+    lon[i] = raw.rows[i * width]!;
+    lat[i] = raw.rows[i * width + 1]!;
+    magnitude[i] = round1(raw.rows[i * width + 2]!);
+    time[i] = raw.rows[i * width + 3]! * 60_000;
+    if (depthAt >= 0 && raw.rows[i * width + depthAt] !== null) depth[i] = raw.rows[i * width + depthAt]!;
     const id = String(i);
     events.push({ id, time: time[i]!, position: [lon[i]!, lat[i]!], depthKm: null, magnitude: magnitude[i]!, magnitudeType: null, place: null, review: "reviewed", sources: ["usgs"], members: [id], feltReports: null, tsunamiFlag: null });
   }
@@ -60,7 +65,7 @@ export function indexHistory(raw: { from: { large: string; all: string }; to: st
   }
   for (const list of mains.values()) list.sort((a, b) => magnitude[b]! - magnitude[a]! || time[a]! - time[b]!);
   const byTime = Int32Array.from([...main.keys()].filter((i) => main[i]).sort((a, b) => time[a]! - time[b]! || a - b));
-  return { to: Date.parse(raw.to), allFrom: Date.parse(raw.from.all), largeFrom: Date.parse(raw.from.large), lon, lat, magnitude, time, main, mains, byTime };
+  return { to: Date.parse(raw.to), allFrom: Date.parse(raw.from.all), largeFrom: Date.parse(raw.from.large), lon, lat, magnitude, time, depth, main, mains, byTime };
 }
 
 export function completeSince(magnitude: number): number | null {

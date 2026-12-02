@@ -7,7 +7,8 @@ import { createCollector } from "./collect.ts";
 import { config } from "./config.ts";
 import { connect, holdLock, lastSuccesses, loadCatalog, migrate, readStatus, reset, storedCaptureLines, storedRevisionLines, type Db, type Lock } from "./db.ts";
 import { collectionHealth } from "./health.ts";
-import { detectIn, loadContextData, planDetection, runDetection, type DetectionPlan } from "./detection.ts";
+import { catalogDue, catalogLate, catalogTo, CATALOG, updateCatalog } from "./history-catalog.ts";
+import { detectIn, loadContextData, planDetection, runDetection, type ContextData, type DetectionPlan } from "./detection.ts";
 import { serve } from "./http.ts";
 import { ingestCapture } from "./pipeline.ts";
 import { createRecorder, readCaptures, recordedDays } from "./recorder.ts";
@@ -47,9 +48,20 @@ async function withLock(db: Db, name: string, work: () => Promise<number>): Prom
   }
 }
 
+async function refreshCatalog(db: Db): Promise<ContextData> {
+  const to = new Date().toISOString().slice(0, 10);
+  const result = await updateCatalog({ fixturesDir: config.fixturesDir, cacheDir: join(config.dataDir, "usgs-catalog"), userAgent: config.userAgent, to, refreshRecent: true, log });
+  log(`catalog    ${result.events} quakes until ${result.to}, ${result.withoutDepth} without depth, ${result.downloaded} files downloaded`);
+  const data = await loadContextData(config.fixturesDir);
+  const until = (await liveStart(db)) ?? data.history.to;
+  const saved = await saveArchive(db, buildArchive(data, until), until);
+  log(`archive    ${saved} moments until ${new Date(Math.min(until, data.history.to)).toISOString().slice(0, 10)}`);
+  return data;
+}
+
 async function main(): Promise<number> {
   if (command === "help") {
-    console.log("commands: migrate | collect [--once] | serve | archive | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
+    console.log("commands: migrate | collect [--once] | serve | archive | catalog | backfill | detect | report [--source=db|fixtures] [--out=FILE] | replay [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] | verify | rebuild | status");
     return 0;
   }
   if (command === "replay") {
@@ -82,16 +94,20 @@ async function main(): Promise<number> {
       for (const endpoint of status.endpoints) console.log(`  ${`${endpoint.source}:${endpoint.endpoint}`.padEnd(16)} ${String(endpoint.captures).padStart(6)} captures, last ${endpoint.lastStatus} at ${endpoint.lastFetchedAt}`);
       const health = collectionHealth(await lastSuccesses(db), Date.now());
       const late = health.endpoints.filter((endpoint) => endpoint.late);
-      if (!late.length) {
-        console.log("collection up to date");
-        return 0;
+      const catalogEnd = await catalogTo(config.fixturesDir);
+      const catalogDays = catalogEnd === null ? null : Math.floor((Date.now() - catalogEnd) / 86_400_000);
+      const catalogBehind = catalogEnd === null || catalogLate(catalogEnd, Date.now());
+      if (catalogEnd !== null) console.log(`catalog    until ${new Date(catalogEnd).toISOString().slice(0, 10)}, ${catalogDays} days ago`);
+      if (!late.length) console.log("collection up to date");
+      else {
+        console.log("COLLECTION LATE");
+        for (const endpoint of late) {
+          const age = endpoint.lastSuccess === null ? "never succeeded" : `last success ${Math.round((Date.now() - endpoint.lastSuccess) / 60_000)} min ago`;
+          console.log(`  ${endpoint.endpoint.padEnd(16)} ${age}, late after ${Math.round(endpoint.lateAfterMs / 60_000)} min`);
+        }
       }
-      console.log("COLLECTION LATE");
-      for (const endpoint of late) {
-        const age = endpoint.lastSuccess === null ? "never succeeded" : `last success ${Math.round((Date.now() - endpoint.lastSuccess) / 60_000)} min ago`;
-        console.log(`  ${endpoint.endpoint.padEnd(16)} ${age}, late after ${Math.round(endpoint.lateAfterMs / 60_000)} min`);
-      }
-      return 1;
+      if (catalogBehind) console.log(`CATALOG LATE: the history catalog should be updated every ${CATALOG.refreshDays} days. Run pnpm engine catalog.`);
+      return late.length || catalogBehind ? 1 : 0;
     }
     if (command === "report") {
       await migrate(db, config.migrationsDir);
@@ -110,6 +126,13 @@ async function main(): Promise<number> {
       const ok = checks.every((check) => check.replay === check.database);
       console.log(ok ? "the database is exactly what the recorded captures produce" : "the database differs from the recorded captures. Run rebuild with the collector stopped.");
       return ok ? 0 : 1;
+    }
+    if (command === "catalog") {
+      await migrate(db, config.migrationsDir);
+      return await withLock(db, "archive", async () => {
+        await refreshCatalog(db);
+        return 0;
+      });
     }
     if (command === "archive") {
       await migrate(db, config.migrationsDir);
@@ -189,7 +212,7 @@ async function main(): Promise<number> {
         await collector.once();
         return 0;
       }
-      const context = await loadContextData(config.fixturesDir);
+      let context = await loadContextData(config.fixturesDir);
       const server = serve(db, config.port);
       log(`collecting into ${config.dataDir}, status at http://127.0.0.1:${config.port}/status`);
       collector.start();
@@ -204,8 +227,27 @@ async function main(): Promise<number> {
           ),
         );
       };
+      let catalogTried = 0;
+      const catalogNow = () => {
+        const now = Date.now();
+        if (stopping || !catalogDue(context.history.to, now) || now - catalogTried < CATALOG.retryHours * 3_600_000) return;
+        catalogTried = now;
+        detecting = detecting.then(async () => {
+          const lock = await holdLock(db, "archive");
+          if (!lock) return log("catalog update skipped: an archive build is running");
+          try {
+            context = await refreshCatalog(db);
+          } catch (error) {
+            log(`catalog update failed, next try in ${CATALOG.retryHours} h: ${error instanceof Error ? error.message : String(error)}`);
+          } finally {
+            await lock.release();
+          }
+        });
+      };
       const first = setTimeout(detectNow, 20_000);
       const every = setInterval(detectNow, 300_000);
+      const catalogFirst = setTimeout(catalogNow, 60_000);
+      const catalogEvery = setInterval(catalogNow, 3_600_000);
       await new Promise<void>((resolve) => {
         process.once("SIGINT", resolve);
         process.once("SIGTERM", resolve);
@@ -214,6 +256,8 @@ async function main(): Promise<number> {
       stopping = true;
       clearTimeout(first);
       clearInterval(every);
+      clearTimeout(catalogFirst);
+      clearInterval(catalogEvery);
       await collector.stop();
       await detecting;
       await new Promise<void>((resolve) => server.close(() => resolve()));

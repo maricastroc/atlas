@@ -6,6 +6,7 @@ import { archiveEvents, archiveList, archivePoints, archiveRecord, archiveVersio
 import { lastCollection, lastSuccesses, loadMoment, loadMoments, loadObservations, loadObservationsByKeys, readStatus, recentObservations, type Db, type StoredMoment } from "./db.ts";
 import { config } from "./config.ts";
 import { collectionHealth } from "./health.ts";
+import { catalogLate, catalogTo } from "./history-catalog.ts";
 import { loadContextData, pageEvents, summarize, type ContextData } from "./detection.ts";
 
 const DAY = 86_400_000;
@@ -69,6 +70,7 @@ export function archiveQuery(query: URLSearchParams): ArchiveQuery {
 }
 
 export function serve(db: Db, port: number, secret: string | null = process.env.ENGINE_SECRET ?? null): Server {
+  let catalogRead: { at: number; to: number | null } = { at: 0, to: null };
   const nowCache = new Map<string, { at: number; body: unknown }>();
   let context: Promise<ContextData> | null = null;
   const places = () => (context ??= loadContextData(config.fixturesDir));
@@ -136,7 +138,10 @@ export function serve(db: Db, port: number, secret: string | null = process.env.
       if (url.pathname === "/now") return send(200, await nowBody(now, query));
       if (url.pathname === "/health") {
         const health = collectionHealth(await lastSuccesses(db), now);
-        return send(health.ok ? 200 : 503, health);
+        if (now - catalogRead.at > HOUR) catalogRead = { at: now, to: await catalogTo(config.fixturesDir) };
+        const catalog = { to: catalogRead.to, late: catalogRead.to === null || catalogLate(catalogRead.to, now) };
+        const ok = health.ok && !catalog.late;
+        return send(ok ? 200 : 503, { ...health, ok, catalog });
       }
       if (url.pathname === "/archive/points") {
         const version = (await archiveVersion(db)) ?? "none";
