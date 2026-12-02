@@ -36,6 +36,14 @@ const travelTable = (phase: "P" | "S", range: "shallow" | "deep"): Job => ({
   describe: (body) => `${body.toString("utf8").trim().split("\n").length - 1} distances`,
 });
 
+const ogFont = (name: string, url: string): Job => ({
+  name: `og-font-${name}`,
+  path: `apps/web/src/identity/fonts/og/${name}.ttf`,
+  url,
+  refreshable: false,
+  describe: (body) => `${(body.length / 1024).toFixed(0)} KB`,
+});
+
 const jobs: Job[] = [
   {
     name: "iss",
@@ -110,6 +118,10 @@ const jobs: Job[] = [
   travelTable("P", "deep"),
   travelTable("S", "shallow"),
   travelTable("S", "deep"),
+  ogFont("newsreader-regular", "https://fonts.gstatic.com/s/newsreader/v26/cY9qfjOCX1hbuyalUrK49dLac06G1ZGsZBtoBCzBDXXD9JVF438weI_ADA.ttf"),
+  ogFont("newsreader-italic", "https://fonts.gstatic.com/s/newsreader/v26/cY9kfjOCX1hbuyalUrK439vogqC9yFZCYg7oRZaLP4obnf7fTXglsMwoT-ZA.ttf"),
+  ogFont("archivo-narrow-600", "https://fonts.gstatic.com/s/archivonarrow/v35/tss5ApVBdCYD5Q7hcxTE1ArZ0Zz8oY2KRmwvKhhv8laKpA.ttf"),
+  ogFont("fragment-mono", "https://fonts.gstatic.com/s/fragmentmono/v6/4iCr6K5wfMRRjxp0DA6-2CLnN4Q.ttf"),
 ];
 
 const only = [...args].find((a) => a.startsWith("--only="))?.slice(7);
