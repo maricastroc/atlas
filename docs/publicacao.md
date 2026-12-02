@@ -1,23 +1,42 @@
 # Publicação
 
-Guia para pôr o Atlas no ar: o site na Vercel e o motor numa VPS. Escrito em 02/12/2026, antes de publicar. Nada aqui está no ar ainda.
+Guia para pôr o Atlas no ar: o site na Vercel, e o motor e o banco na Railway (D63). Escrito em 02/12/2026, antes de publicar.
 
 Termos, versões e telas da Vercel e da VPS mudam. No dia, conferir cada passo na documentação oficial.
 
 ## 1. O site na Vercel
 
+Conferido na documentação da Vercel em 02/12/2026.
+
+**O caminho.**
+1. **O `main` publica.** As imagens da noite precisam estar nele (D61).
+2. **Criar o projeto:** Add New, Project, e importar `maricastroc/atlas` do GitHub.
+3. **Configurar** como abaixo e publicar. Depois disso, cada merge no `main` publica sozinho, e cada PR ganha um endereço de prévia.
+
 **Configurações do projeto.**
 - **Root Directory:** `apps/web`. O repositório é um monorepo com pnpm, e o site usa `@atlas/core` e `@atlas/domain`, que já estão em `transpilePackages`.
-- **Instalação:** pelo pnpm, com o `pnpm-lock.yaml` da raiz.
+- **Arquivos fora da pasta:** a opção "Include files outside the root directory in the Build Step" precisa continuar ligada, como vem por padrão. O build copia arquivos de `../../fixtures`.
+- **Instalação:** pelo pnpm, com o `pnpm-lock.yaml` da raiz. Os comandos de instalação e de build ficam os padrão.
+- **A versão do pnpm:**
+  - **O projeto** usa pnpm 11.24.0, fixado no `packageManager`, e guarda as versões compartilhadas e o patch do satellite.js no `pnpm-workspace.yaml`.
+  - **Sem Corepack,** a Vercel escolhe pnpm 9 ou 10 pelo lockfile, e uma versão diferente pode ler esse arquivo de outro jeito.
+  - **Com a variável `ENABLE_EXPERIMENTAL_COREPACK=1`,** a Vercel usa a versão do `packageManager`.
 - **Build:** o `build` do próprio `apps/web`, que roda `node scripts/sync-assets.ts` e depois `next build`.
-- **Node:** 22.18 ou mais novo. O `sync-assets.ts` roda TypeScript direto no Node, e isso só funciona a partir dessa versão. O `.nvmrc` fixa 22.22.3, mas o `engines` está só no package.json da raiz, então a versão precisa ser conferida no painel da Vercel.
+- **Node:** 22.x, em Settings, Build and Deployment, Node.js Version.
+  - **Por que 22:** o `.nvmrc` fixa 22.22.3, e o `sync-assets.ts` roda TypeScript direto no Node, o que só funciona a partir da 22.18.
+  - **O padrão da Vercel** era 26.x em 02/12/2026.
+  - **O `engines` do package.json** pode passar por cima do painel. O do projeto está só na raiz, como `>=22.18.0`, e a documentação não diz qual package.json é lido com o Root Directory em `apps/web`.
+- **No primeiro deploy,** conferir no log do build as versões do Node e do pnpm.
 
 **Variáveis de ambiente.**
 
 | Variável | Valor | Precisa? |
 |---|---|---|
-| `ENGINE_URL` | O endereço HTTPS público do motor, sem barra no fim | Sim. Sem ela, o site procura o motor em `127.0.0.1:4310` e fica sem momentos, Arquivo, reconstituições e imagens de compartilhamento |
+| `ENGINE_URL` | O endereço HTTPS público do motor na Railway, como `https://motor-producao.up.railway.app`, sem barra no fim | Sim. Sem ela, o site procura o motor em `127.0.0.1:4310` e fica sem momentos, Arquivo, reconstituições e imagens de compartilhamento |
 | `ENGINE_SECRET` | O mesmo valor do motor | Na prática, sim. Sem ele, o motor atende qualquer pessoa que descubra o endereço |
+| `ENABLE_EXPERIMENTAL_COREPACK` | `1` | Sim, para a Vercel instalar com o mesmo pnpm do projeto |
+
+**Antes do motor existir,** o site pode ir ao ar sem `ENGINE_URL` e `ENGINE_SECRET`. Ele mostra o globo com o dia, a noite e a Estação Espacial, sem momentos, Arquivo, busca e reconstituições. Variáveis acrescentadas depois só valem num deploy novo, então, ao ligar o motor, é preciso publicar de novo.
 
 Para gerar o segredo:
 
@@ -40,45 +59,202 @@ Todos estão no repositório. As imagens da noite entraram de forma provisória,
 
 **Se as luzes da noite faltarem,** o globo monta assim mesmo, com o dia, a noite e o crepúsculo. Só somem as cidades acesas e o contorno fraco dos continentes no lado noturno, que vêm da mesma imagem (D61). As estações sísmicas e os elementos da Estação ainda param o globo se faltarem.
 
-## 2. O motor na VPS
+## 2. O motor e o banco na Railway
 
-**O que ele precisa.**
-- **Node 22.22.3,** a versão do `.nvmrc`. Os nomes de países, os números e os fusos do texto vêm do ICU do Node, e o texto gravado guarda a versão usada.
-- **Postgres 17 com PostGIS 3,** como em `infra/postgres`. O TimescaleDB, previsto na proposta, ainda não é usado.
-- **O repositório com `pnpm install` na raiz.** O motor roda com `pnpm engine collect`, que coleta e serve a API no mesmo processo.
+Conferido na documentação da Railway em 02/12/2026 (D63). Dois serviços num projeto só:
 
-**Variáveis de ambiente.**
+| Serviço | De onde vem | Volume | Rede |
+|---|---|---|---|
+| `PostGIS` | A imagem `postgis/postgis:17-3.7`: PostgreSQL 17 e PostGIS 3.7, as mesmas versões do banco local | `/var/lib/postgresql/data` | Só a rede privada |
+| `motor` | O repositório `maricastroc/atlas`, ramo `main` | `/data`, com as capturas, o catálogo histórico e o cache do ComCat | Domínio público com HTTPS da Railway, e a rede privada até o banco |
 
-| Variável | Valor na VPS |
+**Onde a configuração mora.** O `railway.json` foi descontinuado, e serviços novos não podem usá-lo. O substituto, um arquivo `.railway/railway.ts`, pede uma biblioteca nova. A configuração foi feita pela CLI e pela API da Railway (seção 2.6), e as tabelas abaixo são a referência dela, campo a campo, também para refazer pelo painel.
+
+**Por que o banco vem de uma imagem.** O PostgreSQL padrão da Railway não tem PostGIS. O modelo de PostGIS da Railway usa o PostgreSQL 16, e o banco local está no 17. A imagem oficial `postgis/postgis:17-3.7` mantém as mesmas versões.
+
+### 2.1 A configuração, campo a campo
+
+**O banco.**
+1. Criar um projeto vazio e, nele, **+ New**, **Docker Image**, `postgis/postgis:17-3.7`. Renomear o serviço para `PostGIS`.
+2. **Variables:**
+
+| Variável | Valor |
 |---|---|
-| `DATABASE_URL` | O Postgres da VPS |
-| `ENGINE_SECRET` | O mesmo da Vercel. Com ela definida, todos os pedidos precisam do cabeçalho `x-atlas-key`, inclusive o `/health` |
-| `ENGINE_PORT` | A porta da API. Padrão 4310 |
-| `ATLAS_DATA_DIR` | Uma pasta fora do repositório, que sobreviva às atualizações. Guarda as capturas brutas, a fonte de verdade do banco (`pnpm engine verify` e `rebuild`), e o cache do catálogo |
-| `ENGINE_USER_AGENT` | Como o motor se apresenta ao USGS, ao EMSC e ao ComCat. Padrão `quake-collector/0.1`. Na publicação, um nome que identifique o Atlas e o endereço público |
+| `POSTGRES_USER` | `atlas` |
+| `POSTGRES_DB` | `atlas` |
+| `POSTGRES_PASSWORD` | Uma senha gerada com `openssl rand -hex 24` |
+| `PGDATA` | `/var/lib/postgresql/data/pgdata` |
 
-**Rede.**
-- O motor só atende em `127.0.0.1`. A Vercel chega a ele por um proxy reverso com HTTPS na frente da porta 4310.
-- Esse proxy é um serviço novo. Ele deve ser escolhido e justificado na publicação, antes de instalar.
+3. **Volume:** criar um volume, ligado ao `PostGIS`, montado em `/var/lib/postgresql/data`. O `PGDATA` numa subpasta evita que o PostgreSQL recuse iniciar numa pasta que não está vazia.
+4. **Sem domínio público** e sem acesso público. O motor fala com o banco pela rede privada, que não conta como saída de dados.
 
-**Processo.** O coletor precisa voltar sozinho depois de uma queda ou de um reinício da VPS. O gerenciador de serviços do próprio sistema basta, e também é escolha da publicação.
+**O motor.**
+1. **+ New**, **GitHub Repo**, `maricastroc/atlas`. Renomear o serviço para `motor`.
+2. **Settings:**
 
-**Primeira carga, nesta ordem.**
-1. `pnpm engine backfill`: busca os últimos 30 dias das duas fontes.
-2. `pnpm engine detect`: grava os momentos desse período.
-3. `pnpm engine archive`: monta o Arquivo até o início do ao vivo. Precisa vir depois do backfill. Num banco vazio, o Arquivo iria até o fim do catálogo e se sobreporia ao ao vivo (D53).
-4. `pnpm engine collect` como serviço.
-5. `pnpm engine status`: tem de terminar com código 0.
+| Campo | Valor |
+|---|---|
+| Root Directory | Vazio, a raiz do repositório. O motor usa `packages/` e `fixtures/` |
+| Branch | `main` |
+| Custom Build Command | `pnpm --filter @atlas/engine typecheck` |
+| Custom Start Command | `pnpm engine collect` |
+| Watch Paths | `/apps/engine/**`, `/packages/**`, `/fixtures/**`, `/package.json`, `/pnpm-lock.yaml`, `/pnpm-workspace.yaml`, `/patches/**`, `/.nvmrc` |
+| Healthcheck Path | `/live` |
+| Restart Policy | Always |
+| Networking | **Generate Domain**. A porta vem da variável `PORT`, que a Railway define |
 
-**Monitor externo.**
-- O `/health` responde 200 com a coleta e o catálogo em dia, e 503 com algum atraso (D50, D56).
-- Com o `ENGINE_SECRET` definido, o monitor precisa mandar o cabeçalho `x-atlas-key`, ou o `/health` precisa ficar fora da chave. Decidir na publicação.
+- **O build** só confere os tipos. O motor roda o TypeScript direto no Node, sem compilar.
+- **Com os watch paths,** mudanças só no site não reconstroem o motor.
 
-**Catálogo mensal.** O coletor atualiza o catálogo histórico sozinho, e o arquivo atualizado fica na VPS. No repositório, `fixtures/usgs/history.json.gz` é atualizado a cada publicação (D56).
+3. **Volume:** criar um volume ligado ao `motor`, montado em `/data`.
+4. **Variables:**
 
-**Cópias de segurança no R2.**
-- **As capturas brutas em `ATLAS_DATA_DIR`:** são o mais importante, porque o banco se refaz a partir delas.
-- **O banco:** guarda os momentos, as revisões e o Arquivo.
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | `postgresql://${{PostGIS.POSTGRES_USER}}:${{PostGIS.POSTGRES_PASSWORD}}@${{PostGIS.RAILWAY_PRIVATE_DOMAIN}}:5432/${{PostGIS.POSTGRES_DB}}` |
+| `ENGINE_SECRET` | Um segredo gerado com `openssl rand -hex 32`. O mesmo vai para a Vercel |
+| `ENGINE_HOST` | `::`, para atender em IPv4 e IPv6 |
+| `ATLAS_DATA_DIR` | `/data` |
+| `ATLAS_CATALOG_DIR` | `/data/catalog` |
+| `RAILPACK_NODE_VERSION` | `22.22.3`, a versão do `.nvmrc`. O `engines` da raiz é uma faixa e poderia levar a uma versão mais nova |
+| `ENGINE_USER_AGENT` | Um nome que identifique o Atlas e o endereço público, como as fontes pedem |
+
+**Na Vercel.**
+- **`ENGINE_URL`:** o domínio gerado do `motor`, com `https://`.
+- **`ENGINE_SECRET`:** o mesmo do motor.
+- **Depois:** publicar de novo, porque variáveis novas só valem num deploy novo.
+
+**As duas regiões.** O `motor` e o `PostGIS` devem ficar na mesma região, e de preferência perto da região das funções da Vercel, que aparece nas configurações do projeto dela.
+
+### 2.2 O que o motor faz sozinho
+
+- **No primeiro boot, com o volume vazio,** o motor copia o catálogo histórico do repositório para `/data/catalog`. Depois, mantém o mais novo entre os dois.
+- **Com o banco vazio,** ele cria as tabelas, busca os últimos 30 dias do USGS e do EMSC e começa a coletar.
+- **20 s depois de começar,** ele roda a detecção. Se o Arquivo não existe, ou foi montado com outros métodos ou outros dados de contexto, o motor o monta de novo, em cerca de 18 s.
+- **Por isso, depois de um merge** que muda a versão dos métodos ou dos textos, ninguém precisa rodar `pnpm engine archive`.
+- **Uma vez por mês,** ele atualiza o catálogo histórico no volume e remonta o Arquivo (D56). Na primeira vez, o cache do ComCat está vazio, e ele baixa o catálogo inteiro, cerca de 50 MB, em poucos minutos.
+- **As rotas `/live` e `/health`** respondem sem a chave. `/live` só diz se o processo e o banco respondem, e serve ao healthcheck do deploy. `/health` diz se a coleta e o catálogo estão em dia. As outras rotas pedem o `x-atlas-key`.
+
+**Medido localmente,** com essas variáveis e um banco vazio:
+- do boot ao Arquivo pronto, em 50 s;
+- 10.747 momentos no Arquivo e 34 momentos ao vivo;
+- `/live` respondeu por IPv4 e IPv6;
+- `/now` sem a chave deu 401;
+- `/health` passou de 503 a 200 quando a coleta entrou em dia.
+
+### 2.3 Cópias de segurança
+
+**As cópias da Railway exigem o plano Pro.** A documentação não restringe, mas a API respondeu, ao tentar ligar o agendamento em 02/12/2026: "Manual backups and backup schedules are only available for Pro workspaces".
+
+**Sem cópias, o que protege os dados.**
+- **As capturas no volume do motor são a fonte de verdade.** Se o banco se perder, `pnpm engine rebuild`, com o coletor parado, refaz as observações a partir delas, e o Arquivo se remonta sozinho no boot seguinte.
+- **O que não se refaz:** o histórico dos momentos congelados há mais de 67 dias. O volume das capturas também não tem cópia fora dele.
+
+**As saídas,** em decisão:
+- **O plano Pro,** com cópias diárias, semanais e mensais. Para restaurar, basta escolher a data na aba Backups.
+- **Uma cópia própria num bucket da Railway,** que o plano Hobby permite.
+- **Ficar sem cópias por enquanto.**
+
+### 2.4 Monitoramento
+
+- **Na própria Railway:**
+  - as abas Metrics e Logs de cada serviço, com CPU, memória, disco e rede por 30 dias;
+  - a política de reinício Always traz o motor de volta depois de uma queda.
+- **O healthcheck do deploy** (`/live`) não vigia o serviço depois. A documentação diz que ele só é usado durante o deploy.
+- **Disponibilidade:** o fluxo `.github/workflows/engine-health.yml` consulta `/health` a cada 15 minutos.
+  - **O endereço** fica na variável `ENGINE_HEALTH_URL` do repositório, fora dos arquivos.
+  - **Quando a resposta não é 200,** a execução falha, e o GitHub manda e-mail para quem alterou o agendamento por último.
+  - **O que cobre:** o motor fora do ar, a coleta parada e o catálogo atrasado (D50, D56).
+  - **Quando começa:** fluxos agendados só rodam no ramo principal, então ele vale depois do merge. O GitHub pode atrasar execuções agendadas em alguns minutos.
+- **Gastos:** o workspace tem um alerta por e-mail em US$ 15 no ciclo. Não há limite rígido, que desligaria tudo ao ser atingido.
+
+### 2.5 Custo mensal
+
+**Os preços,** da página de preços da Railway em 02/12/2026:
+- **Plano Hobby:** US$ 5 por mês, com US$ 5 de uso incluídos;
+- **Plano Pro:** US$ 20 por mês, com US$ 20 de uso incluídos;
+- **Memória:** US$ 10 por GB por mês;
+- **CPU:** US$ 20 por vCPU por mês;
+- **Volume:** US$ 0,15 por GB por mês;
+- **Saída de dados:** US$ 0,05 por GB.
+
+A cobrança é pelo uso de fato, por segundo.
+
+**Medido na Railway em 02/12/2026,** depois da carga inicial:
+
+| Serviço | Memória | CPU | Disco |
+|---|---|---|---|
+| `motor` | 0,34 a 0,50 GB. Pico de 1,03 GB na carga inicial | média de 0,02 vCPU | 157 MB |
+| `PostGIS` | cerca de 0,36 GB | menos de 0,01 vCPU | 357 MB |
+
+| Item | Conta | Por mês |
+|---|---|---|
+| Memória | 0,7 a 0,86 GB × US$ 10 | US$ 7,00 a 8,60 |
+| CPU | 0,03 vCPU × US$ 20 | US$ 0,60 |
+| Volumes | 0,5 GB × US$ 0,15 | US$ 0,08 |
+| Saída de dados | 1.000 visitas que abrem um momento: cerca de 1,5 GB × US$ 0,05 | US$ 0,08 |
+| **Uso do Atlas** | | **cerca de US$ 7,80 a 9,40** |
+
+**A estimativa anterior,** de US$ 3,50 a 5,00, vinha de medições na máquina local e ficou baixa. Ela não contava:
+- o processo do pnpm que lança o motor;
+- a segunda cópia dos dados de contexto que o servidor carrega ao atender o site;
+- o cache de arquivos, que a Railway soma na memória dos serviços.
+
+**Na fatura, com os outros dois projetos do workspace,** que usam cerca de US$ 4 por mês:
+- **No Hobby:** cerca de US$ 12 a 13,50 por mês, contra US$ 5 sem o Atlas.
+- **No Pro:** US$ 20 por mês, enquanto o uso total ficar abaixo de US$ 20. O Pro também traz as cópias de segurança (2.3).
+
+**O que pode baixar a memória do motor,** a medir:
+- iniciar o Node direto, sem o pnpm na frente;
+- uma cópia só dos dados de contexto;
+- montar o Arquivo num processo à parte, que devolve a memória ao terminar.
+
+### 2.6 O que foi configurado
+
+Configurado em 02/12/2026 pela CLI da Railway (5.74.0) e pela API dela, e pela CLI da Vercel (59.1.4). Nenhum valor secreto foi gravado no repositório.
+
+**Railway, projeto `atlas`, ambiente `production`, região `us-east4`.**
+
+| Serviço | Configuração |
+|---|---|
+| `PostGIS` | Imagem `postgis/postgis:17-3.7`. Volume `postgis-volume-5Iqr` em `/var/lib/postgresql/data`. Endereço privado `postgis.railway.internal`. Sem domínio público. Variáveis `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` (gerada na configuração) e `PGDATA` |
+| `motor` | Repositório `maricastroc/atlas`, ramo `railway-engine` até o merge do PR #12. Depois, `main`. Build `pnpm --filter @atlas/engine typecheck`, início `pnpm engine collect`, healthcheck `/live` com 300 s, reinício Always e os watch paths da seção 2.1. Volume `motor-volume` em `/data`. Domínio `https://motor-production-3cab7b08.up.railway.app`, na porta 8080. Variáveis da seção 2.1, com o `ENGINE_SECRET` gerado na configuração |
+
+- **Os ajustes de build e deploy** foram aplicados pela mutação `serviceInstanceUpdate` da API, porque o `railway environment edit` respondia "No changes to apply".
+
+**Vercel, projeto `atlas`.**
+- **As variáveis:** `ENGINE_URL` e `ENGINE_SECRET` em Production e Preview, com o segredo marcado como sensível. `ENABLE_EXPERIMENTAL_COREPACK` já existia.
+- **O Node:** passou de 26.x para 22.x.
+- **As funções** ficam em `iad1`, em Washington, perto do motor.
+- **A produção** foi publicada de novo, e o endereço é `https://atlas-omega-gold-64.vercel.app`.
+
+**GitHub.** A variável `ENGINE_HEALTH_URL` do repositório, usada pelo fluxo de disponibilidade.
+
+**Validado em 02/12/2026.**
+- **O build na Railway:** Node 22.22.3 e pnpm 11.24.0, pelo `.nvmrc` e pelo `packageManager`.
+- **O primeiro boot do motor:**
+  - o catálogo foi copiado para `/data/catalog`;
+  - vieram os 30 dias: 9.636 eventos do USGS e 11.244 do EMSC;
+  - 34 momentos ao vivo;
+  - o Arquivo, com 10.747 momentos, foi montado em 64 s. Localmente, a montagem leva 18 s.
+- **O motor pelo endereço público:**
+  - `/live` e `/health` respondem 200 sem a chave;
+  - `/now` sem a chave responde 401;
+  - com a chave, as rotas respondem em 0,3 a 0,6 s;
+  - a primeira chamada, que carrega os dados de contexto, levou 13 s.
+- **O site na Vercel:**
+  - `/api/motor/now` traz os momentos atuais;
+  - a busca acha o Japão, com 869 momentos;
+  - a página `/?momento=a-201103110546` chega do servidor com o título;
+  - a imagem de compartilhamento sai em PNG;
+  - `/api/motor/health` não é repassado.
+- **No Chrome sem janela,** o site público mostrou o Agora e o Japão com os dados reais, sem erros no console. As capturas estão em [revisao/capturas-publicacao](revisao/capturas-publicacao/).
+
+![O site público com o Japão escolhido](revisao/capturas-publicacao/producao-japao.jpg)
+
+**Fica para depois do merge do PR #12:**
+- trocar o ramo do `motor` para `main`;
+- confirmar a primeira execução do fluxo de disponibilidade.
 
 ## 3. O que vai para o R2
 

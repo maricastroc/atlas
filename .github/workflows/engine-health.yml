@@ -1,0 +1,23 @@
+name: Engine health
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check the engine health page
+        env:
+          ENGINE_HEALTH_URL: ${{ vars.ENGINE_HEALTH_URL }}
+        run: |
+          test -n "$ENGINE_HEALTH_URL"
+          code=$(curl --silent --show-error --max-time 30 --retry 2 --retry-delay 20 --output health.json --write-out "%{http_code}" "$ENGINE_HEALTH_URL/health")
+          cat health.json
+          echo
+          test "$code" = "200"

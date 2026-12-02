@@ -126,7 +126,7 @@ async function plates() {
 }
 
 async function history() {
-  const result = await updateCatalog({ fixturesDir: join(root, "fixtures"), cacheDir: catalog, userAgent, to: HISTORY_END, refreshRecent: false, log: console.log });
+  const result = await updateCatalog({ catalogDir: join(root, "fixtures"), cacheDir: catalog, userAgent, to: HISTORY_END, refreshRecent: false, log: console.log });
   console.log(`${result.events} historical quakes, ${result.withoutDepth} without depth`);
 }
 

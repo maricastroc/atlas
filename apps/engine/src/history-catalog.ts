@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 
@@ -20,7 +20,7 @@ export const CATALOG = {
 
 const QUERY = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&eventtype=earthquake&orderby=time-asc";
 
-export const catalogPath = (fixturesDir: string) => join(fixturesDir, "usgs", "history.json.gz");
+export const catalogPath = (catalogDir: string) => join(catalogDir, "usgs", "history.json.gz");
 
 export const catalogDue = (to: number, now: number) => now - to > CATALOG.refreshDays * DAY;
 
@@ -58,8 +58,8 @@ export function catalogFixture(rows: readonly CatalogRow[], to: string) {
   return { source: CATALOG.source, from: CATALOG.from, to, columns: CATALOG.columns, events: rows.length, rows: flat };
 }
 
-export async function catalogTo(fixturesDir: string): Promise<number | null> {
-  const path = catalogPath(fixturesDir);
+export async function catalogTo(catalogDir: string): Promise<number | null> {
+  const path = catalogPath(catalogDir);
   if (!existsSync(path)) return null;
   const raw = JSON.parse(gunzipSync(await readFile(path)).toString("utf8")) as { to: string };
   return Date.parse(raw.to);
@@ -84,7 +84,7 @@ export interface CatalogUpdate {
   downloaded: number;
 }
 
-export async function updateCatalog(options: { fixturesDir: string; cacheDir: string; userAgent: string; to: string; refreshRecent: boolean; log: (line: string) => void }): Promise<CatalogUpdate> {
+export async function updateCatalog(options: { catalogDir: string; cacheDir: string; userAgent: string; to: string; refreshRecent: boolean; log: (line: string) => void }): Promise<CatalogUpdate> {
   const { cacheDir, userAgent, to, log } = options;
   const end = Date.parse(to);
   const lastYear = new Date(end - 1).getUTCFullYear();
@@ -108,8 +108,20 @@ export async function updateCatalog(options: { fixturesDir: string; cacheDir: st
   }
   const rows: CatalogRow[] = [];
   for (const file of files) for (const row of parseCatalogCsv(await readFile(file, "utf8"))) if (row.time < end) rows.push(row);
-  const target = catalogPath(options.fixturesDir);
+  const target = catalogPath(options.catalogDir);
+  await mkdir(dirname(target), { recursive: true });
   await writeFile(`${target}.part`, gzipSync(JSON.stringify(catalogFixture(rows, to)), { level: 9 }));
   await rename(`${target}.part`, target);
   return { to, events: rows.length, withoutDepth: rows.filter((row) => row.depthKm === null).length, downloaded };
+}
+
+export async function seedCatalog(fixturesDir: string, catalogDir: string): Promise<"same" | "kept" | "copied"> {
+  if (catalogPath(fixturesDir) === catalogPath(catalogDir)) return "same";
+  const [shipped, kept] = await Promise.all([catalogTo(fixturesDir), catalogTo(catalogDir)]);
+  if (kept !== null && (shipped === null || kept >= shipped)) return "kept";
+  const target = catalogPath(catalogDir);
+  await mkdir(dirname(target), { recursive: true });
+  await copyFile(catalogPath(fixturesDir), `${target}.part`);
+  await rename(`${target}.part`, target);
+  return "copied";
 }
